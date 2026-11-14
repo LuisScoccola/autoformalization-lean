@@ -1,0 +1,18 @@
+name = "Autoformalization"
+version = "0.1.0"
+keywords = ["math"]
+defaultTargets = ["ScoccolaPhd"]
+
+[leanOptions]
+pp.unicode.fun = true
+relaxedAutoImplicit = false
+autoImplicit = false
+maxSynthPendingDepth = 3
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "2bf9a6d77818e92a0c37587f1102cc7eddd296f2"
+
+[[lean_lib]]
+name = "ScoccolaPhd"
