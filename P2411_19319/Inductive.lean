@@ -327,6 +327,239 @@ vacuous, so one clause covers both cases. -/
 def Preceq : {s : Shape} → OShape s → OShape s → Prop
   | _, .node _ Ss, .node _ Ts => ∀ i j, ∃ n, Preceq (Ss i j) (Ts i n)
 
+
+
+theorem inductive_hom_ext {V W : Type} [Fintype V] [DecidableEq V] [Fintype W]
+    [DecidableEq W] {r : V} {p : V → V} {r' : W} {p' : W → W}
+    (f g : FinQuiver.Hom (FinQuiver.ofParent V r p) (FinQuiver.ofParent W r' p'))
+    (h : f.v = g.v) : f = g := by
+  refine FinQuiver.Hom.ext h ?_
+  funext e
+  apply Subtype.ext
+  exact (f.src_comm e).trans ((congrFun h e.1).trans (g.src_comm e).symm)
+
+theorem inductive_reach : ∀ {s : Shape} (t : OShape s) (v : t.Vtx),
+    ∃ n, t.parent^[n] v = t.root := by
+  intro s t
+  induction t with
+  | node ℓ ts ih =>
+    intro v
+    rcases v with _ | ⟨i, j, w⟩
+    · exact ⟨0, rfl⟩
+    · obtain ⟨n, hn⟩ := ih i j w
+      induction n generalizing w with
+      | zero =>
+        have hw : w = (ts i j).root := hn
+        subst hw
+        exact ⟨1, (if_pos rfl : OShape.parent (node ℓ ts) (some ⟨i, j, (ts i j).root⟩) = none)⟩
+      | succ n ihn =>
+        by_cases hw : w = (ts i j).root
+        · subst hw
+          exact ⟨1, (if_pos rfl : OShape.parent (node ℓ ts) (some ⟨i, j, (ts i j).root⟩) = none)⟩
+        · rw [Function.iterate_succ_apply] at hn
+          obtain ⟨m, hm⟩ := ihn ((ts i j).parent w) hn
+          refine ⟨m + 1, ?_⟩
+          have h1 : OShape.parent (node ℓ ts) (some ⟨i, j, w⟩) =
+              some ⟨i, j, (ts i j).parent w⟩ := if_neg hw
+          show (node ℓ ts).parent^[m + 1] (child ts i j w) = (node ℓ ts).root
+          rw [Function.iterate_succ_apply]
+          show (node ℓ ts).parent^[m] ((node ℓ ts).parent (some ⟨i, j, w⟩)) = (node ℓ ts).root
+          rw [h1]
+          exact hm
+
+theorem inductive_parent_root {s : Shape} (t : OShape s) : t.parent t.root = t.root := by
+  cases t; rfl
+
+theorem inductive_parent_child_root {k : ℕ} {cs : Fin k → Shape} {ℓ : Fin k → ℕ}
+    (ts : (i : Fin k) → Fin (ℓ i) → OShape (cs i)) (i : Fin k) (j : Fin (ℓ i)) :
+    (node ℓ ts).parent (child ts i j (ts i j).root) = (node ℓ ts).root := if_pos rfl
+
+theorem inductive_parent_child {k : ℕ} {cs : Fin k → Shape} {ℓ : Fin k → ℕ}
+    (ts : (i : Fin k) → Fin (ℓ i) → OShape (cs i)) (i : Fin k) (j : Fin (ℓ i))
+    (v : (ts i j).Vtx) (hv : v ≠ (ts i j).root) :
+    (node ℓ ts).parent (child ts i j v) = child ts i j ((ts i j).parent v) := if_neg hv
+
+theorem inductive_parent_hom {s : Shape} {S T : OShape s} (g : S.realize ⟶ T.realize)
+    (w : S.Vtx) : g.g.v (S.parent w) = T.parent (g.g.v w) := by
+  by_cases hw : w = S.root
+  · subst hw
+    have h : g.g.v S.root = T.root := RTreeOver.Hom.map_root g
+    rw [inductive_parent_root S, h, inductive_parent_root T]
+  · have h1 := g.g.tgt_comm ⟨w, hw⟩
+    have h2 := g.g.src_comm ⟨w, hw⟩
+    exact h1.symm.trans (congrArg T.parent h2)
+
+theorem inductive_comm {s : Shape} {S T : OShape s} (g : S.realize ⟶ T.realize) (w : S.Vtx) :
+    T.vmap (g.g.v w) = S.vmap w :=
+  congrArg (fun h : FinQuiver.Hom S.realize.T.Q s.quiver => h.v w) g.comm
+
+theorem inductive_child_inj {k : ℕ} {cs : Fin k → Shape} {ℓ : Fin k → ℕ}
+    (ts : (i : Fin k) → Fin (ℓ i) → OShape (cs i)) {i i' : Fin k} {j : Fin (ℓ i)}
+    {j' : Fin (ℓ i')} {v : (ts i j).Vtx} {v' : (ts i' j').Vtx}
+    (h : child ts i j v = child ts i' j' v') : i = i' ∧ HEq j j' ∧ HEq v v' := by
+  have h := Option.some.inj h
+  cases h
+  exact ⟨rfl, HEq.rfl, HEq.rfl⟩
+
+theorem inductive_shape_child_inj {k : ℕ} (cs : Fin k → Shape) {i i' : Fin k}
+    {v : (cs i).Vtx} {v' : (cs i').Vtx}
+    (h : Shape.child cs i v = Shape.child cs i' v') : i = i' ∧ HEq v v' := by
+  have h := Option.some.inj h
+  cases h
+  exact ⟨rfl, HEq.rfl⟩
+
+theorem inductive_branch_vertex {k : ℕ} {cs : Fin k → Shape} {ℓS ℓT : Fin k → ℕ}
+    (Ss : (i : Fin k) → Fin (ℓS i) → OShape (cs i))
+    (Ts : (i : Fin k) → Fin (ℓT i) → OShape (cs i))
+    (g : (OShape.node ℓS Ss).realize ⟶ (OShape.node ℓT Ts).realize)
+    (i : Fin k) (j : Fin (ℓS i)) :
+    ∃ n : Fin (ℓT i), ∀ v : (Ss i j).Vtx, ∃ v' : (Ts i n).Vtx,
+      g.g.v (child Ss i j v) = child Ts i n v' := by
+  have step1 : ∀ v : (Ss i j).Vtx, ∃ (n : Fin (ℓT i)) (v' : (Ts i n).Vtx),
+      g.g.v (child Ss i j v) = child Ts i n v' := by
+    intro v
+    have hc := inductive_comm g (child Ss i j v)
+    obtain ⟨w, hw⟩ : ∃ w, g.g.v (child Ss i j v) = w := ⟨_, rfl⟩
+    rw [hw] at hc
+    rcases w with _ | ⟨i', n', v'⟩
+    · exfalso
+      exact Shape.child_ne_root cs i ((Ss i j).vmap v) hc.symm
+    · have hc' : Shape.child cs i' ((Ts i' n').vmap v') = Shape.child cs i ((Ss i j).vmap v) := hc
+      obtain ⟨rfl, _⟩ := inductive_shape_child_inj cs hc'
+      exact ⟨n', v', hw⟩
+  obtain ⟨n0, v0, h0⟩ := step1 (Ss i j).root
+  refine ⟨n0, ?_⟩
+  have key : ∀ m : ℕ, ∀ v : (Ss i j).Vtx, (Ss i j).parent^[m] v = (Ss i j).root →
+      ∃ v' : (Ts i n0).Vtx, g.g.v (child Ss i j v) = child Ts i n0 v' := by
+    intro m
+    induction m with
+    | zero =>
+      intro v hv
+      have hv : v = (Ss i j).root := hv
+      subst hv
+      exact ⟨v0, h0⟩
+    | succ m ih =>
+      intro v hv
+      by_cases hr : v = (Ss i j).root
+      · subst hr; exact ⟨v0, h0⟩
+      · rw [Function.iterate_succ_apply] at hv
+        obtain ⟨v1, h1⟩ := ih _ hv
+        obtain ⟨n', v', h2⟩ := step1 v
+        have h3 := inductive_parent_hom g (child Ss i j v)
+        rw [inductive_parent_child Ss i j v hr, h1, h2] at h3
+        by_cases hv' : v' = (Ts i n').root
+        · subst hv'
+          rw [inductive_parent_child_root Ts i n'] at h3
+          exact absurd h3 (by simp [child, OShape.root])
+        · rw [inductive_parent_child Ts i n' v' hv'] at h3
+          obtain ⟨_, hn, _⟩ := inductive_child_inj Ts h3
+          have hn := eq_of_heq hn
+          subst hn
+          exact ⟨v', h2⟩
+  intro v
+  obtain ⟨m, hm⟩ := inductive_reach (Ss i j) v
+  exact key m v hm
+
+theorem inductive_branch_exists {k : ℕ} {cs : Fin k → Shape} {ℓS ℓT : Fin k → ℕ}
+    (Ss : (i : Fin k) → Fin (ℓS i) → OShape (cs i))
+    (Ts : (i : Fin k) → Fin (ℓT i) → OShape (cs i))
+    (g : (OShape.node ℓS Ss).realize ⟶ (OShape.node ℓT Ts).realize)
+    (i : Fin k) (j : Fin (ℓS i)) :
+    ∃ (n : Fin (ℓT i)) (φ : (Ss i j).realize ⟶ (Ts i n).realize),
+      ∀ v, g.g.v (child Ss i j v) = child Ts i n (φ.g.v v) := by
+  obtain ⟨n, hn⟩ := inductive_branch_vertex Ss Ts g i j
+  choose f hf using hn
+  have hne : ∀ v, v ≠ (Ss i j).root → f v ≠ (Ts i n).root := by
+    intro v hv hfr
+    have h3 := inductive_parent_hom g (child Ss i j v)
+    rw [inductive_parent_child Ss i j v hv, hf, hf, hfr, inductive_parent_child_root Ts i n] at h3
+    exact absurd h3 (by simp [child, OShape.root])
+  have hpar : ∀ v, v ≠ (Ss i j).root → f ((Ss i j).parent v) = (Ts i n).parent (f v) := by
+    intro v hv
+    have h3 := inductive_parent_hom g (child Ss i j v)
+    rw [inductive_parent_child Ss i j v hv, hf, hf,
+      inductive_parent_child Ts i n (f v) (hne v hv)] at h3
+    obtain ⟨_, _, h4⟩ := inductive_child_inj Ts h3
+    exact eq_of_heq h4
+  have hcomm : ∀ v, (Ts i n).vmap (f v) = (Ss i j).vmap v := by
+    intro v
+    have hc := inductive_comm g (child Ss i j v)
+    rw [hf] at hc
+    have hc' : Shape.child cs i ((Ts i n).vmap (f v)) = Shape.child cs i ((Ss i j).vmap v) := hc
+    obtain ⟨_, h⟩ := inductive_shape_child_inj cs hc'
+    exact eq_of_heq h
+  refine ⟨n, ⟨⟨f, fun e => ⟨f e.1, hne e.1 e.2⟩, fun _ => rfl,
+    fun e => (hpar e.1 e.2).symm⟩, ?_⟩, hf⟩
+  exact inductive_hom_ext _ _ (funext hcomm)
+
+theorem inductive_branch_unique {k : ℕ} {cs : Fin k → Shape} {ℓS ℓT : Fin k → ℕ}
+    (Ss : (i : Fin k) → Fin (ℓS i) → OShape (cs i))
+    (Ts : (i : Fin k) → Fin (ℓT i) → OShape (cs i)) {i : Fin k} {j : Fin (ℓS i)}
+    {n n' : Fin (ℓT i)}
+    (φ : (Ss i j).realize ⟶ (Ts i n).realize) (φ' : (Ss i j).realize ⟶ (Ts i n').realize)
+    (h : ∀ v, child Ts i n (φ.g.v v) = child Ts i n' (φ'.g.v v)) :
+    (⟨n, φ⟩ : Σ n : Fin (ℓT i), (Ss i j).realize ⟶ (Ts i n).realize) = ⟨n', φ'⟩ := by
+  obtain ⟨_, hn, _⟩ := inductive_child_inj Ts (h (Ss i j).root)
+  cases eq_of_heq hn
+  have : φ = φ' := by
+    apply RTreeOver.Hom.ext
+    apply inductive_hom_ext
+    funext v
+    obtain ⟨_, _, hv⟩ := inductive_child_inj Ts (h v)
+    exact eq_of_heq hv
+  rw [this]
+
+theorem inductive_glue_exists {k : ℕ} {cs : Fin k → Shape} {ℓS ℓT : Fin k → ℕ}
+    (Ss : (i : Fin k) → Fin (ℓS i) → OShape (cs i))
+    (Ts : (i : Fin k) → Fin (ℓT i) → OShape (cs i))
+    (d : (i : Fin k) → (j : Fin (ℓS i)) → Σ n : Fin (ℓT i), (Ss i j).realize ⟶ (Ts i n).realize) :
+    ∃ g : (OShape.node ℓS Ss).realize ⟶ (OShape.node ℓT Ts).realize,
+      ∀ i j v, g.g.v (child Ss i j v) = child Ts i (d i j).1 ((d i j).2.g.v v) := by
+  let G : (OShape.node ℓS Ss).Vtx → (OShape.node ℓT Ts).Vtx := fun w =>
+    match (w : Option (Σ i, Σ j : Fin (ℓS i), (Ss i j).Vtx)) with
+    | none => none
+    | some ⟨i, j, v⟩ => child Ts i (d i j).1 ((d i j).2.g.v v)
+  have hGchild : ∀ i j v, G (child Ss i j v) = child Ts i (d i j).1 ((d i j).2.g.v v) :=
+    fun _ _ _ => rfl
+  have hGpar : ∀ w, G ((OShape.node ℓS Ss).parent w) = (OShape.node ℓT Ts).parent (G w) := by
+    intro w
+    rcases w with _ | ⟨i, j, v⟩
+    · rfl
+    · show G ((OShape.node ℓS Ss).parent (child Ss i j v)) =
+        (OShape.node ℓT Ts).parent (G (child Ss i j v))
+      by_cases hv : v = (Ss i j).root
+      · subst hv
+        have hr : (d i j).2.g.v (Ss i j).root = (Ts i (d i j).1).root :=
+          RTreeOver.Hom.map_root (d i j).2
+        rw [inductive_parent_child_root Ss i j, hGchild, hr,
+          inductive_parent_child_root Ts i (d i j).1] <;> rfl
+      · have hne : (d i j).2.g.v v ≠ (Ts i (d i j).1).root :=
+          fun h => ((d i j).2.g.e ⟨v, hv⟩).2 (((d i j).2.g.src_comm ⟨v, hv⟩).trans h)
+        rw [inductive_parent_child Ss i j v hv, hGchild, hGchild,
+          inductive_parent_child Ts i _ _ hne]
+        exact congrArg _ (inductive_parent_hom (d i j).2 v)
+  have hGcomm : ∀ w, (OShape.node ℓT Ts).vmap (G w) = (OShape.node ℓS Ss).vmap w := by
+    intro w
+    rcases w with _ | ⟨i, j, v⟩
+    · exact (OShape.vmap_root _).trans (OShape.vmap_root _).symm
+    · show Shape.child cs i ((Ts i (d i j).1).vmap ((d i j).2.g.v v)) =
+        Shape.child cs i ((Ss i j).vmap v)
+      rw [inductive_comm (d i j).2 v]
+  have hne : ∀ w, w ≠ (OShape.node ℓS Ss).root → G w ≠ (OShape.node ℓT Ts).root := by
+    intro w hw hG
+    apply OShape.vmap_ne_root _ w hw
+    rw [← hGcomm w, hG, OShape.vmap_root]
+  refine ⟨⟨⟨G, fun e => ⟨G e.1, hne e.1 e.2⟩, fun _ => rfl, fun e => (hGpar e.1).symm⟩, ?_⟩,
+    fun i j v => rfl⟩
+  exact inductive_hom_ext _ _ (funext hGcomm)
+
+theorem inductive_hom_finite {s : Shape} (S T : OShape s) : Finite (S.realize ⟶ T.realize) := by
+  refine Finite.of_injective (fun g : S.realize ⟶ T.realize => g.g.v) ?_
+  intro g g' h
+  apply RTreeOver.Hom.ext
+  exact inductive_hom_ext _ _ h
+
+
 end OShape
 
 /-- Lemma 2.12 (p. 7). Every rooted tree quiver over an inductive rooted tree quiver `Q` is
@@ -398,6 +631,7 @@ theorem lemma2_13_2 {s : Shape} (S T : OShape s) (hS : S.IsStar) :
     · funext e
       exact (hE e).elim
 
+
 /-- Lemma 2.13(3) (pp. 7–8). Morphisms `S ⟶ T` correspond to pairs `(ν, g)`: for each `i, j`, an
 index `ν(i, j)` and a morphism `gᵢⱼ : Sᵢʲ ⟶ Tᵢ^{ν(i,j)}`. The bijection restricts a morphism to
 each branch. -/
@@ -408,7 +642,23 @@ theorem lemma2_13_3 {k : ℕ} {cs : Fin k → Shape} {ℓS ℓT : Fin k → ℕ}
         ((i : Fin k) → (j : Fin (ℓS i)) → Σ n : Fin (ℓT i), ((Ss i j).realize ⟶ (Ts i n).realize)),
       ∀ g i j v, g.g.v (OShape.child Ss i j v) =
         OShape.child Ts i (e g i j).1 ((e g i j).2.g.v v) := by
-  sorry
+  classical
+  choose n φ hφ using fun g i j => OShape.inductive_branch_exists Ss Ts g i j
+  choose gl hgl using OShape.inductive_glue_exists Ss Ts
+  refine ⟨⟨fun g i j => ⟨n g i j, φ g i j⟩, gl, ?_, ?_⟩, ?_⟩
+  · intro g
+    apply RTreeOver.Hom.ext
+    apply OShape.inductive_hom_ext
+    funext w
+    rcases w with _ | ⟨i, j, v⟩
+    · exact (RTreeOver.Hom.map_root (gl _)).trans (RTreeOver.Hom.map_root g).symm
+    · exact (hgl _ i j v).trans (hφ g i j v).symm
+  · intro d
+    funext i j
+    exact OShape.inductive_branch_unique Ss Ts _ (d i j).2
+      (fun v => (hφ (gl d) i j v).symm.trans (hgl d i j v))
+  · intro g i j v
+    exact hφ g i j v
 
 /-- Lemma 2.13 (p. 8). The counting formula
 `|hom(S, T)| = ∏ᵢ ∏ⱼ ∑ₙ |hom(Sᵢʲ, Tᵢⁿ)|`. -/
@@ -417,7 +667,14 @@ theorem lemma2_13_card {k : ℕ} {cs : Fin k → Shape} {ℓS ℓT : Fin k → �
     (Ts : (i : Fin k) → Fin (ℓT i) → OShape (cs i)) :
     Nat.card ((OShape.node ℓS Ss).realize ⟶ (OShape.node ℓT Ts).realize) =
       ∏ i, ∏ j, ∑ n, Nat.card ((Ss i j).realize ⟶ (Ts i n).realize) := by
-  sorry
+  obtain ⟨e, _⟩ := lemma2_13_3 Ss Ts
+  haveI : ∀ i j n, Finite ((Ss i j).realize ⟶ (Ts i n).realize) :=
+    fun i j n => OShape.inductive_hom_finite _ _
+  rw [Nat.card_congr e, Nat.card_pi]
+  refine Finset.prod_congr rfl fun i _ => ?_
+  rw [Nat.card_pi]
+  refine Finset.prod_congr rfl fun j _ => ?_
+  rw [Nat.card_sigma]
 
 /-- Definition 2.14 (p. 8). `T` is reduced: its only endomorphism over `Q` is the identity. -/
 def RTreeOver.IsReduced {Q : RTree} (T : RTreeOver Q) : Prop := ∀ g : T ⟶ T, g = 𝟙 T

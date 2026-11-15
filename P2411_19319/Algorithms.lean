@@ -60,7 +60,9 @@ def edgeSubι (keep : P.E → Prop) : Hom (P.edgeSub keep) P :=
 
 /-- Transitivity of `≤_P`. -/
 theorem le_trans' {x y z : P.V} (h₁ : P.Le x y) (h₂ : P.Le y z) : P.Le x z := by
-  sorry
+  obtain ⟨p⟩ := h₁
+  obtain ⟨q⟩ := h₂
+  exact ⟨p.comp q⟩
 
 end FinQuiver
 
@@ -212,7 +214,8 @@ def subIncl {x y : Q.Q.V} (h : Q.Q.Le x y) :
 theorem subIncl_rel {x y : Q.Q.V} (h : Q.Q.Le x y) (a b : F.subV x ⊕ (F.subE x × unitInterval))
     (hab : F.glueRel x a b) :
     Quot.mk (F.glueRel y) (F.subIncl h a) = Quot.mk (F.glueRel y) (F.subIncl h b) := by
-  sorry
+  obtain ⟨e, t, v, rfl, rfl, h'⟩ := hab
+  exact Quot.sound ⟨_, t, _, rfl, rfl, h'⟩
 
 /-- The inclusion of realizations for `x ≤_Q y`. -/
 def subMapFun {x y : Q.Q.V} (h : Q.Q.Le x y) : F.SubSpace x → F.SubSpace y :=
@@ -220,7 +223,10 @@ def subMapFun {x y : Q.Q.V} (h : Q.Q.Le x y) : F.SubSpace x → F.SubSpace y :=
 
 /-- Proof obligation of `filtrationFunctor`. -/
 theorem subMapFun_continuous {x y : Q.Q.V} (h : Q.Q.Le x y) : Continuous (F.subMapFun h) := by
-  sorry
+  unfold subMapFun
+  refine continuous_quot_lift _ (continuous_quot_mk.comp ?_)
+  change Continuous (Sum.map _ _)
+  exact Continuous.sumMap continuous_bot (Continuous.prodMap continuous_bot continuous_id)
 
 /-- Section 5.2 (p. 17). The functor `(G, h) : Q ⥤ top`: `x` goes to the geometric realization of
 the subgraph of vertices and edges with `h`-value below `x`. -/
@@ -242,7 +248,12 @@ def upGraph (ℓ : ℕ) : SimpleGraph {v : F.V // ℓ ≤ Q.Q.level (F.hV v)} :=
 theorem upIncl_adj (ℓ : ℕ) {u w : {v : F.V // ℓ + 1 ≤ Q.Q.level (F.hV v)}}
     (h : (F.upGraph (ℓ + 1)).Adj u w) :
     (F.upGraph ℓ).Adj ⟨u.1, Nat.le_of_succ_le u.2⟩ ⟨w.1, Nat.le_of_succ_le w.2⟩ := by
-  sorry
+  simp only [upGraph, SimpleGraph.fromRel_adj] at h ⊢
+  obtain ⟨hne, hr⟩ := h
+  refine ⟨fun h' => hne (Subtype.ext (by simpa using congrArg Subtype.val h')), ?_⟩
+  rcases hr with ⟨a, b⟩ | ⟨a, b⟩
+  · exact Or.inl ⟨a, Nat.le_of_succ_le b⟩
+  · exact Or.inr ⟨a, Nat.le_of_succ_le b⟩
 
 /-- The inclusion of the union-find of iteration `ℓ + 1` into the one of iteration `ℓ`. -/
 def upIncl (ℓ : ℕ) : F.upGraph (ℓ + 1) →g F.upGraph ℓ where
@@ -276,7 +287,9 @@ def anc (x : Q.Q.V) (ℓ : ℕ) : Q.Q.V := Q.succ^[Q.Q.level x - ℓ] x
 
 /-- A vertex other than the root has an outgoing edge. -/
 theorem exists_outEdge (y : Q.Q.V) (hy : y ≠ Q.root) : ∃ e, Q.Q.src e = y := by
-  sorry
+  by_contra h
+  push_neg at h
+  exact hy ((Q.root_spec y).1 h)
 
 /-- The outgoing edge of a vertex other than the root. -/
 def outEdge (y : Q.Q.V) (hy : y ≠ Q.root) : Q.Q.E := (Q.exists_outEdge y hy).choose
@@ -403,7 +416,29 @@ def linearParent (n : ℕ) (i : Fin (n + 1)) : Fin (n + 1) :=
 /-- Proof obligation of `RTree.linear`. -/
 theorem linear_isTree (n : ℕ) :
     (FinQuiver.ofParent (Fin (n + 1)) (Fin.last n) (linearParent n)).IsTree := by
-  sorry
+  refine inductive_ofParent_isTree _ _ _ ?_ ?_
+  · simp [linearParent]
+  · have key : ∀ m, ∀ v : Fin (n + 1), n - (v : ℕ) = m →
+        ∃ j, (linearParent n)^[j] v = Fin.last n := by
+      intro m
+      induction m with
+      | zero =>
+        intro v hv
+        refine ⟨0, ?_⟩
+        apply Fin.ext
+        have := v.2
+        simp only [Function.iterate_zero, id_eq, Fin.val_last]
+        omega
+      | succ m ih =>
+        intro v hv
+        have hlt : (v : ℕ) < n := by omega
+        obtain ⟨j, hj⟩ := ih ⟨v + 1, Nat.succ_lt_succ hlt⟩ (by simp; omega)
+        refine ⟨j + 1, ?_⟩
+        rw [Function.iterate_succ_apply]
+        have : linearParent n v = ⟨v + 1, Nat.succ_lt_succ hlt⟩ := by simp [linearParent, hlt]
+        rw [this]; exact hj
+    intro v
+    exact key _ v rfl
 
 /-- Section 6.2 (p. 18). The equioriented quiver `A_{n+1}`: vertices `0 < ⋯ < n`, edges
 `i ⟶ i + 1`, root `n`. The source indexes it as `A_n = {1 < ⋯ < n}`. -/

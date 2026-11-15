@@ -94,12 +94,53 @@ def linMap {Q : RTree} {S T : Forests Q} (g : S ⟶ T) : lin k S.obj.f ⟶ lin k
 
 /-- Proof obligation of `linFunctor`. -/
 theorem linMap_id {Q : RTree} (S : Forests Q) : linMap (k := k) (𝟙 S) = 𝟙 _ := by
-  sorry
+  ext x : 2
+  apply biproduct.hom_ext'
+  intro y
+  apply biproduct.hom_ext
+  intro y'
+  erw [biproduct.ι_matrix, Category.comp_id, biproduct.lift_π, biproduct.ι_π]
+  rcases y with ⟨y, hy⟩
+  rcases y' with ⟨y', hy'⟩
+  have e : (𝟙 S : S ⟶ S).hom.g.v y = y := rfl
+  by_cases h : y = y'
+  · subst h; simp only [linMapEntry, e]; simp; rfl
+  · have h' : ¬ (⟨y, hy⟩ : {y : S.obj.T.V // S.obj.f.v y = x}) = ⟨y', hy'⟩ := by simpa using h
+    simp only [linMapEntry, e]
+    rw [dif_neg h']
+    exact if_neg h
+
+theorem lin_matrix_comp {C : Type*} [Category C] [Preadditive C] [HasFiniteBiproducts C]
+    {J K L : Type} [Fintype J] [Fintype K] [Fintype L] [DecidableEq J] [DecidableEq K]
+    [DecidableEq L] {f : J → C} {g : K → C} {h : L → C}
+    (m : ∀ j k, f j ⟶ g k) (n : ∀ k l, g k ⟶ h l) (j : J) (l : L) :
+    biproduct.ι f j ≫ (biproduct.matrix m ≫ biproduct.matrix n) ≫ biproduct.π h l =
+      ∑ k, m j k ≫ n k l := by
+  rw [Category.assoc, biproduct.matrix_π, ← Category.assoc, biproduct.ι_matrix, biproduct.lift_desc]
 
 /-- Proof obligation of `linFunctor`. -/
 theorem linMap_comp {Q : RTree} {S T U : Forests Q} (g : S ⟶ T) (h : T ⟶ U) :
     linMap (k := k) (g ≫ h) = linMap g ≫ linMap h := by
-  sorry
+  refine NatTrans.ext (funext fun (x : Q.Q.V) => ?_)
+  apply biproduct.hom_ext'
+  intro y
+  apply biproduct.hom_ext
+  intro y''
+  erw [NatTrans.comp_app, biproduct.ι_matrix, biproduct.lift_π]
+  erw [lin_matrix_comp (linMapEntry g x) (linMapEntry h x) y y'']
+  have hgy : T.obj.f.v (g.hom.g.v y.1) = x := by
+    have := congrArg (fun q => q.v y.1) g.hom.comm
+    simp only [FinQuiver.Hom.comp] at this
+    rw [this]; exact y.2
+  rw [Finset.sum_eq_single ⟨g.hom.g.v y.1, hgy⟩]
+  · simp only [linMapEntry]
+    simp
+    erw [Category.id_comp]
+    rfl
+  · intro j _ hj
+    have : ¬ g.hom.g.v y.1 = j.1 := fun h' => hj (Subtype.ext h'.symm)
+    simp [linMapEntry, this]
+  · intro h; exact absurd (Finset.mem_univ _) h
 
 variable (k)
 
