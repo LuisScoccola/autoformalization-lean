@@ -16,13 +16,155 @@ namespace P2411_19319
 
 variable (k : Type) [Field k]
 
+theorem ind_comp_isReduced {R1 R2 : RTree} (T0 : RTreeOver R1) (θ : FinQuiver.Hom R1.Q R2.Q)
+    (hv : Function.Injective θ.v) (he : Function.Injective θ.e)
+    (h : θ.v (T0.f.v T0.T.root) = R2.root) (hT0 : T0.IsReduced) :
+    (RTreeOver.mk T0.T (T0.f.comp θ) h : RTreeOver R2).IsReduced := by
+  intro g
+  have hc : g.g.comp T0.f = T0.f := by
+    have := g.comm
+    apply FinQuiver.Hom.ext
+    · funext x
+      apply hv
+      exact congrArg (fun q => q.v x) this
+    · funext x
+      apply he
+      exact congrArg (fun q => q.e x) this
+  have h2 : g.g = FinQuiver.Hom.id _ := congrArg RTreeOver.Hom.g (hT0 ⟨g.g, hc⟩)
+  exact RTreeOver.Hom.ext h2
+
+theorem ind_below_hom {R R' : RTree} (ψ : FinQuiver.Hom R.Q R'.Q) (x : R.Q.V) :
+    ∃ θ : FinQuiver.Hom (R.below x).Q (R'.below (ψ.v x)).Q,
+      θ.v (R.below x).root = (R'.below (ψ.v x)).root ∧
+      (Function.Injective ψ.v → Function.Injective θ.v) ∧
+      (Function.Injective ψ.e → Function.Injective θ.e) ∧
+      θ.comp (R'.belowι (ψ.v x)) = (R.belowι x).comp ψ := by
+  refine ⟨⟨fun y => ⟨ψ.v y.1, lin_le_map ψ y.2⟩,
+    fun e => ⟨ψ.e e.1, ⟨by rw [ψ.src_comm]; exact lin_le_map ψ e.2.1,
+      by rw [ψ.tgt_comm]; exact lin_le_map ψ e.2.2⟩⟩,
+    fun e => Subtype.ext (ψ.src_comm e.1), fun e => Subtype.ext (ψ.tgt_comm e.1)⟩,
+    rfl, ?_, ?_, ?_⟩
+  · intro hψ a b h
+    exact Subtype.ext (hψ (congrArg Subtype.val h))
+  · intro hψ a b h
+    exact Subtype.ext (hψ (congrArg Subtype.val h))
+  · exact FinQuiver.Hom.ext (funext fun _ => rfl) (funext fun _ => rfl)
+
+theorem ind_redmod_iso {R : RTree} {N N' : QRep k R.Q} (I : N ≅ N')
+    (h : IsReducedRootedTreeModule k R N) : IsReducedRootedTreeModule k R N' := by
+  obtain ⟨x, T, hT, ⟨J⟩⟩ := h
+  exact ⟨x, T, hT, ⟨I.symm ≪≫ J⟩⟩
+
+theorem ind_redmod_aux {R R' : RTree} (x0 : R.Q.V) (x1 : R'.Q.V) (T0 : RTreeOver (R.below x0))
+    (hT0 : T0.IsReduced) (θ : FinQuiver.Hom (R.below x0).Q (R'.below x1).Q)
+    (hr : θ.v (R.below x0).root = (R'.below x1).root)
+    (hv : Function.Injective θ.v) (he : Function.Injective θ.e) :
+    IsReducedRootedTreeModule k R' (pushforward (θ.comp (R'.belowι x1)) (lin k T0.f)) := by
+  have h : θ.v (T0.f.v T0.T.root) = (R'.below x1).root := by rw [T0.root]; exact hr
+  refine ⟨x1, ⟨T0.T, T0.f.comp θ, h⟩, ind_comp_isReduced T0 θ hv he h hT0, ?_⟩
+  obtain ⟨i1⟩ := lin_comp k T0.f θ
+  obtain ⟨i2⟩ := pushforward_comp k θ (R'.belowι x1) (lin k T0.f)
+  obtain ⟨i3⟩ := pushforward_of_iso k (R'.belowι x1) i1.symm
+  exact ⟨i2 ≪≫ i3⟩
+
+theorem ind_redmod_child {n : ℕ} (cs : Fin n → Shape) (i : Fin n) (N0 : QRep k (cs i).quiver)
+    (h : IsReducedRootedTreeModule k (cs i).realize N0) :
+    IsReducedRootedTreeModule k (Shape.node n cs).realize
+      (pushforward (Shape.childι cs i) N0) := by
+  obtain ⟨x0, T0, hT0, ⟨I⟩⟩ := h
+  obtain ⟨θ, hr, hv, he, hc⟩ := ind_below_hom (R := (cs i).realize)
+    (R' := (Shape.node n cs).realize) (Shape.childι cs i) x0
+  have hinjv : Function.Injective (Shape.childι cs i).v := by
+    intro a b h
+    have h1 : (some ⟨i, a⟩ : Option (Σ i, (cs i).Vtx)) = some ⟨i, b⟩ := h
+    have h2 := Option.some.inj h1
+    exact eq_of_heq (Sigma.mk.inj_iff.1 h2).2
+  have hinje : Function.Injective (Shape.childι cs i).e := by
+    intro a b h
+    exact Subtype.ext (hinjv (congrArg Subtype.val h))
+  have H := ind_redmod_aux k (R := (cs i).realize) (R' := (Shape.node n cs).realize) x0
+    ((Shape.childι cs i).v x0) T0 hT0 θ hr (hv hinjv) (he hinje)
+  rw [hc] at H
+  obtain ⟨i1⟩ := pushforward_comp k ((cs i).realize.belowι x0) (Shape.childι cs i) (lin k T0.f)
+  obtain ⟨i2⟩ := pushforward_of_iso k (Shape.childι cs i) I
+  exact ind_redmod_iso k (i1 ≪≫ i2.symm) H
+
+theorem ind_redmod_root {R : RTree} (T0 : RTreeOver R) (hT0 : T0.IsReduced) :
+    IsReducedRootedTreeModule k R (lin k T0.f) := by
+  obtain ⟨nxt, -, -, -, hle', hroot⟩ := basic_nxt R
+  have hle : ∀ v : R.Q.V, R.Q.Le v R.root := fun v => (hle' v R.root).2 (hroot v)
+  let θ : FinQuiver.Hom R.Q (R.below R.root).Q :=
+    ⟨fun v => ⟨v, hle v⟩, fun e => ⟨e, hle _, hle _⟩, fun _ => rfl, fun _ => rfl⟩
+  have h : θ.v (T0.f.v T0.T.root) = (R.below R.root).root := Subtype.ext T0.root
+  have hv : Function.Injective θ.v := fun a b h => congrArg Subtype.val h
+  have he : Function.Injective θ.e := fun a b h => congrArg Subtype.val h
+  refine ⟨R.root, ⟨T0.T, T0.f.comp θ, h⟩, ind_comp_isReduced T0 θ hv he h hT0, ?_⟩
+  obtain ⟨i1⟩ := lin_comp k T0.f θ
+  obtain ⟨i2⟩ := pushforward_comp k θ (R.belowι R.root) (lin k T0.f)
+  obtain ⟨i3⟩ := pushforward_of_iso k (R.belowι R.root) i1.symm
+  have hid : θ.comp (R.belowι R.root) = FinQuiver.Hom.id R.Q :=
+    FinQuiver.Hom.ext (funext fun _ => rfl) (funext fun _ => rfl)
+  obtain ⟨i4⟩ := pushforward_id k (lin k T0.f)
+  refine ⟨?_⟩
+  rw [hid] at i2
+  exact i4.symm ≪≫ i2 ≪≫ i3
+
+
+theorem ind_core4_5 : ∀ {s : Shape} (t : OShape s), ¬ t.realize.IsReduced →
+    ∃ (t' : OShape s) (N : QRep k s.quiver), IsReducedRootedTreeModule k s.realize N ∧
+      Nonempty (lin k t.hom ≅ lin k t'.hom ⊞ N) := by
+  intro s t
+  induction t with
+  | @node n cs ℓ ts ih =>
+    intro hT
+    by_cases hA : ∃ i j, ¬ (ts i j).realize.IsReduced
+    · obtain ⟨i, j, hij⟩ := hA
+      obtain ⟨u'', N0, hN0, ⟨I⟩⟩ := ih i j hij
+      obtain ⟨ℓ', ts', e, -, -, -, ⟨E⟩⟩ := node_remove_branch ℓ ts i j
+      obtain ⟨L⟩ := lin_of_iso k E
+      obtain ⟨M⟩ := lemma4_4 k ℓ' ts' i (ts i j) u'' N0 ⟨I⟩
+      exact ⟨OShape.addBranch ℓ' ts' i u'', pushforward (Shape.childι cs i) N0,
+        ind_redmod_child k cs i N0 hN0, ⟨L ≪≫ M⟩⟩
+    · push Not at hA
+      have hB : ∃ i j j', j ≠ j' ∧ (ts i j).Preceq (ts i j') := by
+        by_contra hc
+        push Not at hc
+        exact hT ((prop4_2 ℓ ts).2 ⟨hA, hc⟩)
+      obtain ⟨i, j, j', hne, hpre⟩ := hB
+      obtain ⟨ℓ', ts', e, he1, he2, he3, ⟨E⟩⟩ := node_remove_branch ℓ ts i j
+      obtain ⟨b, hb⟩ := (he3 i j').2 (Or.inr (fun h => hne (Fin.ext h.symm)))
+      have hu : ∃ b, (ts i j).Preceq (ts' i b) := ⟨b, by rw [he2, hb]; exact hpre⟩
+      obtain ⟨P⟩ := prop4_3 k ℓ' ts' i (ts i j) hu
+      obtain ⟨L⟩ := lin_of_iso k E
+      exact ⟨OShape.node ℓ' ts', pushforward (Shape.childι cs i) (lin k (ts i j).hom),
+        ind_redmod_child k cs i _ (ind_redmod_root k _ (hA i j)), ⟨L ≪≫ P⟩⟩
+
+
 /-- Lemma 4.5 (p. 13). If `T` is not reduced, then `k_T ≅ k_{T′} ⊕ N` for a rooted tree quiver
 `T′` over `Q` and a reduced rooted tree module `N`. Proof uses Lemma 2.12, Propositions 4.2 and
 4.3, Lemma 4.4. -/
 theorem lemma4_5 (Q : RTree) (T : RTreeOver Q) (hT : ¬ T.IsReduced) :
     ∃ (T' : RTreeOver Q) (N : QRep k Q.Q), IsReducedRootedTreeModule k Q N ∧
       Nonempty (lin k T.f ≅ lin k T'.f ⊞ N) := by
-  sorry
+  obtain ⟨s, ⟨e⟩⟩ := lemma2_10 Q
+  obtain ⟨t, ⟨F⟩⟩ := lemma2_12 s (T.transport e)
+  have hT' : ¬ t.realize.IsReduced := fun h =>
+    hT ((transport_isReduced e T).1 ((isReduced_of_iso F).2 h))
+  obtain ⟨t', N0, hN0, ⟨I⟩⟩ := ind_core4_5 k t hT'
+  refine ⟨t'.realize.transport e.symm, pushforward (RTree.Hom.toHom e.symm.hom) N0,
+    transport_reducedModule k e.symm N0 hN0, ?_⟩
+  obtain ⟨A1⟩ := transport_lin k e T
+  obtain ⟨A2⟩ := lin_of_iso k F
+  obtain ⟨A3⟩ := pushforward_of_iso k (RTree.Hom.toHom e.symm.hom) (A1.symm ≪≫ A2 ≪≫ I)
+  obtain ⟨A4⟩ := pushforward_biprod k (RTree.Hom.toHom e.symm.hom) (lin k t'.hom) N0
+  obtain ⟨A5⟩ := transport_lin k e.symm t'.realize
+  obtain ⟨A6⟩ := pushforward_comp k (RTree.Hom.toHom e.hom) (RTree.Hom.toHom e.symm.hom)
+    (lin k T.f)
+  have hid : (RTree.Hom.toHom e.hom).comp (RTree.Hom.toHom e.symm.hom) =
+      FinQuiver.Hom.id Q.Q := congrArg RTree.Hom.toHom e.hom_inv_id
+  obtain ⟨A7⟩ := pushforward_id k (lin k T.f)
+  rw [hid] at A6
+  exact ⟨A7.symm ≪≫ A6 ≪≫ A3 ≪≫ A4 ≪≫ biprod.mapIso A5.symm (Iso.refl _)⟩
 
 private theorem dec_push_ne {T Q : FinQuiver} (f : FinQuiver.Hom T Q) (V : QRep k T) (y : T.V)
     (hV : ¬ IsZero (V.at y)) : ¬ IsZero ((pushforward f V).at (f.v y)) := by

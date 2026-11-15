@@ -627,12 +627,371 @@ theorem main_red_indec (Q : RTree) (V : QRep k Q.Q) (h : IsReducedRootedTreeModu
   obtain ⟨h1, h2⟩ := main_red_loc k Q V h
   exact indecomposable_of_local V h1 h2
 
+theorem main_parent_root (s : Shape) : s.parent s.root = s.root := by cases s; rfl
+
+theorem main_le_iff (s : Shape) (y z : s.Vtx) : s.quiver.Le y z ↔ ∃ n, s.parent^[n] y = z := by
+  obtain ⟨nxt, h1, h2, -, hle, -⟩ := basic_nxt s.realize
+  have hn : nxt = s.parent := by
+    funext v
+    by_cases hv : v = s.root
+    · subst hv
+      exact h2.trans (main_parent_root s).symm
+    · exact h1 ⟨v, hv⟩
+  rw [hn] at hle
+  exact hle y z
+
+theorem main_child_inj {n : ℕ} (cs : Fin n → Shape) (i : Fin n) {a b : (cs i).Vtx}
+    (h : Shape.child cs i a = Shape.child cs i b) : a = b := by
+  have h4 : (some ⟨i, a⟩ : Option (Σ j, (cs j).Vtx)) = some ⟨i, b⟩ := h
+  exact eq_of_heq (Sigma.mk.inj (Option.some.inj h4)).2
+
+theorem main_iter_child {n : ℕ} (cs : Fin n → Shape) (i : Fin n) (w : (cs i).Vtx) :
+    ∀ (m : ℕ) (y : (Shape.node n cs).Vtx), (Shape.node n cs).parent^[m] y = Shape.child cs i w →
+      ∃ w', y = Shape.child cs i w' := by
+  intro m
+  induction m with
+  | zero => intro y h; exact ⟨w, h⟩
+  | succ m ih =>
+    intro y h
+    rw [Function.iterate_succ_apply] at h
+    obtain ⟨w'', hw''⟩ := ih _ h
+    rcases y with _ | ⟨i', v''⟩
+    · exfalso
+      have h3 : (Shape.node n cs).root = Shape.child cs i w'' := hw''
+      exact Shape.child_ne_root cs i w'' h3.symm
+    · by_cases hv : v'' = (cs i').root
+      · exfalso
+        subst hv
+        have h3 := Shape.parent_child_root cs i'
+        exact Shape.child_ne_root cs i w'' (h3.symm.trans hw'').symm
+      · have h3 := Shape.parent_child cs i' v'' hv
+        have h5 := h3.symm.trans hw''
+        have h4 : (some ⟨i', (cs i').parent v''⟩ : Option (Σ j, (cs j).Vtx)) = some ⟨i, w''⟩ := h5
+        obtain ⟨rfl, -⟩ := Sigma.mk.inj (Option.some.inj h4)
+        exact ⟨v'', rfl⟩
+
+theorem main_iter_child_le {n : ℕ} (cs : Fin n → Shape) (i : Fin n) (b : (cs i).Vtx) :
+    ∀ (m : ℕ) (a : (cs i).Vtx),
+      (Shape.node n cs).parent^[m] (Shape.child cs i a) = Shape.child cs i b →
+      ∃ m', (cs i).parent^[m'] a = b := by
+  intro m
+  induction m with
+  | zero => intro a h; exact ⟨0, main_child_inj cs i h⟩
+  | succ m ih =>
+    intro a h
+    rw [Function.iterate_succ_apply] at h
+    by_cases ha : a = (cs i).root
+    · exfalso
+      subst ha
+      rw [Shape.parent_child_root] at h
+      have hfix : (Shape.node n cs).parent^[m] (Shape.node n cs).root = (Shape.node n cs).root :=
+        Function.iterate_fixed (main_parent_root _) m
+      rw [hfix] at h
+      exact Shape.child_ne_root cs i b h.symm
+    · rw [Shape.parent_child cs i a ha] at h
+      obtain ⟨m', hm'⟩ := ih _ h
+      exact ⟨m' + 1, by rw [Function.iterate_succ_apply]; exact hm'⟩
+
+theorem main_lift {n : ℕ} (cs : Fin n → Shape) (i : Fin n) (R : RTree)
+    (g : FinQuiver.Hom R.Q (Shape.node n cs).quiver)
+    (H : ∀ y, ∃ w, g.v y = Shape.child cs i w) :
+    ∃ g' : FinQuiver.Hom R.Q (cs i).quiver, g'.comp (Shape.childι cs i) = g ∧
+      ∀ y, g.v y = Shape.child cs i (g'.v y) := by
+  choose h hh using H
+  have k1 : ∀ e : R.Q.E, ((g.e e).1 : (Shape.node n cs).Vtx) =
+      Shape.child cs i (h (R.Q.src e)) := fun e => (g.src_comm e).trans (hh _)
+  have k2 : ∀ e : R.Q.E, (Shape.node n cs).parent (g.e e).1 =
+      Shape.child cs i (h (R.Q.tgt e)) := fun e => (g.tgt_comm e).trans (hh _)
+  have hne : ∀ e : R.Q.E, h (R.Q.src e) ≠ (cs i).root := by
+    intro e h0
+    have h2 := k2 e
+    rw [k1 e, h0, Shape.parent_child_root] at h2
+    exact Shape.child_ne_root cs i _ h2.symm
+  refine ⟨⟨h, fun e => ⟨h (R.Q.src e), hne e⟩, fun _ => rfl, fun e => ?_⟩, ?_, hh⟩
+  · show (cs i).parent (h (R.Q.src e)) = h (R.Q.tgt e)
+    have h2 := k2 e
+    rw [k1 e, Shape.parent_child cs i _ (hne e)] at h2
+    exact main_child_inj cs i h2
+  · refine FinQuiver.Hom.ext (funext fun y => (hh y).symm) (funext fun e => ?_)
+    exact Subtype.ext (k1 e).symm
+
+
+theorem main_preceq_refl (k : Type) [Field k] {s : Shape} (u : OShape s) : u.Preceq u :=
+  ((prop4_1 k u u).out 1 2).2 (Nonempty.intro (𝟙 u.realize))
+
+theorem main_exists_branch {n : ℕ} {cs : Fin n → Shape} (i : Fin n) (u : OShape (cs i)) :
+    ∃ (ℓ : Fin n → ℕ) (ts : (i' : Fin n) → Fin (ℓ i') → OShape (cs i')),
+      ∃ j : Fin (ℓ i), ts i j = u := by
+  refine ⟨fun i' => if i' = i then 1 else 0,
+    fun i' j => if h : i' = i then cast (congrArg (fun x => OShape (cs x)) h.symm) u
+      else False.elim (by simpa [h] using j.2), ⟨⟨0, by simp⟩, ?_⟩⟩
+  show (if h : i = i then cast (congrArg (fun x => OShape (cs x)) h.symm) u else _) = u
+  simp
+
+theorem main_hom_cancel {R S : RTree} (e : R ≅ S) {A : FinQuiver} (φ : FinQuiver.Hom A R.Q) :
+    (φ.comp e.hom.toHom).comp e.inv.toHom = φ := by
+  have h := congrArg RTree.Hom.toHom e.hom_inv_id
+  refine FinQuiver.Hom.ext (funext fun a => ?_) (funext fun a => ?_)
+  · exact congrArg (fun q : FinQuiver.Hom R.Q R.Q => q.v (φ.v a)) h
+  · exact congrArg (fun q : FinQuiver.Hom R.Q R.Q => q.e (φ.e a)) h
+
+theorem main_in_child {n : ℕ} (cs : Fin n → Shape) (A : RTree)
+    (ψ : FinQuiver.Hom A.Q (Shape.node n cs).quiver) (E' : (Shape.node n cs).quiver.E)
+    (hs : (Shape.node n cs).quiver.src E' = ψ.v A.root)
+    (ht : (Shape.node n cs).quiver.tgt E' = (Shape.node n cs).root) :
+    ∃ (i : Fin n) (g' : FinQuiver.Hom A.Q (cs i).quiver),
+      g'.comp (Shape.childι cs i) = ψ ∧ g'.v A.root = (cs i).root := by
+  obtain ⟨nxt, -, -, -, hle, hroot⟩ := basic_nxt A
+  have hL : ∀ v : A.Q.V, A.Q.Le v A.root := fun v => (hle v A.root).2 (hroot v)
+  obtain ⟨x'', hx⟩ := E'
+  change x'' = ψ.v A.root at hs
+  change (Shape.node n cs).parent x'' = (Shape.node n cs).root at ht
+  rcases x'' with _ | ⟨i, w⟩
+  · exact absurd rfl hx
+  · have hw : w = (cs i).root := by
+      by_contra hne
+      have ht' : (Shape.node n cs).parent (Shape.child cs i w) = (Shape.node n cs).root := ht
+      rw [Shape.parent_child cs i w hne] at ht'
+      exact Shape.child_ne_root cs i _ ht'
+    subst hw
+    have hs' : Shape.child cs i (cs i).root = ψ.v A.root := hs
+    have H : ∀ v, ∃ w', ψ.v v = Shape.child cs i w' := by
+      intro v
+      have h1 := lin_le_map ψ (hL v)
+      rw [← hs'] at h1
+      obtain ⟨m, hm⟩ := (main_le_iff (Shape.node n cs) _ _).1 h1
+      exact main_iter_child cs i _ m _ hm
+    obtain ⟨g', hg1, hg2⟩ := main_lift cs i A ψ H
+    refine ⟨i, g', hg1, ?_⟩
+    have := (hg2 A.root).symm.trans hs'.symm
+    exact main_child_inj cs i this
+
+theorem main_step_R (R A : RTree) (φ : FinQuiver.Hom A.Q R.Q) (e0 : R.Q.E)
+    (h0s : R.Q.src e0 = φ.v A.root) (h0t : R.Q.tgt e0 = R.root) :
+    ∃ (A1 : RTree) (φ1 : FinQuiver.Hom A1.Q R.Q) (N : QRep k R.Q), φ1.v A1.root = R.root ∧
+      Nonempty (lin k φ1 ≅ lin k φ ⊞ N) := by
+  obtain ⟨s, ⟨e⟩⟩ := lemma2_10 R
+  obtain ⟨n, cs⟩ := s
+  let ψ : FinQuiver.Hom A.Q (Shape.node n cs).quiver := φ.comp e.hom.toHom
+  obtain ⟨i, g', hg1, hg2⟩ := main_in_child cs A ψ (e.hom.toHom.e e0)
+    ((e.hom.toHom.src_comm e0).trans (congrArg e.hom.toHom.v h0s))
+    ((e.hom.toHom.tgt_comm e0).trans ((congrArg e.hom.toHom.v h0t).trans e.hom.root))
+  let T' : RTreeOver (cs i).realize := ⟨A, g', hg2⟩
+  obtain ⟨u, ⟨ε⟩⟩ := lemma2_12 (cs i) T'
+  have hlu : Nonempty (lin k g' ≅ lin k u.hom) := lin_of_iso k ε
+  obtain ⟨hlu⟩ := hlu
+  obtain ⟨ℓ, ts, j, hj⟩ := main_exists_branch i u
+  have hu : ∃ j, u.Preceq (ts i j) := ⟨j, by rw [hj]; exact main_preceq_refl k u⟩
+  obtain ⟨p43⟩ := prop4_3 k ℓ ts i u hu
+  let T1 := (OShape.addBranch ℓ ts i u).realize
+  let ρ : FinQuiver.Hom (Shape.node n cs).quiver R.Q := e.inv.toHom
+  refine ⟨T1.T, T1.f.comp ρ, pushforward ρ (lin k (OShape.node ℓ ts).hom), ?_, ?_⟩
+  · show ρ.v (T1.f.v T1.T.root) = R.root
+    rw [T1.root]
+    exact e.inv.root
+  · have hlin : pushforward ρ (pushforward (Shape.childι cs i) (lin k u.hom)) ≅ lin k φ := by
+      have h1 := (main_pf_iso k ρ (main_pf_iso k (Shape.childι cs i) hlu.symm).some).some
+      have h2 := (main_pf_iso k ρ (main_pf_lin k g' (Shape.childι cs i)).some).some
+      have h3 := (main_pf_lin k ψ ρ).some
+      have h4 : lin k (ψ.comp ρ) = lin k φ := congrArg (lin k) (main_hom_cancel e φ)
+      have h5 : lin k (g'.comp (Shape.childι cs i)) = lin k ψ := congrArg (lin k) hg1
+      exact h1 ≪≫ h2 ≪≫ eqToIso (congrArg (pushforward ρ) h5) ≪≫ h3 ≪≫ eqToIso h4
+    refine ⟨(main_pf_lin k T1.f ρ).some.symm ≪≫ (main_pf_iso k ρ p43).some ≪≫
+      (main_pf_biprod k ρ _ _).some ≪≫ biprod.mapIso (Iso.refl _) hlin ≪≫ biprod.braiding _ _⟩
+
+
+theorem main_biprod_zero {C : Type*} [Category C] [Preadditive C] [HasBinaryBiproducts C]
+    (X Z : C) (hZ : IsZero Z) : Nonempty (X ≅ X ⊞ Z) := by
+  refine ⟨{ hom := biprod.inl, inv := biprod.fst, hom_inv_id := by simp, inv_hom_id := ?_ }⟩
+  apply biprod.hom_ext
+  · simp
+  · exact hZ.eq_of_tgt _ _
+
+theorem main_up (R : RTree) (nxt : R.Q.V → R.Q.V) (hnxt : ∀ e, nxt (R.Q.src e) = R.Q.tgt e) :
+    ∀ (m : ℕ) (A : RTree) (φ : FinQuiver.Hom A.Q R.Q), nxt^[m] (φ.v A.root) = R.root →
+    ∃ (A' : RTree) (φ' : FinQuiver.Hom A'.Q R.Q) (N : QRep k R.Q), φ'.v A'.root = R.root ∧
+      Nonempty (lin k φ' ≅ lin k φ ⊞ N) := by
+  have hzo : HasZeroObject (QRep k R.Q) := inferInstance
+  obtain ⟨Z, hZ⟩ := hzo
+  intro m
+  induction m with
+  | zero => intro A φ h; exact ⟨A, φ, Z, h, main_biprod_zero _ Z hZ⟩
+  | succ m ih =>
+    intro A φ h
+    by_cases hy : φ.v A.root = R.root
+    · exact ⟨A, φ, Z, hy, main_biprod_zero _ Z hZ⟩
+    · obtain ⟨e0, he0⟩ : ∃ e0, R.Q.src e0 = φ.v A.root := by
+        by_contra hne
+        exact hy ((R.root_spec _).1 (fun e he => hne ⟨e, he⟩))
+      have hnz : nxt^[m] (R.Q.tgt e0) = R.root := by
+        rw [← hnxt e0, he0]
+        rw [Function.iterate_succ_apply] at h
+        exact h
+      have hLe0 : R.Q.Le (R.Q.src e0) (R.Q.tgt e0) :=
+        ⟨Quiver.Path.cons Quiver.Path.nil ⟨e0, rfl, rfl⟩⟩
+      obtain ⟨nxtA, -, -, -, hleA, hrootA⟩ := basic_nxt A
+      have hLA : ∀ a, A.Q.Le a A.root := fun a => (hleA a A.root).2 (hrootA a)
+      have hz : ∀ a, R.Q.Le (φ.v a) (R.Q.tgt e0) := fun a =>
+        basic_le_trans R.Q (lin_le_map φ (hLA a)) (by rw [← he0]; exact hLe0)
+      let φz : FinQuiver.Hom A.Q (R.below (R.Q.tgt e0)).Q :=
+        ⟨fun a => ⟨φ.v a, hz a⟩,
+          fun e => ⟨φ.e e, ⟨by rw [φ.src_comm]; exact hz _, by rw [φ.tgt_comm]; exact hz _⟩⟩,
+          fun e => Subtype.ext (φ.src_comm e), fun e => Subtype.ext (φ.tgt_comm e)⟩
+      let ι := R.belowι (R.Q.tgt e0)
+      have hcomp : φz.comp ι = φ := FinQuiver.Hom.ext (funext fun a => rfl) (funext fun a => rfl)
+      let e0' : (R.below (R.Q.tgt e0)).Q.E := ⟨e0, ⟨hLe0, ⟨Quiver.Path.nil⟩⟩⟩
+      obtain ⟨A1, φ1, N1, hr1, ⟨e1⟩⟩ := main_step_R k (R.below (R.Q.tgt e0)) A φz e0'
+        (Subtype.ext he0) rfl
+      have hφ2 : (φ1.comp ι).v A1.root = R.Q.tgt e0 := congrArg Subtype.val hr1
+      obtain ⟨A', φ', N2, hr', ⟨e2⟩⟩ := ih A1 (φ1.comp ι)
+        ((congrArg (nxt^[m]) hφ2).trans hnz)
+      have iso1 : lin k (φ1.comp ι) ≅ lin k φ ⊞ pushforward ι N1 :=
+        (main_pf_lin k φ1 ι).some.symm ≪≫ (main_pf_iso k ι e1).some ≪≫
+        (main_pf_biprod k ι _ _).some ≪≫
+        biprod.mapIso ((main_pf_lin k φz ι).some ≪≫ eqToIso (congrArg (lin k) hcomp))
+          (Iso.refl _)
+      exact ⟨A', φ', pushforward ι N1 ⊞ N2, hr',
+        ⟨e2 ≪≫ biprod.mapIso iso1 (Iso.refl N2) ≪≫ biprod.associator _ _ _⟩⟩
+
+theorem main_red_addH0 (Q : RTree) (V : QRep k Q.Q) (h : IsReducedRootedTreeModule k Q V) :
+    ∃ (W : QRep k Q.Q) (V' : QRep k Q.Q), IsRepH0 k W ∧ Nonempty (V ⊞ V' ≅ W) := by
+  obtain ⟨x, T, -, ⟨e⟩⟩ := h
+  obtain ⟨nxt, h1, h2, -, -, h5⟩ := basic_nxt Q
+  obtain ⟨m, hm⟩ := h5 ((T.f.comp (Q.belowι x)).v T.T.root)
+  obtain ⟨A', φ', N, hr, ⟨e2⟩⟩ := main_up k Q nxt h1 m T.T (T.f.comp (Q.belowι x)) hm
+  let T'' : RTreeOver Q := ⟨A', φ', hr⟩
+  have hH : IsRepH0 k (lin k T''.f) := (theoremA_1 k Q _).2
+    ⟨1, fun _ => T'', ⟨(biproductUniqueIso (fun _ : Fin 1 => lin k T''.f)).symm⟩⟩
+  have e3 : V ≅ lin k (T.f.comp (Q.belowι x)) := e ≪≫ (main_pf_lin k T.f (Q.belowι x)).some
+  exact ⟨lin k φ', N, hH, ⟨biprod.mapIso e3 (Iso.refl N) ≪≫ e2.symm⟩⟩
+
+
 /-- Corollary C (p. 3), second part. The indecomposable objects of `add(rep_{H₀}(Q))` are the
 reduced rooted tree modules. Proof uses Theorem 4.6, Theorem A(1), Lemma 2.24, Theorem B and the
 Krull–Schmidt theorem. -/
 theorem corollaryC_indecomposable (Q : RTree) (V : QRep k Q.Q) :
     (IsAddRepH0 k V ∧ Indecomposable V) ↔ IsReducedRootedTreeModule k Q V := by
-  sorry
+  constructor
+  · rintro ⟨h, hI⟩
+    exact main_C_fwd k Q V h hI
+  · intro h
+    refine ⟨?_, main_red_indec k Q V h⟩
+    obtain ⟨W, V', hW, ⟨e⟩⟩ := main_red_addH0 k Q V h
+    exact ⟨1, fun _ => W, V', fun _ => hW,
+      ⟨e ≪≫ (biproductUniqueIso (fun _ : Fin 1 => W)).symm⟩⟩
+
+theorem main_preceq_iff (k : Type) [Field k] {s : Shape} (S T : OShape s) :
+    S.Preceq T ↔ Nonempty (S.realize ⟶ T.realize) :=
+  (prop4_1 k S T).out 1 2
+
+theorem main_preceq_trans (k : Type) [Field k] {s : Shape} {a b c : OShape s}
+    (h1 : a.Preceq b) (h2 : b.Preceq c) : a.Preceq c := by
+  obtain ⟨g⟩ := (main_preceq_iff k a b).1 h1
+  obtain ⟨h⟩ := (main_preceq_iff k b c).1 h2
+  exact (main_preceq_iff k a c).2 ⟨g ≫ h⟩
+
+theorem main_iso_of_preceq (k : Type) [Field k] {s : Shape} {a b : OShape s}
+    (ha : a.realize.IsReduced) (hb : b.realize.IsReduced) (h1 : a.Preceq b) (h2 : b.Preceq a) :
+    Nonempty (a.realize ≅ b.realize) := by
+  obtain ⟨g⟩ := (main_preceq_iff k a b).1 h1
+  obtain ⟨h⟩ := (main_preceq_iff k b a).1 h2
+  exact ⟨⟨g, h, ha (g ≫ h), hb (h ≫ g)⟩⟩
+
+theorem main_transport_iso {Q Q' : RTree} (e : Q ≅ Q') {S T : RTreeOver Q} (h : S ≅ T) :
+    Nonempty (S.transport e ≅ T.transport e) := by
+  refine ⟨⟨⟨h.hom.g, ?_⟩, ⟨h.inv.g, ?_⟩, ?_, ?_⟩⟩
+  · have := h.hom.comm
+    show h.hom.g.comp (T.f.comp (RTree.Hom.toHom e.hom)) = S.f.comp (RTree.Hom.toHom e.hom)
+    rw [← this]; rfl
+  · have := h.inv.comm
+    show h.inv.g.comp (S.f.comp (RTree.Hom.toHom e.hom)) = T.f.comp (RTree.Hom.toHom e.hom)
+    rw [← this]; rfl
+  · have h1 := congrArg RTreeOver.Hom.g h.hom_inv_id
+    apply RTreeOver.Hom.ext
+    exact h1
+  · have h1 := congrArg RTreeOver.Hom.g h.inv_hom_id
+    apply RTreeOver.Hom.ext
+    exact h1
+
+theorem main_fin_shape (k : Type) [Field k] : ∀ s : Shape, ∃ (m : ℕ) (R : Fin m → OShape s),
+    (∀ a, (R a).realize.IsReduced) ∧
+    ∀ t : OShape s, t.realize.IsReduced → ∃ a, t.Preceq (R a) ∧ (R a).Preceq t := by
+  intro s
+  induction s with
+  | node n cs ih =>
+    choose m R hR hcov using ih
+    classical
+    let Anti : (∀ i, Finset (Fin (m i))) → Prop := fun σ =>
+      ∀ i, ∀ a ∈ σ i, ∀ b ∈ σ i, a ≠ b → ¬ (R i a).Preceq (R i b)
+    let cand : (∀ i, Finset (Fin (m i))) → OShape (Shape.node n cs) := fun σ =>
+      OShape.node (fun i => (σ i).card) (fun i j => R i ((σ i).orderEmbOfFin rfl j))
+    have hcandRed : ∀ σ, Anti σ → (cand σ).realize.IsReduced := by
+      intro σ hσ
+      refine (prop4_2 _ _).2 ⟨fun i j => hR i _, ?_⟩
+      intro i j j' hjj'
+      exact hσ i _ (Finset.orderEmbOfFin_mem _ _ _) _ (Finset.orderEmbOfFin_mem _ _ _)
+        (fun h => hjj' (((σ i).orderEmbOfFin rfl).injective h))
+    let ι := {σ : ∀ i, Finset (Fin (m i)) // Anti σ}
+    haveI : Finite ι := inferInstance
+    haveI : Fintype ι := Fintype.ofFinite ι
+    let ee := Fintype.equivFin ι
+    refine ⟨Fintype.card ι, fun a => cand (ee.symm a).1, fun a => hcandRed _ (ee.symm a).2, ?_⟩
+    intro t ht
+    cases t with
+    | node ℓ ts =>
+      obtain ⟨hbr, hanti⟩ := (prop4_2 ℓ ts).1 ht
+      choose c hc1 hc2 using fun i j => hcov i (ts i j) (hbr i j)
+      let σ : ∀ i, Finset (Fin (m i)) := fun i => Finset.univ.image (c i)
+      have hAnti : Anti σ := by
+        intro i a ha b hb hab hp
+        obtain ⟨j, -, rfl⟩ := Finset.mem_image.1 ha
+        obtain ⟨j', -, rfl⟩ := Finset.mem_image.1 hb
+        have hjj' : j ≠ j' := fun h => hab (by rw [h])
+        exact hanti i j j' hjj' (main_preceq_trans k (hc1 i j) (main_preceq_trans k hp (hc2 i j')))
+      have hmain1 : (OShape.node ℓ ts).Preceq (cand σ) := by
+        intro i j
+        have hmem : c i j ∈ σ i := Finset.mem_image.2 ⟨j, Finset.mem_univ _, rfl⟩
+        obtain ⟨n', hn⟩ : ∃ n', ((σ i).orderEmbOfFin rfl) n' = c i j := by
+          have : c i j ∈ Set.range ((σ i).orderEmbOfFin rfl) := by
+            rw [Finset.range_orderEmbOfFin]; exact hmem
+          exact this
+        refine ⟨n', ?_⟩
+        show (ts i j).Preceq (R i ((σ i).orderEmbOfFin rfl n'))
+        rw [hn]; exact hc1 i j
+      have hmain2 : (cand σ).Preceq (OShape.node ℓ ts) := by
+        intro i n'
+        have hmem : (σ i).orderEmbOfFin rfl n' ∈ σ i := Finset.orderEmbOfFin_mem _ _ _
+        obtain ⟨j, -, hj⟩ := Finset.mem_image.1 hmem
+        refine ⟨j, ?_⟩
+        show (R i ((σ i).orderEmbOfFin rfl n')).Preceq (ts i j)
+        rw [← hj]; exact hc2 i j
+      have hs : (ee.symm (ee ⟨σ, hAnti⟩)).1 = σ := by rw [Equiv.symm_apply_apply]
+      refine ⟨ee ⟨σ, hAnti⟩, ?_⟩
+      show (OShape.node ℓ ts).Preceq (cand (ee.symm (ee ⟨σ, hAnti⟩)).1) ∧
+        (cand (ee.symm (ee ⟨σ, hAnti⟩)).1).Preceq (OShape.node ℓ ts)
+      rw [hs]
+      exact ⟨hmain1, hmain2⟩
+
+theorem main_fin_family (Q : RTree) (x : Q.Q.V) :
+    ∃ (m : ℕ) (M : Fin m → QRep k Q.Q), ∀ T : RTreeOver (Q.below x), T.IsReduced →
+      ∃ a, Nonempty (pushforward (Q.belowι x) (lin k T.f) ≅ M a) := by
+  obtain ⟨s, ⟨e0⟩⟩ := lemma2_10 (Q.below x)
+  obtain ⟨m, Rr, hred, hcov⟩ := main_fin_shape k s
+  refine ⟨m, fun a => pushforward (Q.belowι x) (lin k (((Rr a).realize).transport e0.symm).f), ?_⟩
+  intro T hT
+  have hT' : (T.transport e0).IsReduced := (transport_isReduced e0 T).2 hT
+  obtain ⟨t, ⟨ε⟩⟩ := lemma2_12 s (T.transport e0)
+  have ht : t.realize.IsReduced := (isReduced_of_iso ε).1 hT'
+  obtain ⟨a, h1, h2⟩ := hcov t ht
+  obtain ⟨ι1⟩ := main_iso_of_preceq k ht (hred a) h1 h2
+  obtain ⟨ι2⟩ := main_transport_iso e0.symm (ε ≪≫ ι1)
+  have hb := transport_symm e0.symm T
+  rw [Iso.symm_symm_eq] at hb
+  obtain ⟨hb⟩ := hb
+  obtain ⟨l⟩ := lin_of_iso k (hb.symm ≪≫ ι2)
+  obtain ⟨p⟩ := main_pf_iso k (Q.belowι x) l
+  exact ⟨a, ⟨p⟩⟩
+
 
 /-- Corollary C (p. 3), first part. `add(rep_{H₀}(Q))` is of finite type: it has finitely many
 indecomposable objects up to isomorphism. Proof uses Proposition 4.2: over each `Q` there are
@@ -640,7 +999,204 @@ finitely many reduced rooted tree quivers up to isomorphism. -/
 theorem corollaryC_finiteType (Q : RTree) :
     ∃ (n : ℕ) (M : Fin n → QRep k Q.Q),
       ∀ V, IsAddRepH0 k V → Indecomposable V → ∃ i, Nonempty (V ≅ M i) := by
-  sorry
+  choose m M hM using main_fin_family k Q
+  let ι := Σ x : Q.Q.V, Fin (m x)
+  let ee := Fintype.equivFin ι
+  refine ⟨Fintype.card ι, fun i => M (ee.symm i).1 (ee.symm i).2, ?_⟩
+  intro V hV hI
+  obtain ⟨x, T, hT, ⟨e⟩⟩ := main_C_fwd k Q V hV hI
+  obtain ⟨a, ⟨p⟩⟩ := hM x T hT
+  have h : ee.symm (ee ⟨x, a⟩) = ⟨x, a⟩ := ee.symm_apply_apply _
+  have h2 : M x a = M (ee.symm (ee ⟨x, a⟩)).1 (ee.symm (ee ⟨x, a⟩)).2 := by rw [h]
+  exact ⟨ee ⟨x, a⟩, ⟨e ≪≫ p ≪≫ eqToIso h2⟩⟩
+
+
+theorem main_bsum {C : Type*} [Category C] [Preadditive C] [HasFiniteBiproducts C]
+    [HasBinaryBiproducts C] {n : ℕ} (N M : Fin n → C) :
+    Nonempty ((⨁ N) ⊞ (⨁ M) ≅ ⨁ fun i => N i ⊞ M i) := by
+  refine ⟨{ hom := biprod.desc (biproduct.map fun i => biprod.inl)
+              (biproduct.map fun i => biprod.inr)
+            inv := biprod.lift (biproduct.map fun i => biprod.fst)
+              (biproduct.map fun i => biprod.snd)
+            hom_inv_id := ?_
+            inv_hom_id := ?_ }⟩
+  · ext <;> simp
+  · ext <;> simp
+
+theorem main_fin_biproduct {J : Type} [Fintype J] (f : J → ModuleCat.{0} k)
+    (h : ∀ j, Module.Finite k (f j)) : Module.Finite k (⨁ f : ModuleCat.{0} k) := by
+  classical
+  haveI : Module.Finite k (∀ j, f j) := inferInstance
+  exact Module.Finite.equiv (ModuleCat.biproductIsoPi f).symm.toLinearEquiv
+
+theorem main_fin_bigprod {Q : FinQuiver} {n : ℕ} (N : Fin n → QRep k Q)
+    (h : ∀ i x, Module.Finite k ((N i).at x)) (x : Q.V) : Module.Finite k ((⨁ N).at x) := by
+  let F : QRep k Q ⥤ ModuleCat.{0} k := (evaluation _ _).obj ((Paths.of Q.V).obj x)
+  have e := F.mapBiproduct N
+  have h1 : Module.Finite k (⨁ (F.obj ∘ N) : ModuleCat.{0} k) :=
+    main_fin_biproduct k (F.obj ∘ N) (fun i => h i x)
+  exact Module.Finite.equiv e.symm.toLinearEquiv
+
+theorem main_fin_pf {T Q : FinQuiver} (f : FinQuiver.Hom T Q) (V : QRep k T)
+    (h : ∀ y, Module.Finite k (V.at y)) (x : Q.V) : Module.Finite k ((pushforward f V).at x) := by
+  show Module.Finite k (⨁ fun y : {y : T.V // f.v y = x} => V.at y.1 : ModuleCat.{0} k)
+  exact main_fin_biproduct k _ (fun y => h y.1)
+
+theorem main_lin_fin {T Q : FinQuiver} (f : FinQuiver.Hom T Q) (z : Q.V) :
+    Module.Finite k ((lin k f).at z) := by
+  obtain ⟨B, -⟩ := lin_lin_basis (k := k) f z
+  exact Module.Finite.of_basis B
+
+theorem main_red_fin (Q : RTree) (N : QRep k Q.Q) (h : IsReducedRootedTreeModule k Q N)
+    (x : Q.Q.V) : Module.Finite k (N.at x) := by
+  obtain ⟨y, T, -, ⟨e⟩⟩ := h
+  haveI := main_fin_pf k (Q.belowι y) (lin k T.f) (fun z => main_lin_fin k T.f z) x
+  exact Module.Finite.equiv (e.app ((Paths.of Q.Q.V).obj x)).symm.toLinearEquiv
+
+theorem main_dim_biprod {Q : FinQuiver} {V Y Z : QRep k Q} (e : V ≅ Y ⊞ Z)
+    (hV : ∀ x, Module.Finite k (V.at x)) (x : Q.V) :
+    Module.Finite k (Y.at x) ∧ Module.Finite k (Z.at x) ∧
+      Module.finrank k (V.at x) = Module.finrank k (Y.at x) + Module.finrank k (Z.at x) := by
+  classical
+  haveI : PreservesBinaryBiproduct Y Z
+      ((evaluation _ _).obj ((Paths.of Q.V).obj x) : QRep k Q ⥤ ModuleCat.{0} k) :=
+    preservesBinaryBiproduct_of_preservesBiproduct _ _ _
+  let e1 : V.at x ≅ Y.at x ⊞ Z.at x :=
+    ((evaluation _ _).obj ((Paths.of Q.V).obj x) : QRep k Q ⥤ ModuleCat.{0} k).mapIso e ≪≫
+      ((evaluation _ _).obj ((Paths.of Q.V).obj x) : QRep k Q ⥤ ModuleCat.{0} k).mapBiprod _ _
+  let e2 : V.at x ≅ ModuleCat.of k (Y.at x × Z.at x) :=
+    e1 ≪≫ ModuleCat.biprodIsoProd _ _
+  haveI := hV x
+  haveI hfin : Module.Finite k (Y.at x × Z.at x) := Module.Finite.equiv e2.toLinearEquiv
+  have hY : Module.Finite k (Y.at x) :=
+    Module.Finite.of_surjective (LinearMap.fst k (Y.at x) (Z.at x)) LinearMap.fst_surjective
+  have hZ : Module.Finite k (Z.at x) :=
+    Module.Finite.of_surjective (LinearMap.snd k (Y.at x) (Z.at x)) LinearMap.snd_surjective
+  refine ⟨hY, hZ, ?_⟩
+  have h2 : Module.finrank k (V.at x) = Module.finrank k (Y.at x × Z.at x) :=
+    e2.toLinearEquiv.finrank_eq
+  rw [h2, Module.finrank_prod]
+
+theorem main_mu_add {Q : FinQuiver} {V Y Z : QRep k Q} (e : V ≅ Y ⊞ Z)
+    (hV : ∀ x, Module.Finite k (V.at x)) :
+    ∑ x : Q.V, Module.finrank k (V.at x) =
+      ∑ x : Q.V, Module.finrank k (Y.at x) + ∑ x : Q.V, Module.finrank k (Z.at x) := by
+  rw [← Finset.sum_add_distrib]
+  exact Finset.sum_congr rfl (fun x _ => (main_dim_biprod k e hV x).2.2)
+
+theorem main_nonzero_at {Q : FinQuiver} (X : QRep k Q) (h : ¬ IsZero X) :
+    ∃ x : Q.V, ¬ IsZero (X.at x) := by
+  by_contra hcon
+  have h1 : ∀ x : Q.V, IsZero (X.at x) := fun x => by
+    by_contra hx
+    exact hcon ⟨x, hx⟩
+  exact h (Functor.isZero X (fun x => h1 x))
+
+theorem main_mu_pos {Q : FinQuiver} (X : QRep k Q) (hX : ∀ x, Module.Finite k (X.at x))
+    (h : ¬ IsZero X) : 0 < ∑ x : Q.V, Module.finrank k (X.at x) := by
+  obtain ⟨x, hx⟩ := main_nonzero_at k X h
+  haveI := hX x
+  exact lt_of_lt_of_le (main_dim_pos k hx)
+    (Finset.single_le_sum (f := fun x => Module.finrank k (X.at x)) (fun _ _ => Nat.zero_le _)
+      (Finset.mem_univ x))
+
+theorem main_exists_indec {Q : FinQuiver} (P : QRep k Q → Prop)
+    (hfin : ∀ X, P X → ∀ x, Module.Finite k (X.at x))
+    (hsum : ∀ V Y Z, (V ≅ Y ⊞ Z) → P V → P Y ∧ P Z) :
+    ∀ (m : ℕ) (V : QRep k Q), P V → ¬ IsZero V → ∑ x : Q.V, Module.finrank k (V.at x) ≤ m →
+      ∃ (U V'' : QRep k Q), Indecomposable U ∧ Nonempty (V ≅ U ⊞ V'') := by
+  obtain ⟨Z0, hZ0⟩ : HasZeroObject (QRep k Q) := inferInstance
+  intro m
+  induction m with
+  | zero =>
+    intro V hV hz hm
+    have := main_mu_pos k V (hfin V hV) hz
+    omega
+  | succ m ih =>
+    intro V hV hz hm
+    by_cases hI : Indecomposable V
+    · exact ⟨V, Z0, hI, main_biprod_zero V Z0 hZ0⟩
+    · have hex : ∃ (Y Z : QRep k Q) (e : V ≅ Y ⊞ Z), ¬ IsZero Y ∧ ¬ IsZero Z := by
+        by_contra hcon
+        apply hI
+        refine ⟨hz, fun Y Z e => ?_⟩
+        by_contra h2
+        rw [not_or] at h2
+        exact hcon ⟨Y, Z, e, h2.1, h2.2⟩
+      obtain ⟨Y, Z, e, hY, hZ⟩ := hex
+      obtain ⟨hPY, hPZ⟩ := hsum V Y Z e hV
+      have hadd := main_mu_add k e (hfin V hV)
+      have hpos := main_mu_pos k Z (fun x => (main_dim_biprod k e (hfin V hV) x).2.1) hZ
+      obtain ⟨U, Y'', hU, ⟨eY⟩⟩ := ih Y hPY hY (by omega)
+      exact ⟨U, Y'' ⊞ Z, hU, ⟨e ≪≫ biprod.mapIso eY (Iso.refl Z) ≪≫ biprod.associator _ _ _⟩⟩
+
+theorem main_split {Q : FinQuiver} (P : QRep k Q → Prop)
+    (hfin : ∀ X, P X → ∀ x, Module.Finite k (X.at x))
+    (hsum : ∀ V Y Z, (V ≅ Y ⊞ Z) → P V → P Y ∧ P Z) :
+    ∀ (m : ℕ) (V : QRep k Q), P V → ∑ x : Q.V, Module.finrank k (V.at x) ≤ m →
+      ∃ (n : ℕ) (U : Fin n → QRep k Q), (∀ i, Indecomposable (U i) ∧ P (U i)) ∧
+        Nonempty (V ≅ ⨁ U) := by
+  have hzero : ∀ V : QRep k Q, IsZero V →
+      ∃ (n : ℕ) (U : Fin n → QRep k Q), (∀ i, Indecomposable (U i) ∧ P (U i)) ∧
+        Nonempty (V ≅ ⨁ U) := by
+    intro V hV
+    let U : Fin 0 → QRep k Q := fun i => i.elim0
+    have hZ : IsZero (⨁ U) := (IsZero.iff_id_eq_zero _).2 (biproduct.hom_ext _ _ fun j => j.elim0)
+    exact ⟨0, U, fun i => i.elim0, ⟨hV.iso hZ⟩⟩
+  intro m
+  induction m with
+  | zero =>
+    intro V hV hm
+    apply hzero
+    by_contra hne
+    have := main_mu_pos k V (hfin V hV) hne
+    omega
+  | succ m ih =>
+    intro V hV hm
+    by_cases hz : IsZero V
+    · exact hzero V hz
+    · obtain ⟨U, V'', hU, ⟨e⟩⟩ := main_exists_indec k P hfin hsum (m + 1) V hV hz hm
+      obtain ⟨hPU, hPV''⟩ := hsum V U V'' e hV
+      have hadd := main_mu_add k e (hfin V hV)
+      have hpos := main_mu_pos k U (fun x => (main_dim_biprod k e (hfin V hV) x).1) hU.1
+      obtain ⟨n, W, hW, ⟨e2⟩⟩ := ih V'' hPV'' (by omega)
+      obtain ⟨W', hW', ⟨e3⟩⟩ := main_biprod_cons W U (fun X => Indecomposable X ∧ P X)
+        ⟨hU, hPU⟩ hW
+      exact ⟨n + 1, W', hW', ⟨e ≪≫ biprod.mapIso (Iso.refl U) e2 ≪≫ e3.symm⟩⟩
+
+
+theorem main_A2_fwd (Q : RTree) (V : QRep k Q.Q) (h : IsAddRepH0 k V) :
+    ∃ (n : ℕ) (N : Fin n → QRep k Q.Q), (∀ i, IsRootedTreeModule k (N i)) ∧
+      Nonempty (V ≅ ⨁ N) := by
+  obtain ⟨V', n, N, hN, ⟨e⟩⟩ := main_P_addH0 k Q V h
+  let P : QRep k Q.Q → Prop := fun X => ∃ X', Nonempty (X ⊞ X' ≅ ⨁ N)
+  have hfinN : ∀ x, Module.Finite k ((⨁ N).at x) :=
+    main_fin_bigprod k N (fun i x => main_red_fin k Q (N i) (hN i) x)
+  have hfin : ∀ X, P X → ∀ x, Module.Finite k (X.at x) := by
+    rintro X ⟨X', ⟨eX⟩⟩ x
+    exact (main_dim_biprod k eX.symm hfinN x).1
+  have hsum : ∀ W Y Z : QRep k Q.Q, (W ≅ Y ⊞ Z) → P W → P Y ∧ P Z := by
+    rintro W Y Z eW ⟨W', ⟨eW'⟩⟩
+    refine ⟨⟨Z ⊞ W', ⟨?_⟩⟩, ⟨Y ⊞ W', ⟨?_⟩⟩⟩
+    · exact (biprod.associator _ _ _).symm ≪≫ biprod.mapIso eW.symm (Iso.refl W') ≪≫ eW'
+    · exact (biprod.associator _ _ _).symm ≪≫ biprod.mapIso (biprod.braiding Z Y) (Iso.refl W') ≪≫
+        biprod.mapIso eW.symm (Iso.refl W') ≪≫ eW'
+  obtain ⟨n2, U, hU, ⟨eV⟩⟩ := main_split k P hfin hsum _ V ⟨V', ⟨e⟩⟩ le_rfl
+  refine ⟨n2, U, fun i => ?_, ⟨eV⟩⟩
+  obtain ⟨hI, U', ⟨eU⟩⟩ := hU i
+  obtain ⟨j, ⟨ej⟩⟩ := krullSchmidt_summand N (fun i => main_red_loc k Q (N i) (hN i)) (U i) U' hI
+    ⟨eU⟩
+  obtain ⟨x, T, -, ⟨e3⟩⟩ := hN j
+  exact (lemma2_24 k Q (U i)).2 ⟨x, T, ⟨ej ≪≫ e3⟩⟩
+
+theorem main_A2_bwd (Q : RTree) (V : QRep k Q.Q) (n : ℕ) (N : Fin n → QRep k Q.Q)
+    (hN : ∀ i, IsRootedTreeModule k (N i)) (e : V ≅ ⨁ N) : IsAddRepH0 k V := by
+  obtain ⟨n', N', hN', ⟨e'⟩⟩ := main_Pbig k Q N (fun i => main_theoremB k Q (N i) (hN i))
+  have hW := fun j => main_red_addH0 k Q (N' j) (hN' j)
+  choose W V' hW hWe using hW
+  exact ⟨n', W, ⨁ V', hW, ⟨biprod.mapIso (e ≪≫ e') (Iso.refl _) ≪≫ (main_bsum N' V').some ≪≫
+    biproduct.mapIso (fun j => (hWe j).some)⟩⟩
+
 
 /-- Theorem A(2) (p. 3). Over a rooted tree quiver `Q`, `add(rep_{H₀}(Q))` is the class of finite
 direct sums of rooted tree modules. Proof (⊆): Corollary C. Proof (⊇): the elder rule
@@ -649,6 +1205,10 @@ theorem theoremA_2 (Q : RTree) (V : QRep k Q.Q) :
     IsAddRepH0 k V ↔
       ∃ (n : ℕ) (N : Fin n → QRep k Q.Q), (∀ i, IsRootedTreeModule k (N i)) ∧
         Nonempty (V ≅ ⨁ N) := by
-  sorry
+  constructor
+  · intro h
+    exact main_A2_fwd k Q V h
+  · rintro ⟨n, N, hN, ⟨e⟩⟩
+    exact main_A2_bwd k Q V n N hN e
 
 end P2411_19319
