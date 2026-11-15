@@ -28,13 +28,98 @@ end OShape
 
 variable (k : Type) [Field k]
 
+private theorem dec_preceq_hom : ∀ {s : Shape} (S T : OShape s), S.Preceq T →
+    Nonempty (S.realize ⟶ T.realize)
+  | _, .node ℓS Ss, .node ℓT Ts, h => by
+    obtain ⟨e, _⟩ := lemma2_13_3 Ss Ts
+    have h' : ∀ i j, ∃ n, (Ss i j).Preceq (Ts i n) := h
+    choose n hn using h'
+    exact ⟨e.symm fun i j => ⟨n i j, (dec_preceq_hom _ _ (hn i j)).some⟩⟩
+
+private theorem dec_hom_preceq : ∀ {s : Shape} (S T : OShape s), Nonempty (S.realize ⟶ T.realize) →
+    S.Preceq T
+  | _, .node ℓS Ss, .node ℓT Ts, ⟨g⟩ => by
+    obtain ⟨e, _⟩ := lemma2_13_3 Ss Ts
+    show ∀ i j, ∃ n, (Ss i j).Preceq (Ts i n)
+    intro i j
+    exact ⟨(e g i j).1, dec_hom_preceq _ _ ⟨(e g i j).2⟩⟩
+
+private theorem dec_forest {Q : RTree} (T : RTreeOver Q) : T.toQuivOver.IsForest := by
+  intro v
+  have hroot : ∀ w, T.f.v w = Q.root → ∀ e, T.T.Q.src e ≠ w := by
+    intro w hw e he
+    have h1 := T.f.src_comm e
+    rw [he, hw] at h1
+    exact (Q.root_spec Q.root).2 rfl (T.f.e e) h1
+  refine ⟨fun h e => hroot v h e, fun h => ?_⟩
+  have hv : v ≠ T.T.root := by
+    intro hv'
+    apply h
+    rw [hv']
+    exact T.root
+  obtain ⟨e, he⟩ : ∃ e, T.T.Q.src e = v := by
+    by_contra hc
+    exact hv ((T.T.root_spec v).1 fun e he => hc ⟨e, he⟩)
+  exact ⟨e, he, fun e' he' => RTree.src_injective T.T (he'.trans he.symm)⟩
+
+private theorem dec_linMap_ne {Q : RTree} (S T : Forests Q) (g : S ⟶ T) (y0 : S.obj.T.V)
+    (hy0 : S.obj.f.v y0 = Q.root) :
+    (linMap (k := k) g).app ((Paths.of Q.Q.V).obj Q.root) ≠ 0 := by
+  intro h
+  have hgy : T.obj.f.v (g.hom.g.v y0) = Q.root := by
+    have := congrArg (fun q => q.v y0) g.hom.comm
+    simp only [FinQuiver.Hom.comp] at this
+    rw [this]; exact hy0
+  let y : {y : S.obj.T.V // S.obj.f.v y = Q.root} := ⟨y0, hy0⟩
+  let y' : {y : T.obj.T.V // T.obj.f.v y = Q.root} := ⟨g.hom.g.v y0, hgy⟩
+  have h3 : linMapEntry (k := k) g Q.root y y' = 𝟙 (ModuleCat.of k k) :=
+    lin_lme_pos g Q.root y y' rfl
+  have h4 : biproduct.ι (fun z : {y : S.obj.T.V // S.obj.f.v y = Q.root} =>
+      (QRep.const k S.obj.T).at z.1) y ≫ (linMap (k := k) g).app ((Paths.of Q.Q.V).obj Q.root) ≫
+      biproduct.π (fun z : {y : T.obj.T.V // T.obj.f.v y = Q.root} =>
+      (QRep.const k T.obj.T).at z.1) y' = 0 := by
+    erw [h, zero_comp, comp_zero]
+  have h5 : biproduct.ι (fun z : {y : S.obj.T.V // S.obj.f.v y = Q.root} =>
+      (QRep.const k S.obj.T).at z.1) y ≫ (linMap (k := k) g).app ((Paths.of Q.Q.V).obj Q.root) ≫
+      biproduct.π (fun z : {y : T.obj.T.V // T.obj.f.v y = Q.root} =>
+      (QRep.const k T.obj.T).at z.1) y' = linMapEntry (k := k) g Q.root y y' := by
+    show biproduct.ι _ y ≫ biproduct.matrix (linMapEntry (k := k) g Q.root) ≫ biproduct.π _ y' = _
+    erw [← Category.assoc, biproduct.ι_matrix, biproduct.lift_π]
+  rw [h5, h3] at h4
+  change (𝟙 (ModuleCat.of k k) : ModuleCat.of k k ⟶ ModuleCat.of k k) = 0 at h4
+  have h6 : (1 : k) = 0 := by
+    have := congrArg (fun f => ModuleCat.Hom.hom f (1 : k)) h4
+    simp at this
+  exact one_ne_zero h6
+
+private theorem dec_hom_lin {s : Shape} (S T : OShape s) (g : S.realize ⟶ T.realize) :
+    ∃ φ : lin k S.hom ⟶ lin k T.hom, φ.app ((Paths.of s.quiver.V).obj s.root) ≠ 0 := by
+  let S' : Forests s.realize := ⟨S.realize.toQuivOver, dec_forest _⟩
+  let T' : Forests s.realize := ⟨T.realize.toQuivOver, dec_forest _⟩
+  let g' : S' ⟶ T' := ⟨⟨g.g, g.comm⟩⟩
+  exact ⟨linMap g', dec_linMap_ne k S' T' g' S.root S.vmap_root⟩
+
+private theorem dec_end_equiv {n : ℕ} {cs : Fin n → Shape} (ℓ : Fin n → ℕ)
+    (ts : (i : Fin n) → Fin (ℓ i) → OShape (cs i)) :
+    ∃ e : ((OShape.node ℓ ts).realize ⟶ (OShape.node ℓ ts).realize) ≃
+        ((i : Fin n) → (j : Fin (ℓ i)) → Σ m : Fin (ℓ i), ((ts i j).realize ⟶ (ts i m).realize)),
+      ∀ i j, e (𝟙 _) i j = ⟨j, 𝟙 _⟩ := by
+  obtain ⟨e, he⟩ := lemma2_13_3 ts ts
+  refine ⟨e, fun i j => ?_⟩
+  exact (OShape.inductive_branch_unique ts ts (𝟙 _) (e (𝟙 _) i j).2
+    (fun v => he (𝟙 _) i j v)).symm
+
+
 /-- Proposition 4.1 (p. 11). For rooted tree quivers `S, T` over `Q` with root `σ`, these are
 equivalent: (1) `S ⪯_Q T`; (2) there is a morphism `S ⟶ T` over `Q`; (3) there is a morphism
 `φ : k_S ⟶ k_T` with `φ_σ ≠ 0`. Proof uses Lemma 2.13. -/
 theorem prop4_1 {s : Shape} (S T : OShape s) :
     List.TFAE [S.Preceq T, Nonempty (S.realize ⟶ T.realize),
       ∃ φ : lin k S.hom ⟶ lin k T.hom, φ.app ((Paths.of s.quiver.V).obj s.root) ≠ 0] := by
-  sorry
+  tfae_have 1 → 2 := fun h => dec_preceq_hom _ _ h
+  tfae_have 2 → 3 := fun ⟨g⟩ => dec_hom_lin k S T g
+  tfae_have 3 → 1 := sorry
+  tfae_finish
 
 /-- Proposition 4.2 (p. 12), after [Kinser, Duke 2010]. `T = G(T₁•, …, T_n•)` is reduced exactly
 when (1) every `Tᵢʲ` is reduced over `Qᵢ` and (2) distinct branches `Tᵢʲ`, `Tᵢʲ'` over the same `Qᵢ`
@@ -45,7 +130,36 @@ theorem prop4_2 {n : ℕ} {cs : Fin n → Shape} (ℓ : Fin n → ℕ)
     (OShape.node ℓ ts).realize.IsReduced ↔
       (∀ i j, (ts i j).realize.IsReduced) ∧
         ∀ i (j j' : Fin (ℓ i)), j ≠ j' → ¬ (ts i j).Preceq (ts i j') := by
-  sorry
+  classical
+  obtain ⟨e, hid⟩ := dec_end_equiv ℓ ts
+  have key : ∀ (i : Fin n) (j j' : Fin (ℓ i)) (h : (ts i j).realize ⟶ (ts i j').realize),
+      (OShape.node ℓ ts).realize.IsReduced → (⟨j', h⟩ : Σ m : Fin (ℓ i), ((ts i j).realize ⟶ (ts i m).realize)) = ⟨j, 𝟙 _⟩ := by
+    intro i j j' h hR
+    have h1 := hR (e.symm (Function.update (e (𝟙 _)) i (Function.update (e (𝟙 _) i) j ⟨j', h⟩)))
+    have h2 := congrArg e h1
+    rw [Equiv.apply_symm_apply] at h2
+    have h3 := congrFun (congrFun h2 i) j
+    simp at h3
+    rw [h3, hid]
+  constructor
+  · intro hR
+    refine ⟨fun i j h => ?_, fun i j j' hne hp => ?_⟩
+    · have := key i j j h hR
+      exact eq_of_heq (Sigma.mk.inj_iff.1 this).2
+    · have := key i j j' (dec_preceq_hom _ _ hp).some hR
+      exact hne (Sigma.mk.inj_iff.1 this).1.symm
+  · rintro ⟨H1, H2⟩ g
+    apply e.injective
+    funext i j
+    rw [hid]
+    generalize hx : e g i j = x
+    obtain ⟨m, φ⟩ := x
+    have hm : m = j := by
+      by_contra hne
+      exact H2 i j m (fun h => hne h.symm) (dec_hom_preceq _ _ ⟨φ⟩)
+    subst hm
+    rw [H1 i m φ]
+
 
 /-- Proposition 4.3 (p. 12), elder rule. If a branch `u` over `Qᵢ` satisfies `u ⪯_{Qᵢ} Tᵢʲ` for
 another branch `Tᵢʲ`, then `k_T ≅ k_S ⊕ ι_*(k_u)`, where `S` is `T` without `u` and

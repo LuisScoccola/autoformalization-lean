@@ -136,6 +136,171 @@ def Alg1Correct (fix : Bool) : Prop :=
       Nonempty (lin k (alg1Output T.toQuivOver sel).f ≅ lin k T.f) ∧
         ∀ c, Indecomposable (lin k ((alg1Output T.toQuivOver sel).component c).f)
 
+theorem alg_lin_map {k : Type} [Field k] {T Q : FinQuiver} (f : FinQuiver.Hom T Q) (e : Q.E) :
+    (lin k f).map (Q.edge e) = (biproduct.matrix fun (y : {y : T.V // f.v y = Q.src e})
+      (y' : {y : T.V // f.v y = Q.tgt e}) =>
+      ∑ β : {β : T.E // T.src β = y.1 ∧ T.tgt β = y'.1 ∧ f.e β = e},
+        eqToHom (congrArg (QRep.const k T).at β.2.1.symm) ≫ (QRep.const k T).map (T.edge β.1) ≫
+          eqToHom (congrArg (QRep.const k T).at β.2.2.1)) := by
+  unfold lin pushforward
+  exact lin_mk_map _ _ e
+
+theorem alg_lin_zero {k : Type} [Field k] {Q : FinQuiver} (S : QuivOver Q) (e : Q.E)
+    (hS : ∀ β : S.T.E, S.f.e β ≠ e) : (lin k S.f).map (Q.edge e) = 0 := by
+  rw [alg_lin_map]
+  apply biproduct.hom_ext'
+  intro y
+  apply biproduct.hom_ext
+  intro y'
+  erw [biproduct.ι_matrix, biproduct.lift_π]
+  have : IsEmpty {β : S.T.E // S.T.src β = y.1 ∧ S.T.tgt β = y'.1 ∧ S.f.e β = e} :=
+    ⟨fun b => hS b.1 b.2.2.2⟩
+  rw [Finset.univ_eq_empty, Finset.sum_empty]
+  erw [comp_zero, zero_comp]
+
+theorem alg_lin_ne_zero {k : Type} [Field k] {Q : FinQuiver} (T : QuivOver Q) (e : Q.E)
+    (β0 : T.T.E) (hβ0 : T.f.e β0 = e)
+    (hu : ∀ β, T.T.src β = T.T.src β0 → β = β0) : (lin k T.f).map (Q.edge e) ≠ 0 := by
+  intro h
+  have hs : T.f.v (T.T.src β0) = Q.src e := by rw [← T.f.src_comm, hβ0]
+  have ht : T.f.v (T.T.tgt β0) = Q.tgt e := by rw [← T.f.tgt_comm, hβ0]
+  rw [alg_lin_map] at h
+  have h' : (biproduct.matrix fun
+      (y : {y : T.T.V // T.f.v y = Q.src e}) (y' : {y : T.T.V // T.f.v y = Q.tgt e}) =>
+      ∑ β : {β : T.T.E // T.T.src β = y.1 ∧ T.T.tgt β = y'.1 ∧ T.f.e β = e},
+        eqToHom (congrArg (QRep.const k T.T).at β.2.1.symm) ≫ (QRep.const k T.T).map (T.T.edge β.1) ≫
+          eqToHom (congrArg (QRep.const k T.T).at β.2.2.1)) =
+      (0 : (⨁ fun y : {y : T.T.V // T.f.v y = Q.src e} => (QRep.const k T.T).at y.1) ⟶
+        ⨁ fun y : {y : T.T.V // T.f.v y = Q.tgt e} => (QRep.const k T.T).at y.1) := h
+  have h2 := congrArg (fun m => biproduct.ι (fun y : {y : T.T.V // T.f.v y = Q.src e} =>
+      (QRep.const k T.T).at y.1) ⟨T.T.src β0, hs⟩ ≫ m ≫
+      biproduct.π (fun y : {y : T.T.V // T.f.v y = Q.tgt e} => (QRep.const k T.T).at y.1)
+        ⟨T.T.tgt β0, ht⟩) h'
+  simp only [zero_comp, comp_zero] at h2
+  rw [← Category.assoc, biproduct.ι_matrix, biproduct.lift_π, lin_entry T.f e _ _ β0 rfl hu,
+    if_pos ⟨rfl, hβ0⟩] at h2
+  exact one_ne_zero (show (1 : k) = 0 from congrArg (fun m => m.hom (1 : k)) h2)
+
+theorem alg_lin_not_iso {k : Type} [Field k] {Q : FinQuiver} (S T : QuivOver Q) (e : Q.E)
+    (hS : ∀ β : S.T.E, S.f.e β ≠ e) (β0 : T.T.E) (hβ0 : T.f.e β0 = e)
+    (hu : ∀ β, T.T.src β = T.T.src β0 → β = β0) :
+    ¬ Nonempty (lin k S.f ≅ lin k T.f) := by
+  rintro ⟨φ⟩
+  have h0 := alg_lin_zero (k := k) S e hS
+  have hn := φ.hom.naturality (Q.edge e)
+  have h1 : φ.hom.app ((Paths.of Q.V).obj (Q.src e)) ≫ (lin k T.f).map (Q.edge e) = 0 := by
+    rw [← hn, h0, zero_comp]
+  have : IsIso (φ.hom.app ((Paths.of Q.V).obj (Q.src e))) := inferInstance
+  exact alg_lin_ne_zero T e β0 hβ0 hu ((cancel_epi (φ.hom.app _)).1 (h1.trans comp_zero.symm))
+
+theorem alg_leaf_rel {Q : FinQuiver} (T : QuivOver Q) (x y : T.T.V) (hx : T.T.predV x = ∅)
+    (hl : T.T.level x = T.T.level y) : alg1Rel false T x y := by
+  unfold alg1Rel
+  rw [alg1RelAux]
+  refine ⟨hl, fun h => absurd h (by simp), ?_⟩
+  rw [hx]
+  simp
+
+theorem alg_level_one (P : FinQuiver) (v : P.V) (h0 : ¬ P.IsSink v) (h1 : P.IsSink (P.next v)) :
+    P.level v = 1 := by
+  have hne : {n | P.IsSink (P.next^[n] v)}.Nonempty := ⟨1, h1⟩
+  apply le_antisymm
+  · exact Nat.sInf_le h1
+  · by_contra hlt
+    have h0' : P.level v = 0 := by omega
+    have hm : P.IsSink (P.next^[P.level v] v) := Nat.sInf_mem hne
+    rw [h0'] at hm
+    exact h0 hm
+
+theorem alg_star_next (Q : RTree) (hstar : ∀ e : Q.Q.E, Q.Q.tgt e = Q.root) (v : Q.Q.V)
+    (hv : v ≠ Q.root) : Q.Q.next v = Q.root := by
+  have h : ∃ e, Q.Q.src e = v := by
+    by_contra hh
+    push_neg at hh
+    exact hv ((Q.root_spec v).1 hh)
+  unfold FinQuiver.next
+  rw [dif_pos h]
+  exact hstar _
+
+theorem alg_star_level (Q : RTree) (hstar : ∀ e : Q.Q.E, Q.Q.tgt e = Q.root) (v : Q.Q.V)
+    (hv : v ≠ Q.root) : Q.Q.level v = 1 := by
+  refine alg_level_one Q.Q v ?_ ?_
+  · intro h
+    apply hv
+    exact (Q.root_spec v).1 h
+  · rw [alg_star_next Q hstar v hv]
+    exact (Q.root_spec _).2 rfl
+
+theorem alg_star_pred_ne (Q : RTree) (hstar : ∀ e : Q.Q.E, Q.Q.tgt e = Q.root) (v : Q.Q.V)
+    (hv : v ≠ Q.root) : Q.Q.predV v = ∅ := by
+  ext p
+  constructor
+  · intro hp
+    obtain ⟨e, _, h⟩ := (Finset.mem_filter.1 hp).2
+    exact (hv (h.symm.trans (hstar e))).elim
+  · intro hp
+    simp at hp
+
+theorem alg_star_pred_root (Q : RTree) (hstar : ∀ e : Q.Q.E, Q.Q.tgt e = Q.root) (p : Q.Q.V) :
+    p ∈ Q.Q.predV Q.root ↔ p ≠ Q.root := by
+  constructor
+  · intro hp h
+    obtain ⟨e, h1, _⟩ := (Finset.mem_filter.1 hp).2
+    exact (Q.root_spec Q.root).2 rfl e (h1.trans h)
+  · intro hp
+    have h : ∃ e, Q.Q.src e = p := by
+      by_contra hh
+      push_neg at hh
+      exact hp ((Q.root_spec p).1 hh)
+    obtain ⟨e, he⟩ := h
+    exact Finset.mem_filter.2 ⟨Finset.mem_univ _, e, he, hstar e⟩
+
+theorem alg_star_cex {k : Type} [Field k] (hc : Alg1Correct k false) (Q : RTree)
+    (hstar : ∀ e : Q.Q.E, Q.Q.tgt e = Q.root) (a b : Q.Q.V) (ha : a ≠ Q.root)
+    (hb : b ≠ Q.root) (hab : a ≠ b) : False := by
+  let T : RTreeOver Q := ⟨Q, FinQuiver.Hom.id Q.Q, rfl⟩
+  let sel : Q.Q.V → Finset Q.Q.V := fun x => if x = Q.root then {a} else ∅
+  have hsel0 : sel Q.root = {a} := if_pos rfl
+  have hselne : ∀ x, x ≠ Q.root → sel x = ∅ := fun x hx => if_neg hx
+  have hrun : IsAlg1Run false T.toQuivOver sel := by
+    intro x
+    show IsValidChoice (alg1Rel false T.toQuivOver) (Q.Q.predV x) (sel x)
+    by_cases hx : x = Q.root
+    · rw [hx, hsel0]
+      refine ⟨?_, ?_, ?_⟩
+      · intro p hp
+        have hp' : p = a := Finset.mem_singleton.1 hp
+        rw [hp']
+        exact (alg_star_pred_root Q hstar a).2 ha
+      · intro p hp q hq hpq
+        exact absurd ((Finset.mem_singleton.1 hp).trans (Finset.mem_singleton.1 hq).symm) hpq
+      · intro p hp
+        refine ⟨a, Finset.mem_singleton_self _, ?_⟩
+        have hp0 : p ≠ Q.root := (alg_star_pred_root Q hstar p).1 hp
+        exact alg_leaf_rel T.toQuivOver p a (alg_star_pred_ne Q hstar p hp0)
+          (by show Q.Q.level p = Q.Q.level a
+              rw [alg_star_level Q hstar p hp0, alg_star_level Q hstar a ha])
+    · rw [hselne x hx, alg_star_pred_ne Q hstar x hx]
+      exact ⟨Finset.Subset.refl _, fun a ha => absurd ha (Finset.notMem_empty _),
+        fun p hp => absurd hp (Finset.notMem_empty _)⟩
+  have hcorr := (hc Q T sel hrun).1
+  have hout : ∃ e, Q.Q.src e = b := by
+    by_contra hh
+    push_neg at hh
+    exact hb ((Q.root_spec b).1 hh)
+  obtain ⟨e, he⟩ := hout
+  refine alg_lin_not_iso (k := k) (alg1Output T.toQuivOver sel) T.toQuivOver e ?_ e rfl ?_ hcorr
+  · intro β h
+    obtain ⟨β1, hβ⟩ := β
+    have h3 : β1 = e := h
+    have h5 : T.toQuivOver.T.tgt β1 = Q.root := hstar β1
+    rw [h5, hsel0] at hβ
+    have h4 : Q.Q.src β1 = a := Finset.mem_singleton.1 hβ
+    subst h3
+    exact hab (h4.symm.trans he)
+  · intro β h
+    exact Q.src_injective h
+
 /-- Proposition 5.1 (p. 14), correctness, as stated in the source.
 **Gap (error).** Line 9 of Algorithm 1 does not check `f_T(x) = f_T(y)`. The proof needs it for
 invariant (3). Counterexample: `Q` is a root with two leaves `a` and `b`, and `T` is `Q` over
@@ -143,7 +308,13 @@ itself. The leaves `a` and `b` of `T` have no predecessors, so `a R b` and `b R 
 choose `A = {a}`, and line 7 deletes the edge `b ⟶ σ`. Then `k_S` is decomposable, but `k_T` is
 indecomposable, so `k_S ≇ k_T`. See `prop5_1` for the corrected statement. -/
 theorem prop5_1_counterexample : ¬ Alg1Correct k false := by
-  sorry
+  intro hc
+  let Q : RTree := ⟨FinQuiver.ofParent (Fin 3) 0 (fun _ => 0), (0 : Fin 3),
+    inductive_ofParent_isTree _ _ _ rfl (fun v => ⟨1, rfl⟩),
+    FinQuiver.ofParent_root_spec _ _ _⟩
+  exact alg_star_cex hc Q (fun e => rfl) (1 : Fin 3) (2 : Fin 3)
+    (show (1 : Fin 3) ≠ 0 by decide) (show (2 : Fin 3) ≠ 0 by decide)
+    (show (1 : Fin 3) ≠ 2 by decide)
 
 /-- Proposition 5.1 (p. 14), correctness, corrected: line 9 also checks `f_T(x) = f_T(y)`.
 Proof: the invariant of the source proof, with Propositions 4.2 and 4.3 and Theorem 4.6. -/
@@ -155,9 +326,100 @@ def Alg1Quadratic : Prop :=
   ∃ C : ℕ, ∀ (Q : RTree) (T : RTreeOver Q),
     alg1Cost T.toQuivOver (fun _ _ => true) ≤ C * T.T.Q.size ^ 2
 
+theorem alg_level_lt (P : FinQuiver) (v : P.V) : P.level v < Fintype.card P.V := by
+  by_cases hne : {n | P.IsSink (P.next^[n] v)}.Nonempty
+  · have hsink : P.IsSink (P.next^[P.level v] v) := Nat.sInf_mem hne
+    by_contra hge
+    have hge' : Fintype.card P.V ≤ P.level v := not_lt.1 hge
+    have key : ∀ a b : ℕ, a < b → b ≤ P.level v → P.next^[a] v = P.next^[b] v → False := by
+      intro a b hab hb heq
+      have hper : P.next^[a + (P.level v - b) + (b - a)] v = P.next^[a + (P.level v - b)] v := by
+        rw [show a + (P.level v - b) + (b - a) = (P.level v - b) + b by omega,
+          Function.iterate_add_apply, ← heq, ← Function.iterate_add_apply, add_comm]
+      rw [show a + (P.level v - b) + (b - a) = P.level v by omega] at hper
+      rw [hper] at hsink
+      have := Nat.sInf_le (s := {n | P.IsSink (P.next^[n] v)}) hsink
+      change P.level v ≤ a + (P.level v - b) at this
+      omega
+    obtain ⟨i, j, hij, heq⟩ := Fintype.exists_ne_map_eq_of_card_lt
+      (fun x : Fin (P.level v + 1) => P.next^[x.1] v) (by simp; omega)
+    have hij' : (i : ℕ) ≠ j := fun h => hij (Fin.ext h)
+    rcases lt_or_gt_of_ne hij' with h | h
+    · exact key i j h (by omega) heq
+    · exact key j i h (by omega) heq.symm
+  · have : {n | P.IsSink (P.next^[n] v)} = ∅ := Set.not_nonempty_iff_eq_empty.1 hne
+    have h0 : P.level v = 0 := by
+      unfold FinQuiver.level
+      rw [this]
+      exact Nat.sInf_empty
+    rw [h0]
+    exact Fintype.card_pos_iff.2 ⟨v⟩
+
+theorem alg_pred_card_sum (P : FinQuiver) : ∑ x, (P.predV x).card ≤ Fintype.card P.E := by
+  classical
+  have h1 : ∀ x, (P.predV x).card ≤ (Finset.univ.filter fun e : P.E => P.tgt e = x).card := by
+    intro x
+    refine le_trans (Finset.card_le_card (t := (Finset.univ.filter fun e : P.E => P.tgt e = x).image
+      P.src) ?_) Finset.card_image_le
+    intro p hp
+    obtain ⟨e, h1, h2⟩ := (Finset.mem_filter.1 hp).2
+    exact Finset.mem_image.2 ⟨e, Finset.mem_filter.2 ⟨Finset.mem_univ _, h2⟩, h1⟩
+  refine le_trans (Finset.sum_le_sum fun x _ => h1 x) (le_of_eq ?_)
+  have := (Finset.card_eq_sum_card_fiberwise (f := P.tgt) (s := (Finset.univ : Finset P.E))
+    (t := Finset.univ) (fun _ _ => Finset.mem_univ _)).symm
+  rw [Finset.card_univ] at this
+  exact this
+
+theorem alg_alg1Cost_le {Q : FinQuiver} (T : QuivOver Q) (same : T.T.V → T.T.V → Bool) :
+    alg1Cost T same ≤ Fintype.card T.T.V + 1 + (2 * Fintype.card T.T.E ^ 2 + Fintype.card T.T.E) +
+      Fintype.card T.T.V ^ 2 := by
+  classical
+  unfold alg1Cost
+  have hSE := alg_pred_card_sum T.T
+  have hc : ∀ x, (T.T.predV x).card ≤ ∑ x, (T.T.predV x).card := fun x =>
+    Finset.single_le_sum (f := fun x => (T.T.predV x).card) (fun _ _ => Nat.zero_le _)
+      (Finset.mem_univ x)
+  have hB : ∑ x, ((T.T.predV x).card ^ 2 + (T.T.predV x).card) ≤
+      (∑ x, (T.T.predV x).card) * (∑ x, (T.T.predV x).card) + ∑ x, (T.T.predV x).card := by
+    rw [Finset.sum_add_distrib]
+    refine Nat.add_le_add ?_ le_rfl
+    calc ∑ x, (T.T.predV x).card ^ 2 ≤ ∑ x, (T.T.predV x).card * ∑ x, (T.T.predV x).card :=
+          Finset.sum_le_sum fun x _ => by rw [pow_two]; exact Nat.mul_le_mul_left _ (hc x)
+      _ = _ := by rw [← Finset.sum_mul]
+  have hC : ∀ D : T.T.V → T.T.V → ℕ, (∀ x y, D x y ≤ 1 + (T.T.predV x).card * (T.T.predV y).card) →
+      ∑ x, ∑ y, D x y ≤ Fintype.card T.T.V ^ 2 +
+        (∑ x, (T.T.predV x).card) * (∑ x, (T.T.predV x).card) := by
+    intro D hD
+    refine le_trans (Finset.sum_le_sum fun x _ => Finset.sum_le_sum fun y _ => hD x y) (le_of_eq ?_)
+    have : ∀ x, ∑ y, (1 + (T.T.predV x).card * (T.T.predV y).card) =
+        Fintype.card T.T.V + (T.T.predV x).card * ∑ y, (T.T.predV y).card := by
+      intro x
+      rw [Finset.sum_add_distrib, ← Finset.mul_sum]
+      simp
+    simp_rw [this]
+    rw [Finset.sum_add_distrib, ← Finset.sum_mul]
+    simp [pow_two]
+  have hh : T.T.height ≤ Fintype.card T.T.V :=
+    Finset.sup_le fun v _ => (alg_level_lt T.T v).le
+  have hSS := Nat.mul_le_mul hSE hSE
+  refine le_trans (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add_right hh 1) hB) (hC _ ?_)) ?_
+  · intro x y
+    split_ifs
+    · exact le_rfl
+    · exact Nat.zero_le _
+  · rw [pow_two (Fintype.card T.T.E)] 
+    omega
+
 /-- Proposition 5.1 (p. 14), running time. -/
 theorem prop5_1_cost : Alg1Quadratic := by
-  sorry
+  refine ⟨12, fun Q T => ?_⟩
+  have h := alg_alg1Cost_le T.toQuivOver (fun _ _ => true)
+  have hpos : 0 < Fintype.card T.T.Q.V := Fintype.card_pos_iff.2 ⟨T.T.root⟩
+  have hv : Fintype.card T.toQuivOver.T.V = Fintype.card T.T.Q.V := rfl
+  have he : Fintype.card T.toQuivOver.T.E = Fintype.card T.T.Q.E := rfl
+  rw [hv, he] at h
+  unfold FinQuiver.size
+  nlinarith [h, hpos]
 
 /-- Section 5.2 (p. 17). A `Q`-filtration `h = (h_V, h_E)` of a finite simple graph `G = (V, E)`:
 `h_V(x), h_V(y) ≤_Q h_E({x, y})` for every edge `{x, y}`. -/
@@ -558,12 +820,359 @@ def Alg2Correct (fix : Bool) : Prop :=
       Nonempty (lin k (alg1Output F.alg3Output sel).f ≅ F.filtrationFunctor ⋙ H0 k) ∧
         ∀ c, Indecomposable (lin k ((alg1Output F.alg3Output sel).component c).f)
 
+theorem alg_T_sink_iff {Q : RTree} (F : QFiltration Q) (x : F.alg3Quiver.V) :
+    F.alg3Quiver.IsSink x ↔ (x.1 : ℕ) = 0 := by
+  constructor
+  · intro h
+    by_contra hne
+    obtain ⟨⟨v, hv⟩, c⟩ := x
+    cases v with
+    | zero => exact hne rfl
+    | succ i =>
+      exact h ⟨⟨i, by omega⟩, c⟩ rfl
+  · intro h e he
+    have h1 : ((F.alg3Quiver.src e).1 : ℕ) = e.1.val + 1 := rfl
+    rw [he] at h1
+    omega
+
+theorem alg_T_next_val {Q : RTree} (F : QFiltration Q) (x : F.alg3Quiver.V)
+    (hx : (x.1 : ℕ) ≠ 0) : ((F.alg3Quiver.next x).1 : ℕ) + 1 = (x.1 : ℕ) := by
+  classical
+  have hns : ¬ F.alg3Quiver.IsSink x := fun h => hx ((alg_T_sink_iff F x).1 h)
+  have hex : ∃ e, F.alg3Quiver.src e = x := by
+    by_contra hh
+    push_neg at hh
+    exact hns hh
+  have hn : F.alg3Quiver.next x = F.alg3Quiver.tgt hex.choose := by
+    unfold FinQuiver.next
+    rw [dif_pos hex]
+  rw [hn]
+  have h1 := hex.choose_spec
+  have h2 : ((F.alg3Quiver.src hex.choose).1 : ℕ) = hex.choose.1.val + 1 := rfl
+  have h3 : ((F.alg3Quiver.tgt hex.choose).1 : ℕ) = hex.choose.1.val := rfl
+  rw [h1] at h2
+  omega
+
+theorem alg_level_of_rank (P : FinQuiver) (r : P.V → ℕ) (h0 : ∀ x, r x = 0 → P.IsSink x)
+    (h1 : ∀ x, r x ≠ 0 → ¬ P.IsSink x ∧ r (P.next x) + 1 = r x) (x : P.V) :
+    P.level x = r x := by
+  have key : ∀ n x, r x = n → P.IsSink (P.next^[n] x) ∧ ∀ m < n, ¬ P.IsSink (P.next^[m] x) := by
+    intro n
+    induction n with
+    | zero => intro x hx; exact ⟨h0 x hx, fun m hm => absurd hm (Nat.not_lt_zero _)⟩
+    | succ n ih =>
+      intro x hx
+      obtain ⟨hns, hr⟩ := h1 x (by omega)
+      obtain ⟨ha, hb⟩ := ih (P.next x) (by omega)
+      refine ⟨?_, ?_⟩
+      · rw [Function.iterate_succ_apply]; exact ha
+      · intro m hm
+        cases m with
+        | zero => exact hns
+        | succ m =>
+          rw [Function.iterate_succ_apply]
+          exact hb m (by omega)
+  obtain ⟨ha, hb⟩ := key (r x) x rfl
+  unfold FinQuiver.level
+  apply le_antisymm
+  · exact Nat.sInf_le ha
+  · have hne : {n | P.IsSink (P.next^[n] x)}.Nonempty := ⟨r x, ha⟩
+    have := Nat.sInf_mem hne
+    by_contra hlt
+    exact hb _ (not_le.1 hlt) this
+
+theorem alg_T_level {Q : RTree} (F : QFiltration Q) (x : F.alg3Quiver.V) :
+    F.alg3Quiver.level x = (x.1 : ℕ) :=
+  alg_level_of_rank F.alg3Quiver (fun x => (x.1 : ℕ))
+    (fun x hx => (alg_T_sink_iff F x).2 hx)
+    (fun x hx => ⟨fun h => hx ((alg_T_sink_iff F x).1 h), alg_T_next_val F x hx⟩) x
+
+theorem alg_T_pred_val {Q : RTree} (F : QFiltration Q) {x p : F.alg3Quiver.V}
+    (h : p ∈ F.alg3Quiver.predV x) : (p.1 : ℕ) = (x.1 : ℕ) + 1 := by
+  obtain ⟨e, h1, h2⟩ := (Finset.mem_filter.1 h).2
+  have a1 : ((F.alg3Quiver.src e).1 : ℕ) = e.1.val + 1 := rfl
+  have a2 : ((F.alg3Quiver.tgt e).1 : ℕ) = e.1.val := rfl
+  rw [h1] at a1
+  rw [h2] at a2
+  omega
+
+theorem alg_T_pred_empty {Q : RTree} (F : QFiltration Q) (hm : F.maxLevel = 1)
+    (x : F.alg3Quiver.V) (hx : 1 ≤ (x.1 : ℕ)) : F.alg3Quiver.predV x = ∅ := by
+  apply Finset.eq_empty_of_forall_notMem
+  intro y hy
+  have h1 := alg_T_pred_val F hy
+  have h2 := y.1.2
+  omega
+
+theorem alg_T_src_inj {Q : RTree} (F : QFiltration Q) (e e' : F.alg3Quiver.E)
+    (h : F.alg3Quiver.src e = F.alg3Quiver.src e') : e = e' := by
+  obtain ⟨ℓ, c⟩ := e
+  obtain ⟨ℓ', c'⟩ := e'
+  obtain ⟨h1, h2⟩ := Sigma.mk.inj h
+  have h3 : (ℓ : ℕ) + 1 = (ℓ' : ℕ) + 1 := congrArg Fin.val h1
+  have hl : ℓ = ℓ' := Fin.ext (by omega)
+  subst hl
+  have := eq_of_heq h2
+  subst this
+  rfl
+
+theorem alg_T_zero_eq {Q : RTree} (F : QFiltration Q)
+    (hsub : Subsingleton ((F.upGraph 0).ConnectedComponent)) (x y : F.alg3VType)
+    (hx : (x.1 : ℕ) = 0) (hy : (y.1 : ℕ) = 0) : x = y := by
+  obtain ⟨⟨i, hi⟩, c⟩ := x
+  obtain ⟨⟨j, hj⟩, d⟩ := y
+  change i = 0 at hx
+  change j = 0 at hy
+  subst hx
+  subst hy
+  have : c = d := hsub.elim c d
+  subst this
+  rfl
+
+theorem alg_up0_sub {Q : RTree} (F : QFiltration Q) (htop : ∀ u w : F.V, u ≠ w → F.G.Adj u w) :
+    Subsingleton ((F.upGraph 0).ConnectedComponent) := by
+  refine ⟨fun c d => ?_⟩
+  refine Quot.inductionOn c (fun u => Quot.inductionOn d (fun w => ?_))
+  by_cases h : u = w
+  · subst h; rfl
+  · refine SimpleGraph.ConnectedComponent.sound (SimpleGraph.Adj.reachable ?_)
+    simp only [QFiltration.upGraph, SimpleGraph.fromRel_adj]
+    exact ⟨h, Or.inl ⟨htop _ _ (fun h' => h (Subtype.ext h')), Nat.zero_le _⟩⟩
+
+theorem alg_T_vmap_mk {Q : RTree} (F : QFiltration Q) (ℓ : Fin (F.maxLevel + 1))
+    (u : {v : F.V // (ℓ : ℕ) ≤ Q.Q.level (F.hV v)}) :
+    F.alg3Vmap ⟨ℓ, (F.upGraph ℓ).connectedComponentMk u⟩ = Q.anc (F.hV u.1) ℓ := by
+  show Q.anc (F.hV (Quot.out ((F.upGraph ℓ).connectedComponentMk u)).1) ℓ = _
+  apply QFiltration.alg_anc_reach Q F ℓ
+  apply SimpleGraph.ConnectedComponent.exact
+  exact Quot.out_eq _
+
+theorem alg_two_runs {k : Type} [Field k] {Q' : FinQuiver} (P : QuivOver Q') (r a b : P.T.V)
+    (hstar : ∀ e, P.T.tgt e = r) (hsrc : ∀ e e', P.T.src e = P.T.src e' → e = e')
+    (hne : ∀ x, x ≠ r → P.T.predV x = ∅) (hpr : ∀ p ∈ P.T.predV r, p ≠ r)
+    (hlev : ∀ p ∈ P.T.predV r, ∀ q ∈ P.T.predV r, P.T.level p = P.T.level q)
+    (ha : a ∈ P.T.predV r) (hb : b ∈ P.T.predV r) (hfv : P.f.v a ≠ P.f.v b) :
+    ∃ sa sb : P.T.V → Finset P.T.V, IsAlg1Run false P sa ∧ IsAlg1Run false P sb ∧
+      ¬ Nonempty (lin k (alg1Output P sa).f ≅ lin k (alg1Output P sb).f) := by
+  classical
+  have hrun : ∀ c ∈ P.T.predV r, ∃ s : P.T.V → Finset P.T.V, s r = {c} ∧
+      (∀ x, x ≠ r → s x = ∅) ∧ IsAlg1Run false P s := by
+    intro c hc
+    obtain ⟨s, hs0, hsne⟩ : ∃ s : P.T.V → Finset P.T.V, s r = {c} ∧ ∀ x, x ≠ r → s x = ∅ :=
+      ⟨fun x => if x = r then {c} else ∅, if_pos rfl, fun x hx => if_neg hx⟩
+    refine ⟨s, hs0, hsne, fun x => ?_⟩
+    by_cases hx : x = r
+    · rw [hx, hs0]
+      refine ⟨?_, ?_, ?_⟩
+      · intro p hp
+        have hp' : p = c := Finset.mem_singleton.1 hp
+        rw [hp']
+        exact hc
+      · intro p hp q hq hpq
+        exact absurd ((Finset.mem_singleton.1 hp).trans (Finset.mem_singleton.1 hq).symm) hpq
+      · intro p hp
+        refine ⟨c, Finset.mem_singleton_self _, ?_⟩
+        exact alg_leaf_rel P p c (hne p (hpr p hp)) (hlev p hp c hc)
+    · rw [hsne x hx, hne x hx]
+      exact ⟨Finset.Subset.refl _, fun a ha => absurd ha (Finset.notMem_empty _),
+        fun p hp => absurd hp (Finset.notMem_empty _)⟩
+  obtain ⟨sa, ha0, hane, hra⟩ := hrun a ha
+  obtain ⟨sb, hb0, hbne, hrb⟩ := hrun b hb
+  refine ⟨sa, sb, hra, hrb, ?_⟩
+  obtain ⟨ea, hea1, hea2⟩ := (Finset.mem_filter.1 ha).2
+  obtain ⟨eb, heb1, heb2⟩ := (Finset.mem_filter.1 hb).2
+  have hfe : P.f.e ea ≠ P.f.e eb := by
+    intro h
+    have h1 := P.f.src_comm ea
+    have h2 := P.f.src_comm eb
+    rw [hea1] at h1
+    rw [heb1] at h2
+    exact hfv (h1.symm.trans ((congrArg Q'.src h).trans h2))
+  have hmem : P.T.src eb ∈ sb (P.T.tgt eb) := by
+    rw [hstar eb, hb0, heb1]
+    exact Finset.mem_singleton_self _
+  refine alg_lin_not_iso (k := k) (alg1Output P sa) (alg1Output P sb) (P.f.e eb) ?_
+    ⟨eb, hmem⟩ rfl ?_
+  · rintro ⟨β1, hβ⟩ h
+    have hβ' : P.T.src β1 ∈ sa (P.T.tgt β1) := hβ
+    rw [hstar β1, ha0] at hβ'
+    have h2 : P.T.src β1 = a := Finset.mem_singleton.1 hβ'
+    have h3 : β1 = ea := hsrc _ _ (h2.trans hea1.symm)
+    have h4 : P.f.e β1 = P.f.e eb := h
+    rw [h3] at h4
+    exact hfe h4
+  · intro β h
+    exact Subtype.ext (hsrc _ _ h)
+
+theorem alg_alg3_two_runs {k : Type} [Field k] {Q : RTree} (F : QFiltration Q)
+    (hm : F.maxLevel = 1) (hsub : Subsingleton ((F.upGraph 0).ConnectedComponent)) (u w : F.V)
+    (hlu : Q.Q.level (F.hV u) = 1) (hlw : Q.Q.level (F.hV w) = 1) (hneq : F.hV u ≠ F.hV w) :
+    ∃ sa sb : F.alg3Output.T.V → Finset F.alg3Output.T.V, IsAlg1Run false F.alg3Output sa ∧
+      IsAlg1Run false F.alg3Output sb ∧
+      ¬ Nonempty (lin k (alg1Output F.alg3Output sa).f ≅ lin k (alg1Output F.alg3Output sb).f) := by
+  have hz : ∀ x y : F.alg3VType, (x.1 : ℕ) = 0 → (y.1 : ℕ) = 0 → x = y :=
+    fun x y hx hy => alg_T_zero_eq F hsub x y hx hy
+  let mkE : ∀ v : F.V, Q.Q.level (F.hV v) = 1 → F.alg3EType := fun v hv =>
+    ⟨⟨0, by omega⟩, (F.upGraph (0 + 1)).connectedComponentMk ⟨v, by omega⟩⟩
+  have htz : ∀ (v : F.V) (hv : Q.Q.level (F.hV v) = 1),
+      ((F.alg3Quiver.tgt (mkE v hv)).1 : ℕ) = 0 := fun v hv => rfl
+  have hstar : ∀ e : F.alg3Quiver.E, F.alg3Quiver.tgt e = F.alg3Quiver.tgt (mkE u hlu) := by
+    intro e
+    apply hz
+    · have h1 : ((F.alg3Quiver.tgt e).1 : ℕ) = e.1.val := rfl
+      have h2 := e.1.2
+      omega
+    · exact htz u hlu
+  have hne : ∀ x : F.alg3Quiver.V, x ≠ F.alg3Quiver.tgt (mkE u hlu) →
+      F.alg3Quiver.predV x = ∅ := by
+    intro x hx
+    apply alg_T_pred_empty F hm x
+    by_contra h
+    apply hx
+    apply hz
+    · omega
+    · exact htz u hlu
+  have hpr : ∀ p ∈ F.alg3Quiver.predV (F.alg3Quiver.tgt (mkE u hlu)),
+      p ≠ F.alg3Quiver.tgt (mkE u hlu) := by
+    intro p hp h
+    have h1 := alg_T_pred_val F hp
+    rw [h] at h1
+    omega
+  have hlev : ∀ p ∈ F.alg3Quiver.predV (F.alg3Quiver.tgt (mkE u hlu)),
+      ∀ q ∈ F.alg3Quiver.predV (F.alg3Quiver.tgt (mkE u hlu)),
+      F.alg3Quiver.level p = F.alg3Quiver.level q := by
+    intro p hp q hq
+    rw [alg_T_level F p, alg_T_level F q, alg_T_pred_val F hp, alg_T_pred_val F hq]
+  have ha : F.alg3Quiver.src (mkE u hlu) ∈
+      F.alg3Quiver.predV (F.alg3Quiver.tgt (mkE u hlu)) :=
+    Finset.mem_filter.2 ⟨Finset.mem_univ _, mkE u hlu, rfl, rfl⟩
+  have hb : F.alg3Quiver.src (mkE w hlw) ∈
+      F.alg3Quiver.predV (F.alg3Quiver.tgt (mkE u hlu)) :=
+    Finset.mem_filter.2 ⟨Finset.mem_univ _, mkE w hlw, rfl, hz _ _ (htz w hlw) (htz u hlu)⟩
+  have hvm : ∀ (v : F.V) (hv : Q.Q.level (F.hV v) = 1),
+      F.alg3Output.f.v (F.alg3Quiver.src (mkE v hv)) = F.hV v := by
+    intro v hv
+    have h := alg_T_vmap_mk F ⟨1, by omega⟩ ⟨v, by show 1 ≤ Q.Q.level (F.hV v); omega⟩
+    refine Eq.trans h ?_
+    have h0 : Q.Q.level (F.hV v) - 1 = 0 := by omega
+    exact (QFiltration.alg_anc_eq Q (F.hV v) 1).trans (by simp only [h0, Function.iterate_zero, id_eq])
+  have hfv : F.alg3Output.f.v (F.alg3Quiver.src (mkE u hlu)) ≠
+      F.alg3Output.f.v (F.alg3Quiver.src (mkE w hlw)) :=
+    fun h => hneq ((hvm u hlu).symm.trans (h.trans (hvm w hlw)))
+  exact alg_two_runs (k := k) F.alg3Output (F.alg3Quiver.tgt (mkE u hlu))
+    (F.alg3Quiver.src (mkE u hlu)) (F.alg3Quiver.src (mkE w hlw)) hstar (alg_T_src_inj F) hne hpr
+    hlev ha hb hfv
+
+theorem alg_prop52_cex {k : Type} [Field k] (hc : Alg2Correct k false) (Q : RTree)
+    (hstar : ∀ e : Q.Q.E, Q.Q.tgt e = Q.root) (a b : Q.Q.V) (ha : a ≠ Q.root)
+    (hb : b ≠ Q.root) (hab : a ≠ b) : False := by
+  have hle : ∀ x : Q.Q.V, x ≠ Q.root → Q.Q.Le x Q.root := by
+    intro x hx
+    have hout : ∃ e, Q.Q.src e = x := by
+      by_contra hh
+      push_neg at hh
+      exact hx ((Q.root_spec x).1 hh)
+    obtain ⟨e, he⟩ := hout
+    exact ⟨Quiver.Path.nil.cons ⟨e, he, hstar e⟩⟩
+  let hV : Fin 2 → Q.Q.V := fun i => if i = 0 then a else b
+  have hVne : ∀ i, hV i ≠ Q.root := by
+    intro i
+    by_cases h : i = 0
+    · show (if i = 0 then a else b) ≠ Q.root
+      rw [if_pos h]; exact ha
+    · show (if i = 0 then a else b) ≠ Q.root
+      rw [if_neg h]; exact hb
+  have hlev1 : ∀ i : Fin 2, Q.Q.level (hV i) = 1 := by
+    intro i
+    by_cases h : i = 0
+    · show Q.Q.level (if i = 0 then a else b) = 1
+      rw [if_pos h]; exact alg_star_level Q hstar a ha
+    · show Q.Q.level (if i = 0 then a else b) = 1
+      rw [if_neg h]; exact alg_star_level Q hstar b hb
+  let F : QFiltration Q :=
+    { V := Fin 2
+      G := ⊤
+      instDecAdj := fun _ _ => Classical.propDecidable _
+      hV := hV
+      hE := fun _ => Q.root
+      le := fun _ v _ => hle _ (hVne v) }
+  have hm : F.maxLevel = 1 := by
+    apply le_antisymm
+    · exact Finset.sup_le fun v _ => (hlev1 v).le
+    · exact le_trans (hlev1 0).ge
+        (Finset.le_sup (f := fun v : F.V => Q.Q.level (F.hV v)) (Finset.mem_univ (0 : Fin 2)))
+  have hsub := alg_up0_sub F (fun u w h => (SimpleGraph.top_adj u w).2 h)
+  have hne : F.hV 0 ≠ F.hV 1 := by
+    show (if (0 : Fin 2) = 0 then a else b) ≠ (if (1 : Fin 2) = 0 then a else b)
+    rw [if_pos rfl, if_neg (show ¬ ((1 : Fin 2) = 0) by decide)]
+    exact hab
+  obtain ⟨sa, sb, hra, hrb, hn⟩ := alg_alg3_two_runs (k := k) F hm hsub 0 1 (hlev1 0) (hlev1 1) hne
+  obtain ⟨i1⟩ := (hc Q F sa hra).1
+  obtain ⟨i2⟩ := (hc Q F sb hrb).1
+  exact hn ⟨i1 ≪≫ i2.symm⟩
+
 /-- Proposition 5.2 (p. 18), correctness, as stated in the source.
 **Gap (error).** Algorithm 2 calls Algorithm 1, which has the error of `prop5_1_counterexample`.
 Counterexample: `Q` is a root with two leaves `a` and `b`, and `G` has vertices `u`, `w` with
 `h_V(u) = a`, `h_V(w) = b` and one edge with `h_E = σ`. Algorithm 3 returns `Q` over itself. -/
 theorem prop5_2_counterexample : ¬ Alg2Correct k false := by
-  sorry
+  intro hc
+  let Q : RTree := ⟨FinQuiver.ofParent (Fin 3) 0 (fun _ => 0), (0 : Fin 3),
+    inductive_ofParent_isTree _ _ _ rfl (fun v => ⟨1, rfl⟩),
+    FinQuiver.ofParent_root_spec _ _ _⟩
+  exact alg_prop52_cex hc Q (fun e => rfl) (1 : Fin 3) (2 : Fin 3)
+    (show (1 : Fin 3) ≠ 0 by decide) (show (2 : Fin 3) ≠ 0 by decide)
+    (show (1 : Fin 3) ≠ 2 by decide)
+
+theorem alg_T_card_V {Q : RTree} (F : QFiltration Q) :
+    Fintype.card F.alg3Quiver.V ≤ (F.maxLevel + 1) * Fintype.card F.V := by
+  classical
+  have h1 : Fintype.card F.alg3Quiver.V = Nat.card F.alg3VType := Nat.card_eq_fintype_card.symm
+  rw [h1]
+  unfold QFiltration.alg3VType
+  rw [Nat.card_sigma]
+  have h2 : ∀ ℓ : Fin (F.maxLevel + 1), Nat.card (F.upGraph ℓ).ConnectedComponent ≤
+      Fintype.card F.V := by
+    intro ℓ
+    refine le_trans (Nat.card_le_card_of_surjective (fun u : {v : F.V // (ℓ : ℕ) ≤ Q.Q.level (F.hV v)} =>
+      (F.upGraph ℓ).connectedComponentMk u) ?_) ?_
+    · intro c
+      exact Quot.inductionOn c (fun u => ⟨u, rfl⟩)
+    · rw [Nat.card_eq_fintype_card]
+      exact Fintype.card_subtype_le _
+  calc ∑ ℓ : Fin (F.maxLevel + 1), Nat.card (F.upGraph ℓ).ConnectedComponent
+      ≤ ∑ _ℓ : Fin (F.maxLevel + 1), Fintype.card F.V := Finset.sum_le_sum fun ℓ _ => h2 ℓ
+    _ = (F.maxLevel + 1) * Fintype.card F.V := by simp
+
+theorem alg_T_card_E {Q : RTree} (F : QFiltration Q) :
+    Fintype.card F.alg3Quiver.E ≤ Fintype.card F.alg3Quiver.V :=
+  Fintype.card_le_of_injective F.alg3Quiver.src (alg_T_src_inj F)
+
+theorem alg_maxLevel_lt {Q : RTree} (F : QFiltration Q) : F.maxLevel + 1 ≤ Fintype.card Q.Q.V := by
+  have h : F.maxLevel ≤ Fintype.card Q.Q.V - 1 :=
+    Finset.sup_le fun v _ => by have := alg_level_lt Q.Q (F.hV v); omega
+  have : 0 < Fintype.card Q.Q.V := Fintype.card_pos_iff.2 ⟨Q.root⟩
+  omega
+
+theorem alg_maxLevel_empty {Q : RTree} (F : QFiltration Q) (h : Fintype.card F.V = 0) :
+    F.maxLevel = 0 := by
+  have : IsEmpty F.V := Fintype.card_eq_zero_iff.1 h
+  unfold QFiltration.maxLevel
+  rw [Finset.univ_eq_empty]
+  rfl
+
+theorem alg_cost_arith (m s a e p : ℕ) (h1 : m + 1 ≤ p + 1) (h2 : s ≤ p) (h3 : a ≤ p)
+    (h4 : e ≤ a) : m + 1 + s + 2 * a + (a + 1 + (2 * e ^ 2 + e) + a ^ 2) ≤ 20 * (p + 1) ^ 2 := by
+  have h5 : e * e ≤ p * p := Nat.mul_le_mul (h4.trans h3) (h4.trans h3)
+  have h6 : a * a ≤ p * p := Nat.mul_le_mul h3 h3
+  nlinarith [h5, h6]
+
+theorem alg_alg2Cost_le {Q : RTree} (F : QFiltration Q) :
+    F.alg2Cost ≤ F.alg3Cost + (Fintype.card F.alg3Output.T.V + 1 +
+      (2 * Fintype.card F.alg3Output.T.E ^ 2 + Fintype.card F.alg3Output.T.E) +
+      Fintype.card F.alg3Output.T.V ^ 2) := by
+  unfold QFiltration.alg2Cost
+  exact Nat.add_le_add_left (alg_alg1Cost_le _ _) _
 
 /-- Proposition 5.2 (p. 18), correctness, corrected: line 9 of Algorithm 1 also checks
 `f_T(x) = f_T(y)`. Proof uses `alg3_correct` and `prop5_1`. -/
@@ -576,6 +1185,256 @@ def Alg2QuadraticAsStated : Prop :=
     (∀ x : Q.Q.V, x = Q.root ∨ (∃ v, F.hV v = x) ∨ ∃ e, F.hE e = x) →
       F.alg2Cost ≤ C * F.size ^ 2
 
+theorem alg_le_root_aux (Q : RTree) :
+    ∀ (n : ℕ) (x : Q.Q.V), Q.Q.next^[n] x = Q.root → Q.Q.Le x Q.root := by
+  intro n
+  induction n with
+  | zero =>
+    intro x hx
+    have h : x = Q.root := hx
+    rw [h]
+    exact ⟨Quiver.Path.nil⟩
+  | succ n ih =>
+    intro x hx
+    rw [Function.iterate_succ_apply] at hx
+    have h1 := ih _ hx
+    by_cases hxr : x = Q.root
+    · rw [hxr]; exact ⟨Quiver.Path.nil⟩
+    · obtain ⟨e, he⟩ := Q.exists_outEdge x hxr
+      have h2 : Q.Q.Le x (Q.Q.next x) :=
+        ⟨Quiver.Path.nil.cons ⟨e, he, by rw [← he, QFiltration.alg_next_eq]⟩⟩
+      exact Q.Q.le_trans' h2 h1
+
+theorem alg_le_root (Q : RTree) (x : Q.Q.V) : Q.Q.Le x Q.root := by
+  obtain ⟨n, hn⟩ := QFiltration.alg_reach Q x
+  exact alg_le_root_aux Q n x hn
+
+theorem alg_path_exists (m : ℕ) : ∃ (Q : RTree) (g : Fin (m + 1) → Q.Q.V),
+    Function.Surjective g ∧ (∀ i, Q.Q.level (g i) = i) ∧ ∀ x : Q.Q.V, Q.Q.level x ≤ m := by
+  let p : Fin (m + 1) → Fin (m + 1) := fun i =>
+    if h : (i : ℕ) < m then ⟨i + 1, Nat.succ_lt_succ h⟩ else i
+  have key : ∀ j, ∀ v : Fin (m + 1), m - (v : ℕ) = j → ∃ t, p^[t] v = Fin.last m := by
+    intro j
+    induction j with
+    | zero =>
+      intro v hv
+      refine ⟨0, ?_⟩
+      apply Fin.ext
+      have := v.2
+      simp only [Function.iterate_zero, id_eq, Fin.val_last]
+      omega
+    | succ j ih =>
+      intro v hv
+      have hlt : (v : ℕ) < m := by omega
+      obtain ⟨t, ht⟩ := ih ⟨v + 1, Nat.succ_lt_succ hlt⟩ (by simp; omega)
+      refine ⟨t + 1, ?_⟩
+      rw [Function.iterate_succ_apply]
+      have : p v = ⟨v + 1, Nat.succ_lt_succ hlt⟩ := dif_pos hlt
+      rw [this]; exact ht
+  have htree : (FinQuiver.ofParent (Fin (m + 1)) (Fin.last m) p).IsTree :=
+    inductive_ofParent_isTree _ _ _ (by simp [p]) (fun v => key _ v rfl)
+  let Q : RTree := ⟨FinQuiver.ofParent (Fin (m + 1)) (Fin.last m) p, Fin.last m, htree,
+    FinQuiver.ofParent_root_spec _ _ _⟩
+  have hlev : ∀ x : Fin (m + 1), Q.Q.level x = m - (x : ℕ) := by
+    intro x
+    refine alg_level_of_rank Q.Q (fun x : Fin (m + 1) => m - (x : ℕ)) ?_ ?_ x
+    · intro (y : Fin (m + 1)) hy
+      have hy' : m - (y : ℕ) = 0 := hy
+      exact (Q.root_spec y).2 (show y = Fin.last m from
+        Fin.ext (by have := y.2; simp only [Fin.val_last]; omega))
+    · intro (y : Fin (m + 1)) hy
+      have hy' : m - (y : ℕ) ≠ 0 := hy
+      have hlt : (y : ℕ) < m := by omega
+      have hne : y ≠ Fin.last m := fun h => by
+        have : (y : ℕ) = m := by rw [h]; simp
+        omega
+      refine ⟨fun h => h ⟨y, hne⟩ rfl, ?_⟩
+      have hn : Q.Q.next y = p y := QFiltration.alg_next_eq Q (e := ⟨y, hne⟩)
+      have hp : p y = ⟨y + 1, Nat.succ_lt_succ hlt⟩ := dif_pos hlt
+      beta_reduce
+      rw [hn, hp]
+      show m - ((y : ℕ) + 1) + 1 = m - (y : ℕ)
+      omega
+  refine ⟨Q, fun i => (Fin.rev i : Fin (m + 1)), ?_, ?_, ?_⟩
+  · intro x
+    exact ⟨Fin.rev x, Fin.rev_rev x⟩
+  · intro i
+    have := i.2
+    refine (hlev (Fin.rev i)).trans ?_
+    simp only [Fin.val_rev]
+    omega
+  · intro x
+    exact (hlev x).trans_le (Nat.sub_le _ _)
+
+theorem alg_noedge_reach {Q : RTree} (F : QFiltration Q) (hE0 : ∀ e, Q.Q.level (F.hE e) = 0)
+    (ℓ : ℕ) {u w : {v : F.V // ℓ + 1 ≤ Q.Q.level (F.hV v)}}
+    (h : (F.upGraph (ℓ + 1)).Reachable u w) : u = w := by
+  obtain ⟨p⟩ := h
+  cases p with
+  | nil => rfl
+  | cons hadj _ =>
+    simp only [QFiltration.upGraph, SimpleGraph.fromRel_adj] at hadj
+    obtain ⟨_, hr⟩ := hadj
+    rcases hr with ⟨x, y⟩ | ⟨x, y⟩
+    · rw [hE0] at y; omega
+    · rw [hE0] at y; omega
+
+theorem alg_chain_step {Q : RTree} (F : QFiltration Q) (ℓ : ℕ) (hℓ : ℓ + 1 < F.maxLevel + 1)
+    (u : {v : F.V // ℓ + 1 ≤ Q.Q.level (F.hV v)}) :
+    F.alg3Output.graph.Reachable
+      (⟨⟨ℓ + 1, hℓ⟩, (F.upGraph (ℓ + 1)).connectedComponentMk u⟩ : F.alg3VType)
+      (⟨⟨ℓ, Nat.lt_of_succ_lt hℓ⟩,
+        (F.upGraph ℓ).connectedComponentMk ⟨u.1, Nat.le_of_succ_le u.2⟩⟩ : F.alg3VType) := by
+  apply SimpleGraph.Adj.reachable
+  refine (SimpleGraph.fromRel_adj _ _ _).2 ⟨fun h => ?_,
+    Or.inl ⟨⟨⟨ℓ, Nat.lt_of_succ_lt_succ hℓ⟩, (F.upGraph (ℓ + 1)).connectedComponentMk u⟩, rfl, rfl⟩⟩
+  have h' := congrArg (fun z : F.alg3VType => (z.1 : ℕ)) h
+  simp at h'
+
+theorem alg_chain_zero {Q : RTree} (F : QFiltration Q) :
+    ∀ (ℓ : ℕ) (hℓ : ℓ < F.maxLevel + 1) (u : {v : F.V // ℓ ≤ Q.Q.level (F.hV v)}),
+    F.alg3Output.graph.Reachable
+      (⟨⟨ℓ, hℓ⟩, (F.upGraph ℓ).connectedComponentMk u⟩ : F.alg3VType)
+      (⟨⟨0, Nat.succ_pos _⟩, (F.upGraph 0).connectedComponentMk ⟨u.1, Nat.zero_le _⟩⟩ :
+        F.alg3VType) := by
+  intro ℓ
+  induction ℓ with
+  | zero => intro hℓ u; exact SimpleGraph.Reachable.refl _
+  | succ ℓ ih =>
+    intro hℓ u
+    exact (alg_chain_step F ℓ hℓ u).trans
+      (ih (Nat.lt_of_succ_lt hℓ) ⟨u.1, Nat.le_of_succ_le u.2⟩)
+
+theorem alg_sum_inj {α β : Type} [Fintype α] {iβ : Fintype β} (g : β → ℕ) (X : α → β)
+    (hX : Function.Injective X) : ∑ a, g (X a) ≤ ∑ b, g b := by
+  classical
+  rw [← Finset.sum_image (f := g) (g := X) (fun a _ b _ h => hX h)]
+  exact Finset.sum_le_sum_of_subset (Finset.subset_univ _)
+
+theorem alg_cost_lower {Q : RTree} (F : QFiltration Q) (L n : ℕ) (X : Fin L → Fin n → F.alg3VType)
+    (hlev : ∀ ℓ i, ((X ℓ i).1 : ℕ) = (ℓ : ℕ) + 1)
+    (hinj : ∀ ℓ i ℓ' i', X ℓ i = X ℓ' i' → ℓ = ℓ' ∧ i = i')
+    (hconn : ∀ ℓ i j, F.alg3Output.graph.Reachable (X ℓ i) (X ℓ j)) :
+    L * (n * n) ≤ F.alg2Cost := by
+  classical
+  unfold QFiltration.alg2Cost
+  refine le_trans ?_ (Nat.le_add_left _ _)
+  unfold alg1Cost
+  refine le_trans ?_ (Nat.le_add_left _ _)
+  have hX : Function.Injective (fun t : Fin L × Fin n => X t.1 t.2) := by
+    intro t t' h
+    obtain ⟨h1, h2⟩ := hinj _ _ _ _ h
+    exact Prod.ext h1 h2
+  refine le_trans ?_ (alg_sum_inj _ (fun t : Fin L × Fin n => X t.1 t.2) hX)
+  refine le_trans (le_of_eq (by simp [mul_assoc] : L * (n * n) = ∑ _t : Fin L × Fin n, n)) ?_
+  refine Finset.sum_le_sum fun t _ => ?_
+  refine le_trans (le_of_eq (by simp : n = ∑ _j : Fin n, (1 : ℕ))) ?_
+  refine le_trans ?_ (alg_sum_inj _ (fun j : Fin n => X t.1 j) (fun j j' h => (hinj _ _ _ _ h).2))
+  refine Finset.sum_le_sum fun j _ => ?_
+  dsimp only
+  split_ifs with hc
+  · exact Nat.le_add_right _ _
+  · exfalso
+    apply hc
+    refine ⟨?_, ?_⟩
+    · have e := alg_T_level F
+      exact (e _).trans (((hlev _ _).trans (hlev _ _).symm).trans (e _).symm)
+    · exact decide_eq_true (SimpleGraph.ConnectedComponent.eq.2 (hconn t.1 t.2 j))
+
+theorem alg_star_filt (n : ℕ) : ∃ (Q : RTree) (F : QFiltration Q),
+    (∀ x : Q.Q.V, x = Q.root ∨ (∃ v, F.hV v = x) ∨ ∃ e, F.hE e = x) ∧
+    n * (n * n) ≤ F.alg2Cost ∧ F.size ≤ 3 * (n + 1) := by
+  obtain ⟨Q, g, hg, hgl, _⟩ := alg_path_exists n
+  let F : QFiltration Q :=
+    { V := Fin (n + 1) ⊕ Fin (n + 1)
+      G := SimpleGraph.fromRel fun u w => ∃ j : Fin (n + 1), u = Sum.inl 0 ∧ w = Sum.inl j
+      instDecAdj := fun _ _ => Classical.propDecidable _
+      hV := fun v => Sum.elim (fun _ => g (Fin.last n)) (fun j => g j) v
+      hE := fun _ => Q.root
+      le := fun _ _ _ => alg_le_root Q _ }
+  have hE0 : ∀ e, Q.Q.level (F.hE e) = 0 := fun _ => QFiltration.alg_level_root Q
+  have hlevV : ∀ i : Fin (n + 1), Q.Q.level (F.hV (Sum.inl i)) = n := fun _ => hgl (Fin.last n)
+  have hm : n ≤ F.maxLevel := by
+    calc n = Q.Q.level (F.hV (Sum.inl 0)) := (hlevV 0).symm
+      _ ≤ F.maxLevel := Finset.le_sup (f := fun v : F.V => Q.Q.level (F.hV v))
+          (Finset.mem_univ (Sum.inl 0))
+  have hle : ∀ ℓ : Fin n, (ℓ : ℕ) + 1 < F.maxLevel + 1 := fun ℓ => by have := ℓ.2; omega
+  have hlv : ∀ (ℓ : Fin n) (i : Fin (n + 1)), (ℓ : ℕ) + 1 ≤ Q.Q.level (F.hV (Sum.inl i)) := by
+    intro ℓ i
+    have := ℓ.2
+    have h2 := hlevV i
+    omega
+  let X : Fin n → Fin (n + 1) → F.alg3VType := fun ℓ i =>
+    ⟨⟨ℓ + 1, hle ℓ⟩, (F.upGraph (ℓ + 1)).connectedComponentMk ⟨Sum.inl i, hlv ℓ i⟩⟩
+  have hadj0 : ∀ i : Fin (n + 1), i ≠ 0 →
+      (F.upGraph 0).Adj ⟨Sum.inl 0, Nat.zero_le _⟩ ⟨Sum.inl i, Nat.zero_le _⟩ := by
+    intro i hi
+    have hne : (Sum.inl 0 : F.V) ≠ Sum.inl i := fun h => hi (Sum.inl.inj h).symm
+    have hG : F.G.Adj (Sum.inl 0) (Sum.inl i) :=
+      (SimpleGraph.fromRel_adj _ _ _).2 ⟨hne, Or.inl ⟨i, rfl, rfl⟩⟩
+    refine (SimpleGraph.fromRel_adj _ _ _).2 ⟨fun h => hne (congrArg Subtype.val h),
+      Or.inl ⟨hG, Nat.zero_le _⟩⟩
+  have hc : ∀ i : Fin (n + 1), (F.upGraph 0).connectedComponentMk ⟨Sum.inl i, Nat.zero_le _⟩ =
+      (F.upGraph 0).connectedComponentMk ⟨Sum.inl 0, Nat.zero_le _⟩ := by
+    intro i
+    by_cases hi : i = 0
+    · subst hi; rfl
+    · exact SimpleGraph.ConnectedComponent.sound (hadj0 i hi).symm.reachable
+  have hinj : ∀ ℓ i ℓ' i', X ℓ i = X ℓ' i' → ℓ = ℓ' ∧ i = i' := by
+    intro ℓ i ℓ' i' h
+    obtain ⟨h1, h2⟩ := Sigma.mk.inj h
+    have hl : ℓ = ℓ' := Fin.ext (by have := congrArg Fin.val h1; simpa using this)
+    subst hl
+    have h3 := eq_of_heq h2
+    have h4 := SimpleGraph.ConnectedComponent.exact h3
+    have h5 := alg_noedge_reach F hE0 ℓ h4
+    exact ⟨rfl, Sum.inl.inj (congrArg Subtype.val h5)⟩
+  have hconn : ∀ ℓ i j, F.alg3Output.graph.Reachable (X ℓ i) (X ℓ j) := by
+    intro ℓ i j
+    have ci : F.alg3Output.graph.Reachable (X ℓ i)
+        (⟨⟨0, Nat.succ_pos _⟩, (F.upGraph 0).connectedComponentMk ⟨Sum.inl i, Nat.zero_le _⟩⟩ :
+          F.alg3VType) := alg_chain_zero F ((ℓ : ℕ) + 1) (hle ℓ) ⟨Sum.inl i, hlv ℓ i⟩
+    have cj : F.alg3Output.graph.Reachable (X ℓ j)
+        (⟨⟨0, Nat.succ_pos _⟩, (F.upGraph 0).connectedComponentMk ⟨Sum.inl j, Nat.zero_le _⟩⟩ :
+          F.alg3VType) := alg_chain_zero F ((ℓ : ℕ) + 1) (hle ℓ) ⟨Sum.inl j, hlv ℓ j⟩
+    have e : (⟨⟨0, Nat.succ_pos _⟩, (F.upGraph 0).connectedComponentMk ⟨Sum.inl i, Nat.zero_le _⟩⟩ :
+          F.alg3VType) =
+        ⟨⟨0, Nat.succ_pos _⟩, (F.upGraph 0).connectedComponentMk ⟨Sum.inl j, Nat.zero_le _⟩⟩ := by
+      rw [hc i, hc j]
+    rw [e] at ci
+    exact ci.trans cj.symm
+  have hcost : n * ((n + 1) * (n + 1)) ≤ F.alg2Cost :=
+    alg_cost_lower F n (n + 1) X (fun _ _ => rfl) hinj hconn
+  have hex : ∀ e : F.G.edgeSet, ∃ j : Fin (n + 1), (e : Sym2 F.V) = s(Sum.inl 0, Sum.inl j) := by
+    rintro ⟨e, he⟩
+    change ∃ j : Fin (n + 1), e = s(Sum.inl 0, Sum.inl j)
+    induction e using Sym2.ind with
+    | h x y =>
+      have hadj : F.G.Adj x y := he
+      rcases ((SimpleGraph.fromRel_adj _ x y).1 hadj).2 with ⟨j, hx, hy⟩ | ⟨j, hy, hx⟩
+      · exact ⟨j, by subst hx; subst hy; rfl⟩
+      · exact ⟨j, by subst hx; subst hy; exact Sym2.eq_swap⟩
+  have hE : Fintype.card F.G.edgeSet ≤ n + 1 := by
+    have := Fintype.card_le_of_injective
+      (fun e : F.G.edgeSet => Classical.choose (hex e)) (by
+        intro e1 e2 h
+        exact Subtype.ext (((Classical.choose_spec (hex e1)).trans
+          ((congrArg (fun j : Fin (n + 1) => (s(Sum.inl 0, Sum.inl j) : Sym2 F.V)) h).trans
+            (Classical.choose_spec (hex e2)).symm))))
+    simpa using this
+  have hV : Fintype.card F.V = 2 * (n + 1) := by
+    show Fintype.card (Fin (n + 1) ⊕ Fin (n + 1)) = 2 * (n + 1)
+    rw [Fintype.card_sum, Fintype.card_fin]
+    omega
+  refine ⟨Q, F, ?_, le_trans (Nat.mul_le_mul le_rfl (Nat.mul_le_mul (Nat.le_succ n) (Nat.le_succ n))) hcost, ?_⟩
+  · intro x
+    obtain ⟨i, rfl⟩ := hg x
+    exact Or.inr (Or.inl ⟨Sum.inr i, rfl⟩)
+  · have hs : F.size ≤ 2 * (n + 1) + (n + 1) := by
+      unfold QFiltration.size
+      exact Nat.add_le_add hV.le (by convert hE)
+    omega
+
 /-- Proposition 5.2 (p. 18), running time, as stated in the source.
 **Gap (error).** The output `T` of Algorithm 3 can have `Θ(|G|²)` vertices, and lines 8–10 of
 Algorithm 1 then cost `Θ(|G|³)`. Counterexample: `Q` is a path `q_n ⟶ ⋯ ⟶ q_0` with root `q_0`.
@@ -583,7 +1442,20 @@ Algorithm 1 then cost `Θ(|G|³)`. Counterexample: `Q` is a path `q_n ⟶ ⋯ �
 isolated vertices `w_ℓ` with `h_V = q_ℓ` for `1 ≤ ℓ < n`. One component of `T` has `n` vertices
 on each level `1, …, n`. See `prop5_2_cost` for a corrected bound. -/
 theorem prop5_2_cost_counterexample : ¬ Alg2QuadraticAsStated := by
-  sorry
+  rintro ⟨C, hC⟩
+  obtain ⟨n, hn⟩ : ∃ n, n = 36 * C + 1 := ⟨_, rfl⟩
+  obtain ⟨Q, F, hcov, hcost, hsize⟩ := alg_star_filt n
+  have h1 := hC Q F hcov
+  have h2 : F.size ^ 2 ≤ (3 * (n + 1)) ^ 2 := Nat.pow_le_pow_left hsize 2
+  have h3 : n * (n * n) ≤ C * (3 * (n + 1)) ^ 2 :=
+    hcost.trans (h1.trans (Nat.mul_le_mul_left _ h2))
+  have h5 : C * (3 * (n + 1)) ^ 2 ≤ C * (6 * n) ^ 2 :=
+    Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) 2)
+  have h6 : C * (6 * n) ^ 2 = 36 * C * (n * n) := by ring
+  have h7 : 36 * C * (n * n) < n * (n * n) :=
+    Nat.mul_lt_mul_of_pos_right (by omega) (Nat.mul_pos (by omega) (by omega))
+  have h8 : n * (n * n) ≤ 36 * C * (n * n) := h3.trans (h5.trans h6.le)
+  exact absurd h8 (not_le.2 h7)
 
 /-- Proposition 5.2 (p. 18), running time, corrected: `O((|G|·|Q|)²)`. -/
 def Alg2Bound : Prop :=
@@ -593,7 +1465,29 @@ def Alg2Bound : Prop :=
 /-- Proposition 5.2 (p. 18), running time, corrected. Proof: `T` has at most `|V|·|Q|`
 vertices, then `prop5_1_cost` on each component. -/
 theorem prop5_2_cost : Alg2Bound := by
-  sorry
+  refine ⟨20, fun Q F => ?_⟩
+  have h0 := alg_alg2Cost_le F
+  have hV := alg_T_card_V F
+  have hE := alg_T_card_E F
+  have hq := alg_maxLevel_lt F
+  have hqpos : 1 ≤ Fintype.card Q.Q.V := Fintype.card_pos_iff.2 ⟨Q.root⟩
+  have hsV : Fintype.card F.V ≤ F.size := Nat.le_add_right _ _
+  have hVT : Fintype.card F.alg3Output.T.V = Fintype.card F.alg3Quiver.V := rfl
+  have hET : Fintype.card F.alg3Output.T.E = Fintype.card F.alg3Quiver.E := rfl
+  rw [hVT, hET] at h0
+  have h3 : F.alg3Cost = F.maxLevel + 1 + F.size + 2 * Fintype.card F.alg3Quiver.V := rfl
+  have hp1 : Fintype.card F.alg3Quiver.V ≤ F.size * Fintype.card Q.Q.V :=
+    hV.trans (le_trans (Nat.mul_le_mul hq hsV) (by rw [Nat.mul_comm]))
+  have hp2 : F.size ≤ F.size * Fintype.card Q.Q.V := Nat.le_mul_of_pos_right _ hqpos
+  have hm : F.maxLevel + 1 ≤ F.size * Fintype.card Q.Q.V + 1 := by
+    by_cases hz : Fintype.card F.V = 0
+    · rw [alg_maxLevel_empty F hz]; omega
+    · have : 1 ≤ F.size := by have := Nat.pos_of_ne_zero hz; omega
+      have := Nat.mul_le_mul this hq
+      omega
+  rw [h3] at h0
+  exact h0.trans (alg_cost_arith _ _ _ _ _ hm hp2 hp1 (hE))
+
 
 /-- Theorem D (p. 3): (1) is Proposition 5.1 and (2) is Proposition 5.2. Stated with the
 corrections of `prop5_1`, `prop5_2` and `prop5_2_cost`.

@@ -399,12 +399,364 @@ def glueHom (N : (i : Fin n) → Fin (ℓ' i) → QRep k (cs i).quiver)
     glue N eN ⟶ glue M eM :=
   QRep.homMk (glueHomApp N M g) (glueHom_naturality N eN M eM g hg)
 
+theorem lin_iota_map {s : Shape} (t : OShape s) (e : s.quiver.E)
+    (y : {y : t.quiver.V // t.hom.v y = s.quiver.src e})
+    (y' : {y : t.quiver.V // t.hom.v y = s.quiver.tgt e}) (hy' : y'.1 = t.parent y.1) :
+    biproduct.ι (fun y : {y : t.quiver.V // t.hom.v y = s.quiver.src e} =>
+        (QRep.const k t.quiver).at y.1) y ≫ (lin k t.hom).map (s.quiver.edge e) =
+    biproduct.ι (fun y : {y : t.quiver.V // t.hom.v y = s.quiver.tgt e} =>
+        (QRep.const k t.quiver).at y.1) y' := by
+  have hyne : y.1 ≠ t.root := by
+    intro h
+    have h1 : t.vmap y.1 = s.quiver.src e := y.2
+    rw [h, OShape.vmap_root] at h1
+    exact e.2 h1.symm
+  unfold lin pushforward
+  erw [lin_mk_map]
+  apply biproduct.hom_ext
+  intro y''
+  erw [biproduct.ι_matrix, biproduct.lift_π, biproduct.ι_π]
+  erw [lin_entry (k := k) t.hom e y.1 y''.1 ⟨y.1, hyne⟩ rfl (fun β h => Subtype.ext h)]
+  by_cases h : y' = y''
+  · subst h
+    have hc : t.quiver.tgt ⟨y.1, hyne⟩ = y'.1 ∧ t.hom.e ⟨y.1, hyne⟩ = e :=
+      ⟨hy'.symm, Subtype.ext y.2⟩
+    erw [if_pos hc, dif_pos rfl]
+    try rfl
+  · have hc : ¬ (t.quiver.tgt ⟨y.1, hyne⟩ = y''.1 ∧ t.hom.e ⟨y.1, hyne⟩ = e) :=
+      fun hh => h (Subtype.ext (hy'.trans hh.1))
+    erw [if_neg hc, dif_neg h]
+    try rfl
+
+theorem lin_unique_iso {C : Type*} [Category C] [Preadditive C] {J : Type}
+    (f : J → C) [HasBiproduct f] (j0 : J) (h : ∀ j, j = j0) :
+    ∃ I : f j0 ≅ ⨁ f, I.hom = biproduct.ι f j0 := by
+  classical
+  refine ⟨⟨biproduct.ι f j0, biproduct.π f j0, by simp, ?_⟩, rfl⟩
+  apply biproduct.hom_ext
+  intro j
+  have := h j
+  subst this
+  simp
+
+theorem lin_root_iso {s : Shape} (t : OShape s) :
+    ∃ e : ModuleCat.of k k ≅ (lin k t.hom).at s.root,
+      ∀ u : {y : t.quiver.V // t.hom.v y = s.root},
+        e.hom = biproduct.ι (fun y : {y : t.quiver.V // t.hom.v y = s.root} =>
+          (QRep.const k t.quiver).at y.1) u := by
+  classical
+  have hu : ∀ y : {y : t.quiver.V // t.hom.v y = s.root},
+      y = ⟨t.root, t.vmap_root⟩ := by
+    intro y
+    refine Subtype.ext ?_
+    by_contra h
+    exact OShape.vmap_ne_root t y.1 h y.2
+  obtain ⟨I, hI⟩ := lin_unique_iso (C := ModuleCat.{0} k)
+    (fun y : {y : t.quiver.V // t.hom.v y = s.root} => (QRep.const k t.quiver).at y.1)
+    ⟨t.root, t.vmap_root⟩ hu
+  refine ⟨I, fun u => ?_⟩
+  have := hu u
+  subst this
+  exact hI
+
+theorem lin_iota_cast {T Q : FinQuiver} (f : FinQuiver.Hom T Q) {x x' : Q.V} (h : x = x')
+    (a : T.V) (ha : f.v a = x) :
+    biproduct.ι (fun y : {y : T.V // f.v y = x} => (QRep.const k T).at y.1) ⟨a, ha⟩ ≫
+      eqToHom (congrArg (lin k f).at h) =
+    biproduct.ι (fun y : {y : T.V // f.v y = x'} => (QRep.const k T).at y.1) ⟨a, ha.trans h⟩ := by
+  subst h
+  first | exact Category.comp_id _ | (erw [eqToHom_refl, Category.comp_id])
+
+theorem lin_eq_comp' {C : Type*} [Category C] {α : Type*} {A B : α → C} (F : ∀ x, A x ⟶ B x)
+    {x y : α} (h : y = x) :
+    F y = eqToHom (congrArg A h) ≫ F x ≫ eqToHom (congrArg B h.symm) := by
+  subst h; simp
+
+theorem lin_bb_iota {C : Type*} [Category C] [Preadditive C] [HasFiniteBiproducts C]
+    {I0 : Type} [Fintype I0] [DecidableEq I0] (f : I0 → Type) [∀ i, Fintype (f i)]
+    [∀ i, DecidableEq (f i)] (g : (i : I0) → f i → C) (j : I0) (u : f j) :
+    biproduct.ι (g j) u ≫ biproduct.ι (fun i => ⨁ g i) j ≫ (biproductBiproductIso f g).hom =
+      biproduct.ι (fun p : Σ i, f i => g p.1 p.2) ⟨j, u⟩ := by
+  apply biproduct.hom_ext
+  rintro ⟨j', u'⟩
+  simp only [biproductBiproductIso_hom, biproduct.lift_π, Category.assoc]
+  by_cases hj : j = j'
+  · subst hj
+    first | rw [biproduct.ι_π_self_assoc] | rw [biproduct.bicone_ι_π_self_assoc]
+    by_cases hu : u = u'
+    · subst hu; simp
+    · have hs : (⟨j, u⟩ : Σ i, f i) ≠ ⟨j, u'⟩ := by
+        intro h; exact hu (eq_of_heq (Sigma.mk.inj_iff.1 h).2)
+      rw [biproduct.ι_π_ne _ hu, biproduct.ι_π_ne _ hs]
+  · rw [biproduct.ι_π_ne_assoc _ hj]
+    simp [hj]
+
+theorem lin_glue_some (ts : (i : Fin n) → Fin (ℓ i) → OShape (cs i)) (i : Fin n)
+    (v : (cs i).Vtx) :
+    ∃ I : (⨁ fun j : Fin (ℓ i) => (lin k (ts i j).hom).at v) ≅
+        (lin k (OShape.node ℓ ts).hom).at (Shape.child cs i v),
+      ∀ (j : Fin (ℓ i)) (u : {u : (ts i j).quiver.V // (ts i j).hom.v u = v}),
+        biproduct.ι (fun u : {u : (ts i j).quiver.V // (ts i j).hom.v u = v} =>
+          (QRep.const k (ts i j).quiver).at u.1) u ≫
+        biproduct.ι (fun j : Fin (ℓ i) => (lin k (ts i j).hom).at v) j ≫ I.hom =
+        biproduct.ι (fun y : {y : (OShape.node ℓ ts).quiver.V //
+            (OShape.node ℓ ts).hom.v y = Shape.child cs i v} =>
+          (QRep.const k (OShape.node ℓ ts).quiver).at y.1)
+          ⟨OShape.child ts i j u.1, congrArg (Shape.child cs i) u.2⟩ := by
+  classical
+  let e : (Σ j : Fin (ℓ i), {u : (ts i j).quiver.V // (ts i j).hom.v u = v}) →
+      {y : (OShape.node ℓ ts).quiver.V // (OShape.node ℓ ts).hom.v y = Shape.child cs i v} :=
+    fun p => ⟨OShape.child ts i p.1 p.2.1, congrArg (Shape.child cs i) p.2.2⟩
+  have hinj : Function.Injective e := by
+    rintro ⟨j, u, hu⟩ ⟨j', u', hu'⟩ h
+    have h' : OShape.child ts i j u = OShape.child ts i j' u' := congrArg Subtype.val h
+    obtain ⟨-, hj, hh⟩ := OShape.inductive_child_inj ts h'
+    have hj' := eq_of_heq hj
+    subst hj'
+    have hh' := eq_of_heq hh
+    subst hh'
+    rfl
+  have hsurj : Function.Surjective e := by
+    rintro ⟨y, hy⟩
+    rcases y with _ | ⟨i', j, u⟩
+    · exact absurd hy.symm (Shape.child_ne_root cs i v)
+    · have hy' : Shape.child cs i' ((ts i' j).vmap u) = Shape.child cs i v := hy
+      obtain ⟨rfl, hh⟩ := OShape.inductive_shape_child_inj cs hy'
+      have hv := eq_of_heq hh
+      subst hv
+      exact ⟨⟨j, u, rfl⟩, rfl⟩
+  let eq := Equiv.ofBijective e ⟨hinj, hsurj⟩
+  let W := biproduct.whiskerEquiv (C := ModuleCat.{0} k)
+    (f := fun p : (Σ j : Fin (ℓ i), {u : (ts i j).quiver.V // (ts i j).hom.v u = v}) =>
+      (QRep.const k (ts i p.1).quiver).at p.2.1)
+    (g := fun y : {y : (OShape.node ℓ ts).quiver.V //
+            (OShape.node ℓ ts).hom.v y = Shape.child cs i v} =>
+      (QRep.const k (OShape.node ℓ ts).quiver).at y.1) eq (fun p => Iso.refl _)
+  let B := biproductBiproductIso (C := ModuleCat.{0} k)
+    (fun j : Fin (ℓ i) => {u : (ts i j).quiver.V // (ts i j).hom.v u = v})
+    (fun j u => (QRep.const k (ts i j).quiver).at u.1)
+  refine ⟨B ≪≫ W, fun j u => ?_⟩
+  have h1 := lin_bb_iota (C := ModuleCat.{0} k)
+    (fun j : Fin (ℓ i) => {u : (ts i j).quiver.V // (ts i j).hom.v u = v})
+    (fun j u => (QRep.const k (ts i j).quiver).at u.1) j u
+  show _ ≫ _ ≫ (B.hom ≫ W.hom) = _
+  have h3 := congrArg (fun m => m ≫ W.hom) h1
+  simp only [Category.assoc] at h3
+  refine Eq.trans ?_ (h3.trans ?_)
+  · rfl
+  · simp only [W, biproduct.whiskerEquiv_hom]
+    erw [biproduct.ι_desc]
+    simp
+    rfl
+
+theorem lin_glue_nat (ts : (i : Fin n) → Fin (ℓ i) → OShape (cs i))
+    (eM : ∀ i j, (lin k (ts i j).hom).at (cs i).root ≅ ModuleCat.of k k)
+    (heM : ∀ i j (u : {u : (ts i j).quiver.V // (ts i j).hom.v u = (cs i).root}),
+      (eM i j).inv = biproduct.ι (fun u : {u : (ts i j).quiver.V // (ts i j).hom.v u = (cs i).root} =>
+        (QRep.const k (ts i j).quiver).at u.1) u) :
+    ∃ F : ∀ w : (Shape.node n cs).quiver.V,
+        (glue (fun i j => lin k (ts i j).hom) eM).at w ≅ (lin k (OShape.node ℓ ts).hom).at w,
+      (∀ u : {y : (OShape.node ℓ ts).quiver.V //
+          (OShape.node ℓ ts).hom.v y = (Shape.node n cs).root},
+        (F (Shape.node n cs).root).hom = biproduct.ι (fun y : {y : (OShape.node ℓ ts).quiver.V //
+          (OShape.node ℓ ts).hom.v y = (Shape.node n cs).root} =>
+          (QRep.const k (OShape.node ℓ ts).quiver).at y.1) u) ∧
+      ∀ e : (Shape.node n cs).quiver.E,
+        (glue (fun i j => lin k (ts i j).hom) eM).map ((Shape.node n cs).quiver.edge e) ≫
+          (F ((Shape.node n cs).quiver.tgt e)).hom =
+        (F ((Shape.node n cs).quiver.src e)).hom ≫
+          (lin k (OShape.node ℓ ts).hom).map ((Shape.node n cs).quiver.edge e) := by
+  classical
+  obtain ⟨Ir, hIr⟩ := lin_root_iso (k := k) (OShape.node ℓ ts)
+  choose Is hIs using fun (i : Fin n) (v : (cs i).Vtx) => lin_glue_some (k := k) ts i v
+  obtain ⟨F, hFn, hFs⟩ : ∃ F : ∀ w : (Shape.node n cs).quiver.V,
+        (glue (fun i j => lin k (ts i j).hom) eM).at w ≅ (lin k (OShape.node ℓ ts).hom).at w,
+      F (Shape.node n cs).root = Ir ∧ ∀ i v, F (Shape.child cs i v) = Is i v :=
+    ⟨fun w => match (w : Option (Σ i, (cs i).Vtx)) with
+      | none => Ir
+      | some ⟨i, v⟩ => Is i v, rfl, fun _ _ => rfl⟩
+  refine ⟨F, fun u => (congrArg Iso.hom hFn).trans (hIr u), ?_⟩
+  intro e
+  obtain ⟨w, hw⟩ := e
+  rcases w with _ | ⟨i, v⟩
+  · exact absurd rfl hw
+  · unfold glue
+    erw [lin_mk_map]
+    by_cases hv : v = (cs i).root
+    · subst hv
+      have h1 : (Shape.node n cs).parent (Shape.child cs i (cs i).root) = (Shape.node n cs).root :=
+        Shape.parent_child_root cs i
+      show glueMapChild _ _ i _ ≫ _ = _ ≫ _
+      unfold glueMapChild
+      rw [dif_pos rfl]
+      have ht := lin_eq_comp (fun w => (F w).hom) h1.symm
+      have hs : F ((Shape.node n cs).quiver.src ⟨some ⟨i, (cs i).root⟩, hw⟩) = Is i (cs i).root :=
+        hFs i _
+      rw [hs]
+      erw [Category.assoc, ht, hFn]
+      apply biproduct.hom_ext'
+      intro j
+      rw [← cancel_epi (eM i j).inv]
+      let u0 : {u : (ts i j).quiver.V // (ts i j).hom.v u = (cs i).root} :=
+        ⟨(ts i j).root, OShape.vmap_root _⟩
+      have hp : (OShape.node ℓ ts).parent (OShape.child ts i j (ts i j).root) = OShape.root _ :=
+        if_pos rfl
+      have hR : (eM i j).inv ≫ biproduct.ι (fun j => (lin k (ts i j).hom).at (cs i).root) j ≫
+          (Is i (cs i).root).hom ≫ (lin k (OShape.node ℓ ts).hom).map
+            ((Shape.node n cs).quiver.edge ⟨some ⟨i, (cs i).root⟩, hw⟩) =
+          biproduct.ι (fun y : {y : (OShape.node ℓ ts).quiver.V //
+              (OShape.node ℓ ts).hom.v y = (Shape.node n cs).quiver.tgt ⟨some ⟨i, (cs i).root⟩, hw⟩} =>
+            (QRep.const k (OShape.node ℓ ts).quiver).at y.1)
+            ⟨OShape.root _, (OShape.vmap_root _).trans h1.symm⟩ := by
+        rw [heM i j u0]
+        erw [reassoc_of% (hIs i (cs i).root j u0)]
+        exact lin_iota_map (OShape.node ℓ ts) ⟨some ⟨i, (cs i).root⟩, hw⟩
+          ⟨OShape.child ts i j (ts i j).root, congrArg (Shape.child cs i) u0.2⟩
+          ⟨OShape.root _, (OShape.vmap_root _).trans h1.symm⟩ hp.symm
+      refine Eq.trans ?_ hR.symm
+      erw [biproduct.ι_desc_assoc]
+      simp only [eqToHom_refl, Category.id_comp, Iso.inv_hom_id_assoc]
+      erw [hIr ⟨OShape.root _, OShape.vmap_root _⟩,
+        lin_iota_cast (OShape.node ℓ ts).hom h1.symm _ _]
+      first | exact Iso.inv_hom_id_assoc _ _ | simp
+    · show glueMapChild _ _ i v ≫ _ = _ ≫ _
+      unfold glueMapChild
+      rw [dif_neg hv]
+      have h1 := Shape.parent_child cs i v hv
+      have ht := lin_eq_comp (fun w => (F w).hom) h1.symm
+      have hs : F ((Shape.node n cs).quiver.src ⟨some ⟨i, v⟩, hw⟩) = Is i v := hFs i _
+      rw [hs]
+      erw [Category.assoc, ht, hFs]
+      apply biproduct.hom_ext'
+      intro j
+      apply biproduct.hom_ext'
+      intro u
+      have hu : (ts i j).vmap u.1 = v := u.2
+      have hune : u.1 ≠ (ts i j).root := by
+        intro h
+        rw [h, OShape.vmap_root] at hu
+        exact hv hu.symm
+      have hpar : (OShape.node ℓ ts).parent (OShape.child ts i j u.1) =
+          OShape.child ts i j ((ts i j).parent u.1) := if_neg hune
+      have hpv : (ts i j).vmap ((ts i j).parent u.1) = (cs i).parent v := by
+        exact (OShape.vmap_parent (ts i j) u.1).trans (congrArg (Shape.parent (cs i)) hu)
+      have htgt : (OShape.node ℓ ts).vmap (OShape.child ts i j ((ts i j).parent u.1)) =
+          (Shape.node n cs).quiver.tgt ⟨some ⟨i, v⟩, hw⟩ :=
+        (congrArg (Shape.child cs i) hpv).trans h1.symm
+      let u' : {y : (ts i j).quiver.V // (ts i j).hom.v y = (cs i).parent v} :=
+        ⟨(ts i j).parent u.1, hpv⟩
+      have hR : biproduct.ι (fun y : {y : (ts i j).quiver.V // (ts i j).hom.v y = v} =>
+            (QRep.const k (ts i j).quiver).at y.1) u ≫
+          biproduct.ι (fun j => (lin k (ts i j).hom).at v) j ≫ (Is i v).hom ≫
+            (lin k (OShape.node ℓ ts).hom).map
+              ((Shape.node n cs).quiver.edge ⟨some ⟨i, v⟩, hw⟩) =
+          biproduct.ι (fun y : {y : (OShape.node ℓ ts).quiver.V //
+              (OShape.node ℓ ts).hom.v y =
+                (Shape.node n cs).quiver.tgt ⟨some ⟨i, v⟩, hw⟩} =>
+            (QRep.const k (OShape.node ℓ ts).quiver).at y.1)
+            ⟨OShape.child ts i j u'.1, htgt⟩ := by
+        erw [reassoc_of% (hIs i v j u)]
+        exact lin_iota_map (OShape.node ℓ ts) ⟨some ⟨i, v⟩, hw⟩
+          ⟨OShape.child ts i j u.1, congrArg (Shape.child cs i) hu⟩
+          ⟨OShape.child ts i j u'.1, htgt⟩ hpar.symm
+      erw [hR]
+      erw [biproduct.ι_map_assoc]
+      erw [← Category.assoc, lin_iota_map (ts i j) ⟨v, hv⟩ u u' rfl]
+      erw [reassoc_of% (hIs i ((cs i).parent v) j u')]
+      erw [lin_iota_cast (OShape.node ℓ ts).hom h1.symm _ _]
+      rfl
+
+theorem lin_19_aux (ts : (i : Fin n) → Fin (ℓ i) → OShape (cs i)) :
+    ∃ eM0 : ∀ i j, ModuleCat.of k k ≅ (lin k (ts i j).hom).at (cs i).root,
+      (∀ i j (u : {y : (ts i j).quiver.V // (ts i j).hom.v y = (cs i).root}),
+        (eM0 i j).hom = biproduct.ι (fun y : {y : (ts i j).quiver.V //
+          (ts i j).hom.v y = (cs i).root} => (QRep.const k (ts i j).quiver).at y.1) u) ∧
+      ∃ G : lin k (OShape.node ℓ ts).hom ≅
+          glue (fun i j => lin k (ts i j).hom) (fun i j => (eM0 i j).symm),
+        ∀ u : {y : (OShape.node ℓ ts).quiver.V //
+            (OShape.node ℓ ts).hom.v y = (Shape.node n cs).root},
+          biproduct.ι (fun y : {y : (OShape.node ℓ ts).quiver.V //
+            (OShape.node ℓ ts).hom.v y = (Shape.node n cs).root} =>
+            (QRep.const k (OShape.node ℓ ts).quiver).at y.1) u ≫
+          G.hom.app ((Paths.of _).obj (Shape.node n cs).root) = 𝟙 (ModuleCat.of k k) := by
+  classical
+  choose eM0 heM0 using fun i j => lin_root_iso (k := k) (ts i j)
+  obtain ⟨F, hF0, hF⟩ := lin_glue_nat ts (fun i j => (eM0 i j).symm) (fun i j u => (heM0 i j u))
+  let hom : glue (fun i j => lin k (ts i j).hom) (fun i j => (eM0 i j).symm) ⟶
+      lin k (OShape.node ℓ ts).hom := QRep.homMk (fun w => (F w).hom) hF
+  have : IsIso hom := by
+    have : ∀ x, IsIso (hom.app x) := fun x => inferInstanceAs (IsIso (F x).hom)
+    exact NatIso.isIso_of_isIso_app hom
+  refine ⟨eM0, heM0, (asIso hom).symm, fun u => ?_⟩
+  have h2 := Iso.hom_inv_id_app (asIso hom) ((Paths.of _).obj (Shape.node n cs).root)
+  have h3 : (asIso hom).hom.app ((Paths.of _).obj (Shape.node n cs).root) =
+      biproduct.ι (fun y : {y : (OShape.node ℓ ts).quiver.V //
+        (OShape.node ℓ ts).hom.v y = (Shape.node n cs).root} =>
+        (QRep.const k (OShape.node ℓ ts).quiver).at y.1) u := hF0 u
+  exact (congrArg (fun m => m ≫ (asIso hom).inv.app _) h3.symm).trans h2
+
+theorem lin_glue_diag_iso (M N : (i : Fin n) → Fin (ℓ i) → QRep k (cs i).quiver)
+    (eM : ∀ i j, (M i j).at (cs i).root ≅ ModuleCat.of k k)
+    (eN : ∀ i j, (N i j).at (cs i).root ≅ ModuleCat.of k k)
+    (φ : ∀ i j, M i j ≅ N i j)
+    (hφ : ∀ i j, (φ i j).hom.app ((Paths.of _).obj (cs i).root) ≫ (eN i j).hom =
+      (eM i j).hom) :
+    ∃ G : glue M eM ≅ glue N eN,
+      G.hom.app ((Paths.of _).obj (Shape.node n cs).root) = 𝟙 (ModuleCat.of k k) := by
+  classical
+  obtain ⟨g, hg1, hg2⟩ : ∃ g : ∀ i a b, M i a ⟶ N i b,
+      (∀ i a, g i a a = (φ i a).hom) ∧ ∀ i a b, a ≠ b → g i a b = 0 := by
+    refine ⟨fun i a b => if h : a = b then (φ i a).hom ≫ eqToHom (by rw [h]) else 0,
+      fun i a => ?_, fun i a b h => ?_⟩
+    · show dite _ _ _ = _
+      rw [dif_pos rfl]
+      simp
+    · show dite _ _ _ = _
+      rw [dif_neg h]
+  have hg : ∀ i a, ∑ b, (g i a b).app ((Paths.of _).obj (cs i).root) ≫ (eN i b).hom =
+      (eM i a).hom := by
+    intro i a
+    rw [Finset.sum_eq_single a]
+    · rw [hg1 i a]; exact hφ i a
+    · intro b _ hb
+      rw [hg2 i a b (fun h => hb h.symm)]
+      simp
+    · intro h; exact absurd (Finset.mem_univ _) h
+  let hom := glueHom M eM N eN g hg
+  have hiso : IsIso hom := by
+    have : ∀ x, IsIso (hom.app x) := by
+      intro x
+      change IsIso (glueHomApp M N g (x : (Shape.node n cs).quiver.V))
+      rcases (x : (Shape.node n cs).quiver.V) with _ | ⟨i, v⟩
+      · exact inferInstanceAs (IsIso (𝟙 (ModuleCat.of k k)))
+      · show IsIso (biproduct.matrix fun a b => (g i a b).app ((Paths.of _).obj v))
+        have hmat : (biproduct.matrix fun a b => (g i a b).app ((Paths.of _).obj v)) =
+            biproduct.map (fun j => (φ i j).hom.app ((Paths.of _).obj v)) := by
+          apply biproduct.hom_ext'
+          intro a
+          apply biproduct.hom_ext
+          intro b
+          erw [biproduct.ι_matrix, biproduct.lift_π, biproduct.ι_map, Category.assoc,
+            biproduct.ι_π]
+          by_cases h : a = b
+          · subst h
+            rw [dif_pos rfl, hg1 i a]
+            simp
+          · rw [dif_neg h, hg2 i a b h]
+            simp
+        rw [hmat]
+        exact inferInstanceAs
+          (IsIso (biproduct.mapIso (fun j => (φ i j).app ((Paths.of _).obj v))).hom)
+    exact NatIso.isIso_of_isIso_app hom
+  exact ⟨asIso hom, rfl⟩
+
 /-- Lemma 2.19 (p. 9). Gluing then linearizing is linearizing then gluing:
 `k_T ≅ G(k_{T₁•}, …, k_{T_n•})`. -/
 theorem lemma2_19 (ts : (i : Fin n) → Fin (ℓ i) → OShape (cs i)) :
     ∃ eM : ∀ i j, (lin k (ts i j).hom).at (cs i).root ≅ ModuleCat.of k k,
       Nonempty (lin k (OShape.node ℓ ts).hom ≅ glue (fun i j => lin k (ts i j).hom) eM) := by
-  sorry
+  obtain ⟨eM0, _, G, _⟩ := lin_19_aux (k := k) ts
+  exact ⟨fun i j => (eM0 i j).symm, ⟨G⟩⟩
 
 end Gluing
 
@@ -422,9 +774,39 @@ def OShape.Lpair : {s : Shape} → OShape s → Σ V : QRep k s.quiver, V.at s.r
 For the morphism part of `L_Q`, see `linFunctor`. -/
 def OShape.L {s : Shape} (t : OShape s) : QRep k s.quiver := (t.Lpair k).1
 
+theorem lin_L_iso : ∀ {s : Shape} (t : OShape s), ∃ I : lin k t.hom ≅ t.L k,
+    ∀ u : {y : t.quiver.V // t.hom.v y = s.root},
+      biproduct.ι (fun y : {y : t.quiver.V // t.hom.v y = s.root} =>
+        (QRep.const k t.quiver).at y.1) u ≫ I.hom.app ((Paths.of _).obj s.root) =
+      (t.Lpair k).2.inv := by
+  intro s t
+  induction t with
+  | @node n cs ℓ ts ih =>
+    classical
+    choose I hI using ih
+    obtain ⟨eM0, heM0, G, hG⟩ := lin_19_aux (k := k) ts
+    have hφ : ∀ i j, (I i j).hom.app ((Paths.of _).obj (cs i).root) ≫
+        ((ts i j).Lpair k).2.hom = (eM0 i j).symm.hom := by
+      intro i j
+      have h1 := hI i j ⟨(ts i j).root, OShape.vmap_root _⟩
+      rw [← heM0 i j ⟨(ts i j).root, OShape.vmap_root _⟩] at h1
+      have h2 : (I i j).hom.app ((Paths.of _).obj (cs i).root) =
+          (eM0 i j).inv ≫ ((ts i j).Lpair k).2.inv := by
+        rw [← h1]; erw [Iso.inv_hom_id_assoc]
+      rw [Iso.symm_hom, h2]
+      erw [Category.assoc, Iso.inv_hom_id, Category.comp_id]
+    obtain ⟨Gc, hGc⟩ := lin_glue_diag_iso (k := k) (fun i j => lin k (ts i j).hom)
+      (fun i j => ((ts i j).Lpair k).1) (fun i j => (eM0 i j).symm)
+      (fun i j => ((ts i j).Lpair k).2) I hφ
+    refine ⟨G ≪≫ Gc, fun u => ?_⟩
+    show _ ≫ (G.hom ≫ Gc.hom).app _ = _
+    erw [NatTrans.comp_app, ← Category.assoc, hG u, Category.id_comp, hGc]
+    rfl
+
 /-- Lemma 2.21 (p. 9). `k_T ≅ L(T)`. -/
 theorem lemma2_21 {s : Shape} (t : OShape s) : Nonempty (lin k t.hom ≅ t.L k) := by
-  sorry
+  obtain ⟨I, _⟩ := lin_L_iso k t
+  exact ⟨I⟩
 
 /-- Definition 2.22 (pp. 9–10). The coefficient quiver `Γ(V; B)` of `V` for bases `B_x` of the
 `V_x`: one vertex for each basis vector, and an edge `b ⟶ b'` for each edge `α : x ⟶ x'` of `Q`

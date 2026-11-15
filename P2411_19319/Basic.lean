@@ -133,6 +133,66 @@ theorem basic_walk (h : Q.IsTree) {a b : Q.V} (p : Quiver.Path a b) :
       have : l = s(c', b') := by simpa using hl.symm
       exact ⟨e, he2, by rw [this, he1, he2]; exact Sym2.eq_swap⟩
 
+theorem basic_walk_cons (h : Q.IsTree) {a b c : Q.V} (p : Quiver.Path a c) (e : c ⟶ b) :
+    ∃ w : (SimpleGraph.fromRel Q.Adj).Walk b a, w.IsPath ∧ w.getVert 1 = c := by
+  classical
+  obtain ⟨hT, hloop, hinj⟩ := Q.basic_tree_facts h
+  obtain ⟨w, hl, hp, hh⟩ := Q.basic_walk h p
+  obtain ⟨e, he1, he2⟩ := e
+  have hadj : (SimpleGraph.fromRel Q.Adj).Adj b c := by
+    rw [SimpleGraph.fromRel_adj]
+    refine ⟨?_, Or.inr ⟨e, he1, he2⟩⟩
+    rintro rfl
+    exact hloop e (he1.trans he2.symm)
+  refine ⟨SimpleGraph.Walk.cons hadj w, ?_, ?_⟩
+  · rw [hT.isAcyclic.isPath_iff_isChain, SimpleGraph.Walk.edges_cons, List.isChain_cons]
+    refine ⟨?_, (hT.isAcyclic.isPath_iff_isChain w).1 hp⟩
+    intro y hy heq
+    obtain ⟨f, hf1, hf2⟩ := hh y hy
+    have h1 : s(Q.src e, Q.tgt e) = s(Q.src f, Q.tgt f) := by
+      rw [he1, he2, ← hf2, ← heq]; exact Sym2.eq_swap
+    have := hinj e f h1
+    subst this
+    exact hloop e (he1.trans hf1.symm)
+  · first
+      | simp
+      | (rw [SimpleGraph.Walk.getVert_cons_succ]; exact SimpleGraph.Walk.getVert_zero w)
+
+theorem basic_path_subsingleton (h : Q.IsTree) {x y : Q.V} (p q : Quiver.Path x y) : p = q := by
+  classical
+  obtain ⟨hT, -, hinj⟩ := Q.basic_tree_facts h
+  have hnil : ∀ {z : Q.V} (r : Quiver.Path z z), r = Quiver.Path.nil := by
+    intro z r
+    obtain ⟨w, hl, hw, -⟩ := Q.basic_walk h r
+    have := SimpleGraph.Walk.isPath_iff_eq_nil.1 hw
+    subst this
+    exact Quiver.Path.eq_nil_of_length_zero r (by simpa using hl.symm)
+  induction p with
+  | nil => exact (hnil q).symm
+  | @cons b c p' e ih =>
+    cases q with
+    | nil =>
+      exfalso
+      have := congrArg Quiver.Path.length (hnil (p'.cons e))
+      simp [Quiver.Path.length_cons, Quiver.Path.length_nil] at this
+    | @cons b2 _ q' f =>
+      obtain ⟨w1, hw1, hv1⟩ := Q.basic_walk_cons h p' e
+      obtain ⟨w2, hw2, hv2⟩ := Q.basic_walk_cons h q' f
+      have hu := hT.isAcyclic.path_unique ⟨w1, hw1⟩ ⟨w2, hw2⟩
+      have hw : w1 = w2 := congrArg Subtype.val hu
+      have hbb : b = b2 := by
+        calc b = w1.getVert 1 := hv1.symm
+          _ = w2.getVert 1 := by rw [hw]
+          _ = b2 := hv2
+      subst hbb
+      have hpq := ih q'
+      subst hpq
+      obtain ⟨e, he1, he2⟩ := e
+      obtain ⟨f, hf1, hf2⟩ := f
+      have : e = f := hinj e f (by rw [he1, he2, hf1, hf2])
+      subst this
+      rfl
+
 /-- Section 2.2 (p. 5). For a tree quiver, `≤_Q` is antisymmetric, so it is a partial order.
 Source: stated before Definition 2.1, proof omitted ("straightforward exercises"). -/
 theorem le_antisymm (h : Q.IsTree) {x y : Q.V} (hxy : Q.Le x y) (hyx : Q.Le y x) : x = y := by
@@ -241,6 +301,129 @@ theorem RTreeOver.Hom.map_root {Q : RTree} {S T : RTreeOver Q} (g : S ⟶ T) :
   apply h2
   rw [T.f.src_comm, he, h1]
 
+theorem basic_card_ne (α : Type) [Fintype α] [DecidableEq α] (a : α) :
+    Fintype.card {v // v ≠ a} + 1 = Fintype.card α := by
+  have := Fintype.card_congr (Equiv.optionSubtypeNe a)
+  rw [Fintype.card_option] at this
+  exact this
+
+theorem basic_le_trans (P : FinQuiver) {a b c : P.V} (h1 : P.Le a b) (h2 : P.Le b c) :
+    P.Le a c := by
+  obtain ⟨p⟩ := h1
+  obtain ⟨q⟩ := h2
+  exact ⟨p.comp q⟩
+
+theorem basic_sink_iff_max (P : FinQuiver) (h : P.IsTree) (m : P.V) :
+    (∀ e, P.src e ≠ m) ↔ (∀ y, P.Le m y → y = m) := by
+  obtain ⟨-, hloop, -⟩ := P.basic_tree_facts h
+  constructor
+  · intro hs y hy
+    obtain ⟨p⟩ := hy
+    induction p with
+    | nil => rfl
+    | @cons b c p e ih =>
+      obtain ⟨e, he1, he2⟩ := e
+      exact absurd (he1.trans ih) (hs e)
+  · intro hm e he
+    have hl : P.Le m (P.tgt e) := ⟨Quiver.Path.cons Quiver.Path.nil ⟨e, he, rfl⟩⟩
+    exact hloop e (he.trans (hm _ hl).symm)
+
+theorem basic_src_inj (R : RTree) : Function.Injective R.Q.src := by
+  obtain ⟨-, hcard⟩ := R.isTree
+  let f : R.Q.E → {v : R.Q.V // v ≠ R.root} := fun e =>
+    ⟨R.Q.src e, ((R.root_spec R.root).2 rfl) e⟩
+  have hsurj : Function.Surjective f := by
+    rintro ⟨v, hv⟩
+    by_contra hne
+    apply hv
+    rw [← R.root_spec]
+    intro e he
+    exact hne ⟨e, Subtype.ext he⟩
+  have hcardeq : Fintype.card R.Q.E = Fintype.card {v : R.Q.V // v ≠ R.root} := by
+    have := basic_card_ne R.Q.V R.root
+    omega
+  have hb : Function.Bijective f := by
+    rw [Fintype.bijective_iff_surjective_and_card]
+    exact ⟨hsurj, hcardeq⟩
+  intro a b hab
+  exact hb.1 (Subtype.ext hab)
+
+theorem basic_nxt (R : RTree) : ∃ nxt : R.Q.V → R.Q.V,
+    (∀ e, nxt (R.Q.src e) = R.Q.tgt e) ∧ nxt R.root = R.root ∧ (∀ v, v ≠ R.root → nxt v ≠ v) ∧
+    (∀ x y, R.Q.Le x y ↔ ∃ n, nxt^[n] x = y) ∧ ∀ x, ∃ n, nxt^[n] x = R.root := by
+  classical
+  have hinj := basic_src_inj R
+  obtain ⟨-, hloop, -⟩ := R.Q.basic_tree_facts R.isTree
+  let nxt : R.Q.V → R.Q.V := fun v =>
+    if h : ∃ e, R.Q.src e = v then R.Q.tgt h.choose else v
+  have h1 : ∀ e, nxt (R.Q.src e) = R.Q.tgt e := by
+    intro e
+    have h : ∃ e', R.Q.src e' = R.Q.src e := ⟨e, rfl⟩
+    exact (dif_pos h).trans (congrArg R.Q.tgt (hinj h.choose_spec))
+  have h2 : nxt R.root = R.root := by
+    refine dif_neg ?_
+    rintro ⟨e, he⟩
+    exact ((R.root_spec R.root).2 rfl) e he
+  have h3 : ∀ v, v ≠ R.root → nxt v ≠ v := by
+    intro v hv
+    have hex : ∃ e, R.Q.src e = v := by
+      by_contra hno
+      push_neg at hno
+      exact hv ((R.root_spec v).1 hno)
+    obtain ⟨e, rfl⟩ := hex
+    intro h
+    rw [h1 e] at h
+    exact hloop e h.symm
+  have h4 : ∀ x y, R.Q.Le x y ↔ ∃ n, nxt^[n] x = y := by
+    intro x y
+    constructor
+    · rintro ⟨p⟩
+      induction p with
+      | nil => exact ⟨0, rfl⟩
+      | @cons b c p e ih =>
+        obtain ⟨n, hn⟩ := ih
+        obtain ⟨e, he1, he2⟩ := e
+        subst he1
+        subst he2
+        refine ⟨n + 1, ?_⟩
+        rw [Function.iterate_succ_apply', hn]
+        exact h1 e
+    · rintro ⟨n, rfl⟩
+      induction n with
+      | zero => exact ⟨Quiver.Path.nil⟩
+      | succ n ih =>
+        obtain ⟨p⟩ := ih
+        by_cases h : ∃ e, R.Q.src e = nxt^[n] x
+        · obtain ⟨e, he⟩ := h
+          have : nxt (nxt^[n] x) = R.Q.tgt e := by rw [← he]; exact h1 e
+          rw [Function.iterate_succ_apply', this]
+          exact ⟨Quiver.Path.cons p ⟨e, he, rfl⟩⟩
+        · have : nxt (nxt^[n] x) = nxt^[n] x := dif_neg h
+          rw [Function.iterate_succ_apply', this]
+          exact ⟨p⟩
+  refine ⟨nxt, h1, h2, h3, h4, ?_⟩
+  intro x
+  have hnotinj := not_injective_infinite_finite (fun n : ℕ => nxt^[n] x)
+  simp only [Function.Injective, not_forall] at hnotinj
+  obtain ⟨i, j, heq, hne⟩ := hnotinj
+  have key : ∀ i j : ℕ, i < j → nxt^[i] x = nxt^[j] x → ∃ n, nxt^[n] x = R.root := by
+    intro i j hij heq
+    obtain ⟨d, rfl⟩ : ∃ d, j = i + d + 1 := ⟨j - i - 1, by omega⟩
+    have hz : nxt^[d + 1] (nxt^[i] x) = nxt^[i] x := by
+      have e : d + 1 + i = i + d + 1 := by omega
+      rw [← Function.iterate_add_apply, e]
+      exact heq.symm
+    have l1 : R.Q.Le (nxt^[i] x) (nxt (nxt^[i] x)) := (h4 _ _).2 ⟨1, rfl⟩
+    have l2 : R.Q.Le (nxt (nxt^[i] x)) (nxt^[i] x) :=
+      (h4 _ _).2 ⟨d, (Function.iterate_succ_apply nxt d _).symm.trans hz⟩
+    have hfix := R.Q.le_antisymm R.isTree l1 l2
+    refine ⟨i, ?_⟩
+    by_contra hr
+    exact h3 _ hr hfix.symm
+  rcases lt_or_gt_of_ne hne with h | h
+  · exact key i j h heq
+  · exact key j i h heq.symm
+
 namespace RTree
 
 variable (Q : RTree)
@@ -254,14 +437,91 @@ def belowQuiver (x : Q.Q.V) : FinQuiver := by
     src := fun e => ⟨Q.Q.src e.1, e.2.1⟩
     tgt := fun e => ⟨Q.Q.tgt e.1, e.2.2⟩ }
 
+theorem basic_below_out (x : Q.Q.V) (v : (Q.belowQuiver x).V) :
+    v ≠ ⟨x, ⟨Quiver.Path.nil⟩⟩ ↔ ∃ e : (Q.belowQuiver x).E, (Q.belowQuiver x).src e = v := by
+  obtain ⟨-, hloop, -⟩ := Q.Q.basic_tree_facts Q.isTree
+  constructor
+  · intro hv
+    obtain ⟨y, hy⟩ := v
+    obtain ⟨nxt, h1, h2, h3, hle, hroot⟩ := basic_nxt Q
+    obtain ⟨n, hn⟩ := (hle _ _).1 hy
+    cases n with
+    | zero => exact absurd (Subtype.ext hn) hv
+    | succ n =>
+      have hyr : y ≠ Q.root := by
+        rintro rfl
+        have hx : x = Q.root := hn.symm.trans (Function.iterate_fixed h2 (n + 1))
+        exact hv (Subtype.ext hx.symm)
+      have hex : ∃ e, Q.Q.src e = y := by
+        by_contra hno
+        push_neg at hno
+        exact hyr ((Q.root_spec y).1 hno)
+      obtain ⟨e, he⟩ := hex
+      have ht : Q.Q.tgt e = nxt y := by rw [← he]; exact (h1 e).symm
+      have hl : Q.Q.Le (Q.Q.tgt e) x := (hle _ _).2 ⟨n, by
+        rw [ht]; exact (Function.iterate_succ_apply nxt n y).symm.trans hn⟩
+      exact ⟨⟨e, by rw [he]; exact hy, hl⟩, Subtype.ext he⟩
+  · rintro ⟨⟨e, h1, h2⟩, rfl⟩ hv
+    have hsx : Q.Q.src e = x := congrArg Subtype.val hv
+    have hxt : Q.Q.Le x (Q.Q.tgt e) := ⟨Quiver.Path.cons Quiver.Path.nil ⟨e, hsx, rfl⟩⟩
+    have := Q.Q.le_antisymm Q.isTree h2 hxt
+    exact hloop e (hsx.trans this.symm)
+
 /-- Proof obligation of Definition 2.2. -/
 theorem belowQuiver_isTree (x : Q.Q.V) : (Q.belowQuiver x).IsTree := by
-  sorry
+  obtain ⟨-, hloop, -⟩ := Q.Q.basic_tree_facts Q.isTree
+  have hsrc := basic_src_inj Q
+  refine ⟨?_, ?_⟩
+  · have hreach : ∀ {a c : Q.Q.V} (p : Quiver.Path a c) (ha : Q.Q.Le a x) (hc : Q.Q.Le c x),
+        (SimpleGraph.fromRel (Q.belowQuiver x).Adj).Reachable ⟨a, ha⟩ ⟨c, hc⟩ := by
+      intro a c p
+      induction p with
+      | nil => intro ha hc; exact SimpleGraph.Reachable.refl _
+      | @cons b c' p e ih =>
+        intro ha hc
+        obtain ⟨e, he1, he2⟩ := e
+        have hbc : Q.Q.Le b c' := ⟨Quiver.Path.cons Quiver.Path.nil ⟨e, he1, he2⟩⟩
+        have hb : Q.Q.Le b x := basic_le_trans Q.Q hbc hc
+        have hadj : (SimpleGraph.fromRel (Q.belowQuiver x).Adj).Adj ⟨b, hb⟩ ⟨c', hc⟩ := by
+          refine (SimpleGraph.fromRel_adj _ _ _).2 ⟨?_, Or.inl ⟨⟨e, by rw [he1]; exact hb, by rw [he2]; exact hc⟩,
+            Subtype.ext he1, Subtype.ext he2⟩⟩
+          intro h
+          exact hloop e (he1.trans ((congrArg Subtype.val h).trans he2.symm))
+        exact (ih ha hb).trans hadj.reachable
+    have hx : Q.Q.Le x x := ⟨Quiver.Path.nil⟩
+    exact { preconnected := fun u v => by
+              obtain ⟨p⟩ := u.2
+              obtain ⟨q⟩ := v.2
+              exact (hreach p u.2 hx).trans (hreach q v.2 hx).symm
+            nonempty := ⟨⟨x, hx⟩⟩ }
+  · let r : (Q.belowQuiver x).V := ⟨x, ⟨Quiver.Path.nil⟩⟩
+    let f : (Q.belowQuiver x).E → {v // v ≠ r} := fun e =>
+      ⟨(Q.belowQuiver x).src e, (Q.basic_below_out x _).2 ⟨e, rfl⟩⟩
+    have hb : Function.Bijective f := by
+      refine ⟨?_, ?_⟩
+      · intro a b hab
+        have h1 := congrArg Subtype.val hab
+        apply Subtype.ext
+        exact hsrc (congrArg Subtype.val h1)
+      · rintro ⟨v, hv⟩
+        obtain ⟨e, he⟩ := (Q.basic_below_out x v).1 hv
+        exact ⟨e, Subtype.ext he⟩
+    have h1 := Fintype.card_congr (Equiv.ofBijective f hb)
+    have h2 := basic_card_ne (Q.belowQuiver x).V r
+    omega
 
 /-- Proof obligation of Definition 2.2: `x` is the only vertex of `Q_{≤x}` of out-degree zero. -/
 theorem belowQuiver_root_spec (x : Q.Q.V) :
     ∀ v, (∀ e, (Q.belowQuiver x).src e ≠ v) ↔ v = ⟨x, ⟨Quiver.Path.nil⟩⟩ := by
-  sorry
+  intro v
+  have := Q.basic_below_out x v
+  constructor
+  · intro h
+    by_contra hv
+    obtain ⟨e, he⟩ := this.1 hv
+    exact h e he
+  · intro hv e he
+    exact this.2 ⟨e, he⟩ hv
 
 /-- Definition 2.2 (p. 5). The rooted tree quiver `(Q_{≤x}, x)`. -/
 def below (x : Q.Q.V) : RTree where
@@ -277,12 +537,13 @@ def belowι (x : Q.Q.V) : FinQuiver.Hom (Q.below x).Q Q.Q :=
 /-- Lemma 2.3 (p. 5), first part. A tree quiver is a rooted tree quiver exactly when `(Q₀, ≤_Q)`
 has a unique maximal element. -/
 theorem lemma2_3_rooted_iff (P : FinQuiver) (h : P.IsTree) :
-    (∃! σ, ∀ e, P.src e ≠ σ) ↔ ∃! m, ∀ y, P.Le m y → y = m := by
-  sorry
+    (∃! σ, ∀ e, P.src e ≠ σ) ↔ ∃! m, ∀ y, P.Le m y → y = m :=
+  existsUnique_congr (fun m => basic_sink_iff_max P h m)
 
 /-- Lemma 2.3 (p. 5), first part: the unique maximal element is the root. -/
 theorem lemma2_3_maximal_iff_root (m : Q.Q.V) : (∀ y, Q.Q.Le m y → y = m) ↔ m = Q.root := by
-  sorry
+  rw [← basic_sink_iff_max Q.Q Q.isTree m]
+  exact Q.root_spec m
 
 /-- Lemma 2.3 (p. 5), second part. `(Q₀, ≤_Q)` is a join-semilattice: every two vertices have a
 least upper bound.
@@ -290,11 +551,49 @@ least upper bound.
 upper bound. -/
 theorem lemma2_3_join (x y : Q.Q.V) :
     ∃ z, Q.Q.Le x z ∧ Q.Q.Le y z ∧ ∀ w, Q.Q.Le x w → Q.Q.Le y w → Q.Q.Le z w := by
-  sorry
+  classical
+  obtain ⟨nxt, -, -, -, hle, hroot⟩ := basic_nxt Q
+  have hS : ∃ i, ∃ b, nxt^[b] y = nxt^[i] x := by
+    obtain ⟨i, hi⟩ := hroot x
+    obtain ⟨b, hb⟩ := hroot y
+    exact ⟨i, b, hb.trans hi.symm⟩
+  obtain ⟨b, hb⟩ := Nat.find_spec hS
+  refine ⟨nxt^[Nat.find hS] x, (hle _ _).2 ⟨_, rfl⟩, (hle _ _).2 ⟨b, hb⟩, ?_⟩
+  intro w hxw hyw
+  obtain ⟨a, rfl⟩ := (hle _ _).1 hxw
+  obtain ⟨c, hc⟩ := (hle _ _).1 hyw
+  have hia : Nat.find hS ≤ a := Nat.find_min' hS ⟨c, hc⟩
+  refine (hle _ _).2 ⟨a - Nat.find hS, ?_⟩
+  rw [← Function.iterate_add_apply, Nat.sub_add_cancel hia]
 
 /-- Lemma 2.4 (p. 5). A vertex `x ≠ σ` has a unique cover in `≤_Q`. -/
 theorem lemma2_4 (x : Q.Q.V) (hx : x ≠ Q.root) : ∃! y, Q.Q.Covers x y := by
-  sorry
+  obtain ⟨nxt, h1, h2, h3, hle, hroot⟩ := basic_nxt Q
+  have hne := h3 x hx
+  have hcov : Q.Q.Covers x (nxt x) := by
+    refine ⟨(hle _ _).2 ⟨1, rfl⟩, fun h => hne h.symm, ?_⟩
+    intro z hxz hzy
+    obtain ⟨n, rfl⟩ := (hle _ _).1 hxz
+    cases n with
+    | zero => left; rfl
+    | succ n =>
+      right
+      have h4 : Q.Q.Le (nxt x) (nxt^[n + 1] x) :=
+        (hle _ _).2 ⟨n, (Function.iterate_succ_apply nxt n x).symm⟩
+      exact Q.Q.le_antisymm Q.isTree hzy h4
+  refine ⟨nxt x, hcov, ?_⟩
+  intro y hy
+  obtain ⟨hxy, hne', hmin⟩ := hy
+  obtain ⟨n, rfl⟩ := (hle _ _).1 hxy
+  cases n with
+  | zero => exact absurd rfl hne'
+  | succ n =>
+    have h6 : Q.Q.Le x (nxt x) := (hle _ _).2 ⟨1, rfl⟩
+    have h7 : Q.Q.Le (nxt x) (nxt^[n + 1] x) :=
+      (hle _ _).2 ⟨n, (Function.iterate_succ_apply nxt n x).symm⟩
+    rcases hmin _ h6 h7 with h | h
+    · exact absurd h hne
+    · exact h.symm
 
 /-- Definition 2.5 (p. 5). The successor `succ(x)`, the unique cover of `x ≠ σ`. The source
 defines `succ` only for `x ≠ σ`; here `succ(σ) = σ`. -/
@@ -323,27 +622,185 @@ def QP (P : Type) [PartialOrder P] [Fintype P] [DecidableEq P] : FinQuiver := by
     src := fun e => e.1.1
     tgt := fun e => e.1.2 }
 
+theorem basic_covBy_iff (Q : FinQuiver) (h : Q.IsTree) (x y : Q.V) :
+    (letI := Q.treePoset h; x ⋖ y) ↔ Q.Adj x y := by
+  classical
+  letI := Q.treePoset h
+  obtain ⟨hT, hloop, -⟩ := Q.basic_tree_facts h
+  have hlt : ∀ a b : Q.V, (letI := Q.treePoset h; a < b) ↔ Q.Le a b ∧ ¬ Q.Le b a :=
+    fun a b => Iff.rfl
+  constructor
+  · intro hc
+    obtain ⟨hlt1, hmin⟩ := hc
+    obtain ⟨⟨p⟩, hnot⟩ := (hlt x y).1 hlt1
+    cases p with
+    | nil => exact absurd ⟨Quiver.Path.nil⟩ hnot
+    | @cons b _ p' e =>
+      obtain ⟨e, he1, he2⟩ := e
+      have hby : b ≠ y := fun hh => hloop e (he1.trans (hh.trans he2.symm))
+      have hbl : Q.Le b y := ⟨Quiver.Path.cons Quiver.Path.nil ⟨e, he1, he2⟩⟩
+      have hblt : b < y := (hlt b y).2 ⟨hbl, fun hyb => hby (Q.le_antisymm h hbl hyb)⟩
+      have hbx : Q.Le b x := by
+        by_contra hbx
+        exact hmin ((hlt x b).2 ⟨⟨p'⟩, hbx⟩) hblt
+      have := Q.le_antisymm h ⟨p'⟩ hbx
+      subst this
+      exact ⟨e, he1, he2⟩
+  · rintro ⟨e, he1, he2⟩
+    have hxy : Q.Le x y := ⟨Quiver.Path.cons Quiver.Path.nil ⟨e, he1, he2⟩⟩
+    have hnot : ¬ Q.Le y x := fun hyx =>
+      hloop e (he1.trans ((Q.le_antisymm h hxy hyx).trans he2.symm))
+    refine ⟨(hlt x y).2 ⟨hxy, hnot⟩, ?_⟩
+    intro c hxc hcy
+    obtain ⟨⟨p⟩, hn1⟩ := (hlt x c).1 hxc
+    obtain ⟨⟨q⟩, hn2⟩ := (hlt c y).1 hcy
+    obtain ⟨w1, hl1, hp1, -⟩ := Q.basic_walk h (p.comp q)
+    obtain ⟨w2, hl2, hp2, -⟩ := Q.basic_walk h
+      (Quiver.Path.cons Quiver.Path.nil (⟨e, he1, he2⟩ : x ⟶ y))
+    have hu := hT.isAcyclic.path_unique ⟨w1, hp1⟩ ⟨w2, hp2⟩
+    have hlen : w1.length = w2.length :=
+      congrArg (fun w : (SimpleGraph.fromRel Q.Adj).Path y x => w.1.length) hu
+    rw [hl1, hl2] at hlen
+    simp [Quiver.Path.length_comp, Quiver.Path.length_cons] at hlen
+    rcases Nat.eq_zero_or_pos p.length with h0 | h0
+    · have := Quiver.Path.eq_of_length_zero p h0
+      subst this
+      exact hn1 ⟨Quiver.Path.nil⟩
+    · have h0' : q.length = 0 := by omega
+      have := Quiver.Path.eq_of_length_zero q h0'
+      subst this
+      exact hn2 ⟨Quiver.Path.nil⟩
+
 /-- Lemma 2.7 (p. 5), first part, unrooted case. If `Q` is a tree quiver, then `(Q₀, ≤_Q)` is a
 tree poset. -/
 theorem lemma2_7_tree (Q : FinQuiver) (h : Q.IsTree) :
     @IsTreePoset Q.V (Q.treePoset h) := by
-  sorry
+  letI := Q.treePoset h
+  obtain ⟨hT, -, -⟩ := Q.basic_tree_facts h
+  have key : @SimpleGraph.hasse Q.V (Q.treePoset h).toPreorder = SimpleGraph.fromRel Q.Adj := by
+    refine SimpleGraph.ext (funext fun a => funext fun b => propext ?_)
+    refine Iff.trans (@SimpleGraph.hasse_adj Q.V (Q.treePoset h).toPreorder a b) ?_
+    refine Iff.trans ?_ (SimpleGraph.fromRel_adj _ _ _).symm
+    have h1 := basic_covBy_iff Q h a b
+    have h2 := basic_covBy_iff Q h b a
+    constructor
+    · rintro (hc | hc)
+      · exact ⟨hc.ne, Or.inl (h1.1 hc)⟩
+      · exact ⟨fun hab => hc.ne hab.symm, Or.inr (h2.1 hc)⟩
+    · rintro ⟨-, hc | hc⟩
+      · exact Or.inl (h1.2 hc)
+      · exact Or.inr (h2.2 hc)
+  unfold IsTreePoset
+  rw [key]
+  exact hT
 
 /-- Lemma 2.7 (p. 5), first part, rooted case. -/
 theorem lemma2_7_rooted (Q : RTree) :
     @IsRootedTreePoset Q.Q.V (Q.Q.treePoset Q.isTree) := by
-  sorry
+  obtain ⟨nxt, -, -, -, hle, hroot⟩ := basic_nxt Q
+  refine ⟨lemma2_7_tree Q.Q Q.isTree, Q.root, fun p => ?_⟩
+  obtain ⟨n, hn⟩ := hroot p
+  exact (hle _ _).2 ⟨n, hn⟩
 
 /-- Lemma 2.7 (p. 5), second part, unrooted case. If `P` is a tree poset, then `Q_P` is a tree
 quiver. -/
 theorem lemma2_7_QP_tree (P : Type) [PartialOrder P] [Fintype P] [DecidableEq P]
     (h : IsTreePoset P) : (QP P).IsTree := by
-  sorry
+  classical
+  have hT : (SimpleGraph.hasse P).IsTree := h
+  have hadj : ∀ x y : P, (QP P).Adj x y ↔ x ⋖ y := by
+    intro x y
+    constructor
+    · rintro ⟨⟨⟨a, b⟩, hab⟩, h1, h2⟩
+      have h1 : a = x := h1
+      have h2 : b = y := h2
+      subst h1 h2
+      exact hab
+    · intro hxy
+      exact ⟨⟨(x, y), hxy⟩, rfl, rfl⟩
+  have hg : SimpleGraph.fromRel (QP P).Adj = SimpleGraph.hasse P := by
+    refine SimpleGraph.ext (funext fun (a : P) => funext fun (b : P) => propext ?_)
+    have e1 := SimpleGraph.fromRel_adj (QP P).Adj a b
+    have e2 := @SimpleGraph.hasse_adj P _ a b
+    have goal : a ≠ b ∧ ((QP P).Adj a b ∨ (QP P).Adj b a) ↔ a ⋖ b ∨ b ⋖ a := by
+      constructor
+      · rintro ⟨_, hh | hh⟩
+        · exact Or.inl ((hadj _ _).1 hh)
+        · exact Or.inr ((hadj _ _).1 hh)
+      · rintro (hh | hh)
+        · exact ⟨hh.ne, Or.inl ((hadj _ _).2 hh)⟩
+        · exact ⟨fun hab => hh.ne hab.symm, Or.inr ((hadj _ _).2 hh)⟩
+    exact e1.trans (goal.trans e2.symm)
+  let φ : (QP P).E → Sym2 P := fun e => s((QP P).src e, (QP P).tgt e)
+  have hinj : Function.Injective φ := by
+    rintro ⟨⟨a, b⟩, hab⟩ ⟨⟨c, d⟩, hcd⟩ hz
+    have hz : s(a, b) = s(c, d) := hz
+    rcases Sym2.eq_iff.1 hz with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · rfl
+    · exact absurd hcd.lt (lt_asymm hab.lt)
+  have hrange : Set.range φ = (SimpleGraph.hasse P).edgeSet := by
+    ext z
+    induction z using Sym2.ind with
+    | _ a b =>
+      rw [SimpleGraph.mem_edgeSet, SimpleGraph.hasse_adj]
+      constructor
+      · rintro ⟨⟨⟨c, d⟩, hcd⟩, hz⟩
+        have hz : s(c, d) = s(a, b) := hz
+        rcases Sym2.eq_iff.1 hz with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+        · exact Or.inl hcd
+        · exact Or.inr hcd
+      · rintro (hab | hab)
+        · exact ⟨⟨(a, b), hab⟩, rfl⟩
+        · exact ⟨⟨(b, a), hab⟩, Sym2.eq_swap⟩
+  refine ⟨?_, ?_⟩
+  · rw [hg]; exact hT.connected
+  · have h1 := hT.ncard_edgeSet_add_one
+    rw [← hrange, ← Nat.card_coe_set_eq, Nat.card_range_of_injective hinj] at h1
+    rw [Nat.card_eq_fintype_card, Nat.card_eq_fintype_card] at h1
+    exact h1
 
 /-- Lemma 2.7 (p. 5), second part, rooted case: `Q_P` has exactly one vertex of out-degree zero. -/
 theorem lemma2_7_QP_rooted (P : Type) [PartialOrder P] [Fintype P] [DecidableEq P]
     (h : IsRootedTreePoset P) : ∃! σ, ∀ e, (QP P).src e ≠ σ := by
-  sorry
+  classical
+  obtain ⟨-, m, hm⟩ := h
+  refine ⟨m, ?_, ?_⟩
+  · rintro ⟨⟨a, b⟩, hab⟩ he
+    have he : a = m := he
+    subst he
+    exact hab.lt.not_ge (hm b)
+  · intro y hy
+    by_contra hne
+    have key : ∀ y' : P, y' ≠ m → ∃ z, y' ⋖ z := fun y' hne' => by
+      obtain ⟨z, hz, -⟩ := exists_covBy_le_of_lt (lt_of_le_of_ne (hm y') hne')
+      exact ⟨z, hz⟩
+    obtain ⟨z, hz⟩ := key y hne
+    exact hy ⟨(y, z), hz⟩ rfl
+
+theorem basic_QP_le (P : Type) [PartialOrder P] [Fintype P] [DecidableEq P] {x y : (QP P).V}
+    (p : Quiver.Path x y) : @LE.le P _ x y := by
+  induction p with
+  | nil => exact le_refl _
+  | @cons b c p e ih =>
+    obtain ⟨⟨⟨u, v⟩, huv⟩, h1, h2⟩ := e
+    have h1 : u = b := h1
+    have h2 : v = c := h2
+    subst h1 h2
+    exact ih.trans huv.le
+
+theorem basic_QP_path (P : Type) [PartialOrder P] [Fintype P] [DecidableEq P] (x y : P)
+    (hxy : x ≤ y) : (QP P).Le x y := by
+  classical
+  revert hxy
+  refine WellFoundedGT.induction (motive := fun x => x ≤ y → (QP P).Le x y) x ?_
+  intro x ih hxy
+  by_cases hx : x = y
+  · subst hx; exact ⟨Quiver.Path.nil⟩
+  · have hlt : x < y := lt_of_le_of_ne hxy hx
+    obtain ⟨z, hz, hzy⟩ := exists_covBy_le_of_lt hlt
+    obtain ⟨q⟩ := ih z hz.lt hzy
+    let ed : @Quiver.Hom (QP P).V inferInstance x z := ⟨⟨(x, z), hz⟩, rfl, rfl⟩
+    exact ⟨(Quiver.Path.cons Quiver.Path.nil ed).comp q⟩
 
 section Representations
 
@@ -406,7 +863,21 @@ def QRep.const (Q : FinQuiver) : QRep k Q := (Functor.const _).obj (ModuleCat.of
 The equivalence here holds for all modules, which gives the finite-dimensional case. -/
 theorem lemma2_8 (P : Type) [PartialOrder P] [Fintype P] [DecidableEq P] (h : IsTreePoset P) :
     Nonempty ((P ⥤ ModuleCat.{0} k) ≌ QRep k (QP P)) := by
-  sorry
+  classical
+  have hT := lemma2_7_QP_tree P h
+  let G : Paths (QP P).V ⥤ P :=
+    { obj := fun x => (x : P)
+      map := fun {x y} p => CategoryTheory.homOfLE (basic_QP_le P p)
+      map_id := fun _ => rfl
+      map_comp := fun _ _ => rfl }
+  haveI : G.Faithful := ⟨by intro x y p q _; exact (QP P).basic_path_subsingleton hT p q⟩
+  haveI : G.Full := ⟨by
+    intro x y f
+    obtain ⟨p⟩ := basic_QP_path P x y (CategoryTheory.leOfHom f)
+    exact ⟨p, rfl⟩⟩
+  haveI : G.EssSurj := ⟨fun Y => ⟨Y, ⟨Iso.refl _⟩⟩⟩
+  haveI : G.IsEquivalence := {}
+  exact ⟨Equivalence.congrLeft G.asEquivalence.symm⟩
 
 end Representations
 
