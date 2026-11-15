@@ -4,4 +4,7 @@ import P2411_19319.Linearization
 import P2411_19319.Forests
 import P2411_19319.TheoremA1
 import P2411_19319.Decomposition
+import P2411_19319.KrullSchmidt
+import P2411_19319.Indecomposable
+import P2411_19319.MainResults
 import P2411_19319.Algorithms

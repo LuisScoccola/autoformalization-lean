@@ -1,4 +1,4 @@
-import P2411_19319.Decomposition
+import P2411_19319.MainResults
 
 /-!
 # 2411.19319, Sections 5–6: algorithms and merge trees
