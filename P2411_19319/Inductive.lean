@@ -31,6 +31,30 @@ theorem FinQuiver.ofParent_root_spec (V : Type) [Fintype V] [DecidableEq V] (r :
   · intro h e he
     exact e.2 (he.trans h)
 
+theorem inductive_ofParent_isTree (V : Type) [Fintype V] [DecidableEq V] (r : V) (p : V → V)
+    (hr : p r = r) (h : ∀ v, ∃ n, p^[n] v = r) : (FinQuiver.ofParent V r p).IsTree := by
+  have key : ∀ n v, p^[n] v = r →
+      (SimpleGraph.fromRel (FinQuiver.ofParent V r p).Adj).Reachable v r := by
+    intro n
+    induction n with
+    | zero => intro v hv; exact hv ▸ SimpleGraph.Reachable.refl _
+    | succ n ih =>
+      intro v hv
+      rw [Function.iterate_succ_apply] at hv
+      refine SimpleGraph.Reachable.trans ?_ (ih _ hv)
+      by_cases hvp : v = p v
+      · rw [← hvp]
+        exact SimpleGraph.Reachable.refl _
+      · by_cases hvr : v = r
+        · subst hvr; exact absurd hr.symm hvp
+        · exact SimpleGraph.Adj.reachable ((SimpleGraph.fromRel_adj _ _ _).2
+            ⟨hvp, Or.inl ⟨⟨v, hvr⟩, rfl, rfl⟩⟩)
+  refine ⟨@SimpleGraph.Connected.mk _ _ (fun a b => (key _ a (h a).choose_spec).trans (key _ b (h b).choose_spec).symm) ⟨(r : V)⟩, ?_⟩
+  show Fintype.card {v : V // v ≠ r} + 1 = Fintype.card V
+  rw [Fintype.card_subtype_compl, Fintype.card_subtype_eq]
+  have : 0 < Fintype.card V := Fintype.card_pos_iff.2 (⟨r⟩ : Nonempty V)
+  omega
+
 /-- Definition 2.9 (p. 6). An inductive rooted tree quiver. `node k cs` is the gluing
 `G(Q₁, …, Q_k)` with `Qᵢ = cs i`. The base case `∗` is `node 0 _`. -/
 inductive Shape : Type
@@ -99,7 +123,32 @@ def quiver (s : Shape) : FinQuiver := FinQuiver.ofParent s.Vtx s.root s.parent
 
 /-- Proof obligation of `realize`. -/
 theorem quiver_isTree (s : Shape) : s.quiver.IsTree := by
-  sorry
+  have hroot : ∀ s : Shape, s.parent s.root = s.root := by
+    intro s; cases s; rfl
+  have hreach : ∀ s : Shape, ∀ v : s.Vtx, ∃ n, s.parent^[n] v = s.root := by
+    intro s
+    induction s with
+    | node k cs ih =>
+      intro v
+      rcases v with _ | ⟨i, w⟩
+      · exact ⟨0, rfl⟩
+      · obtain ⟨n, hn⟩ := ih i w
+        induction n generalizing w with
+        | zero =>
+          have hw : w = (cs i).root := hn
+          subst hw
+          exact ⟨1, parent_child_root cs i⟩
+        | succ n ihn =>
+          by_cases hw : w = (cs i).root
+          · subst hw
+            exact ⟨1, parent_child_root cs i⟩
+          · rw [Function.iterate_succ_apply] at hn
+            obtain ⟨m, hm⟩ := ihn ((cs i).parent w) hn
+            refine ⟨m + 1, ?_⟩
+            show (node k cs).parent^[m + 1] (child cs i w) = (node k cs).root
+            rw [Function.iterate_succ_apply, parent_child cs i w hw]
+            exact hm
+  exact inductive_ofParent_isTree _ _ _ (hroot s) (hreach s)
 
 /-- Definition 2.9 (p. 6). The rooted tree quiver of an inductive rooted tree quiver. -/
 def realize (s : Shape) : RTree where
@@ -221,7 +270,36 @@ def quiver (t : OShape s) : FinQuiver := FinQuiver.ofParent t.Vtx t.root t.paren
 
 /-- Proof obligation of `realizeTree`. -/
 theorem quiver_isTree (t : OShape s) : t.quiver.IsTree := by
-  sorry
+  have hroot : ∀ {s : Shape} (t : OShape s), t.parent t.root = t.root := by
+    intro s t; cases t; rfl
+  have hreach : ∀ {s : Shape} (t : OShape s), ∀ v : t.Vtx, ∃ n, t.parent^[n] v = t.root := by
+    intro s t
+    induction t with
+    | node ℓ ts ih =>
+      intro v
+      rcases v with _ | ⟨i, j, w⟩
+      · exact ⟨0, rfl⟩
+      · obtain ⟨n, hn⟩ := ih i j w
+        induction n generalizing w with
+        | zero =>
+          have hw : w = (ts i j).root := hn
+          subst hw
+          exact ⟨1, (if_pos rfl : parent (node ℓ ts) (some ⟨i, j, (ts i j).root⟩) = none)⟩
+        | succ n ihn =>
+          by_cases hw : w = (ts i j).root
+          · subst hw
+            exact ⟨1, (if_pos rfl : parent (node ℓ ts) (some ⟨i, j, (ts i j).root⟩) = none)⟩
+          · rw [Function.iterate_succ_apply] at hn
+            obtain ⟨m, hm⟩ := ihn ((ts i j).parent w) hn
+            refine ⟨m + 1, ?_⟩
+            have h1 : parent (node ℓ ts) (some ⟨i, j, w⟩) = some ⟨i, j, (ts i j).parent w⟩ :=
+              if_neg hw
+            show (node ℓ ts).parent^[m + 1] (child ts i j w) = (node ℓ ts).root
+            rw [Function.iterate_succ_apply]
+            show (node ℓ ts).parent^[m] ((node ℓ ts).parent (some ⟨i, j, w⟩)) = (node ℓ ts).root
+            rw [h1]
+            exact hm
+  exact inductive_ofParent_isTree _ _ _ (hroot t) (hreach t)
 
 /-- The rooted tree quiver `T`. -/
 def realizeTree (t : OShape s) : RTree where
