@@ -3,7 +3,7 @@ import P2411_19319.Algorithms
 /-!
 # 2411.19319, Section 5: Proposition 5.1, the isomorphism
 
-Source: arXiv:2411.19319v2, pages 14–16.
+Source: arXiv:2411.19319v2, pages 15–16.
 -/
 
 open CategoryTheory Limits
@@ -490,7 +490,7 @@ theorem p51i_out {Q : RTree} (T : RTreeOver Q) (sel : T.T.Q.V → Finset T.T.Q.V
       simp)
     (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl)
 
-/-- Proposition 5.1 (p. 14), correctness, first part, corrected: line 9 also checks
+/-- Proposition 5.1 (p. 15), correctness, first part, corrected: line 9 also checks
 `f_T(x) = f_T(y)`. The output `S` of a run of Algorithm 1 has `k_S ≅ k_T`. Source proof: invariant
 (1). Lines 6–7 delete a predecessor whose subtree is `⪯` a kept sibling, so the elder rule
 (Proposition 4.3) applies. -/

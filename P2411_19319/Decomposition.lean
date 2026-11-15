@@ -3,7 +3,7 @@ import P2411_19319.TheoremA1
 /-!
 # 2411.19319, Section 4: decomposition of linearized rooted tree quivers
 
-Source: arXiv:2411.19319v2, pages 3 and 11–14.
+Source: arXiv:2411.19319v2, pages 3 and 12–14.
 -/
 
 open CategoryTheory Limits
@@ -284,7 +284,7 @@ private theorem dec_lin_support {s : Shape} (S T : OShape s) (φ : lin k S.hom �
       (S.hom.v (S.parent v)) (S.vmap_parent v) ⟨S.parent v, rfl⟩ rfl ⟨wp, h⟩ hne
     exact ⟨w.1, hw1, w.2, hw2⟩
 
-/-- Proposition 4.1 (p. 11). For rooted tree quivers `S, T` over `Q` with root `σ`, these are
+/-- Proposition 4.1 (p. 12). For rooted tree quivers `S, T` over `Q` with root `σ`, these are
 equivalent: (1) `S ⪯_Q T`; (2) there is a morphism `S ⟶ T` over `Q`; (3) there is a morphism
 `φ : k_S ⟶ k_T` with `φ_σ ≠ 0`. Proof uses Lemma 2.13. -/
 theorem prop4_1 {s : Shape} (S T : OShape s) :
@@ -1374,7 +1374,7 @@ theorem dec_prop43_core {n : ℕ} {cs : Fin n → Shape} {ℓ ℓ' : Fin n → �
         exact absurd (Finset.mem_univ _) h)
   exact ⟨GN ≪≫ I ≪≫ biprod.mapIso GM.symm (Iso.refl _)⟩
 
-/-- Proposition 4.3 (p. 12), elder rule. If a branch `u` over `Qᵢ` satisfies `u ⪯_{Qᵢ} Tᵢʲ` for
+/-- Proposition 4.3 (p. 13), elder rule. If a branch `u` over `Qᵢ` satisfies `u ⪯_{Qᵢ} Tᵢʲ` for
 another branch `Tᵢʲ`, then `k_T ≅ k_S ⊕ ι_*(k_u)`, where `S` is `T` without `u` and
 `ι : Qᵢ ⟶ Q` is the inclusion. The source removes the branch at any position of the list. Here it
 is the last one, which changes `T` only up to isomorphism. Proof uses Proposition 4.1 and
@@ -1788,7 +1788,7 @@ theorem dec_lemma44_core {n : ℕ} {cs : Fin n → Shape} {ℓ' : Fin n → ℕ}
     hθθ' hθ'θ hθ'θi hlast e2 R2 e4 hroot hXz
   exact ⟨G1 ≪≫ I ≪≫ biprod.mapIso G2.symm (Iso.refl _)⟩
 
-/-- Lemma 4.4 (p. 12). If `k_u ≅ k_{u″} ⊕ N` in `rep(Qᵢ)` for a branch `u` of `T` over `Qᵢ`, then
+/-- Lemma 4.4 (p. 14). If `k_u ≅ k_{u″} ⊕ N` in `rep(Qᵢ)` for a branch `u` of `T` over `Qᵢ`, then
 `k_T ≅ k_{T′} ⊕ ι_*(N)`, where `T′` is `T` with `u` replaced by `u″`. The source writes
 `k_T = k_{T′} ⊕ N` and identifies `N` with its extension by zero `ι_*(N)`. Proof uses
 Lemma 2.19. -/

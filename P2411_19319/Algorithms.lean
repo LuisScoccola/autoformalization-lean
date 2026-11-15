@@ -3,7 +3,7 @@ import P2411_19319.MainResults
 /-!
 # 2411.19319, Sections 5–6: algorithms and merge trees
 
-Source: arXiv:2411.19319v2, pages 3 and 14–19.
+Source: arXiv:2411.19319v2, pages 4 and 15–19.
 
 Algorithms are encoded by their runs. Algorithm 1 has one free choice, the set `A` of line 5.
 A run is a choice of `A` for each vertex. The relation `R` of Algorithm 1 does not depend on the
@@ -30,11 +30,11 @@ def next (v : P.V) : P.V := by
   classical
   exact if h : ∃ e, P.src e = v then P.tgt h.choose else v
 
-/-- Section 5.1 (p. 14). The level `ℓ(v)`: the length of the directed path from `v` to a sink.
+/-- Section 5.1 (p. 15). The level `ℓ(v)`: the length of the directed path from `v` to a sink.
 In a rooted tree quiver the only sink is the root. -/
 def level (v : P.V) : ℕ := sInf {n | P.IsSink (P.next^[n] v)}
 
-/-- Section 5.1 (p. 14). The height: the largest level. -/
+/-- Section 5.1 (p. 15). The height: the largest level. -/
 def height : ℕ := Finset.univ.sup P.level
 
 /-- The predecessors of `x`: the sources of the edges with target `x`. -/
@@ -110,7 +110,7 @@ def IsValidChoice {α : Type} (R : α → α → Prop) (P A : Finset α) : Prop 
 def IsAlg1Run (fix : Bool) (T : QuivOver Q) (sel : T.T.V → Finset T.T.V) : Prop :=
   ∀ x, IsValidChoice (alg1Rel fix T) (T.T.predV x) (sel x)
 
-/-- Algorithm 1 (p. 15), output. Lines 6–7 delete the edge `p ⟶ x` for each `p ∉ sel x`. -/
+/-- Algorithm 1 (p. 16), output. Lines 6–7 delete the edge `p ⟶ x` for each `p ∉ sel x`. -/
 def alg1Output (T : QuivOver Q) (sel : T.T.V → Finset T.T.V) : QuivOver Q :=
   T.restrictEdges fun e => T.T.src e ∈ sel (T.T.tgt e)
 
@@ -127,7 +127,7 @@ end Algorithm1
 
 variable (k : Type) [Field k]
 
-/-- Proposition 5.1 (p. 14), correctness. Every run of Algorithm 1 on a rooted tree quiver `T`
+/-- Proposition 5.1 (p. 15), correctness. Every run of Algorithm 1 on a rooted tree quiver `T`
 over `Q` returns `S ⊆ T` with `k_S ≅ k_T` and `k_{S'}` indecomposable for each connected
 component `S'` of `S`. -/
 def Alg1Correct (fix : Bool) : Prop :=
@@ -301,7 +301,7 @@ theorem alg_star_cex {k : Type} [Field k] (hc : Alg1Correct k false) (Q : RTree)
   · intro β h
     exact Q.src_injective h
 
-/-- Proposition 5.1 (p. 14), correctness, as stated in the source.
+/-- Proposition 5.1 (p. 15), correctness, as stated in the source.
 **Gap (error).** Line 9 of Algorithm 1 does not check `f_T(x) = f_T(y)`. The proof needs it for
 invariant (3). Counterexample: `Q` is a root with two leaves `a` and `b`, and `T` is `Q` over
 itself. The leaves `a` and `b` of `T` have no predecessors, so `a R b` and `b R a`. Line 5 can
@@ -734,7 +734,7 @@ theorem alg_p51_bridge_ex {Q : RTree} (T : RTreeOver Q) (sel : T.T.Q.V → Finse
 
 
 
-/-- Proposition 5.1 (p. 14), running time: Algorithm 1 runs in `O(|T|²)`. -/
+/-- Proposition 5.1 (p. 15), running time: Algorithm 1 runs in `O(|T|²)`. -/
 def Alg1Quadratic : Prop :=
   ∃ C : ℕ, ∀ (Q : RTree) (T : RTreeOver Q),
     alg1Cost T.toQuivOver (fun _ _ => true) ≤ C * T.T.Q.size ^ 2
@@ -823,7 +823,7 @@ theorem alg_alg1Cost_le {Q : FinQuiver} (T : QuivOver Q) (same : T.T.V → T.T.V
   · rw [pow_two (Fintype.card T.T.E)] 
     omega
 
-/-- Proposition 5.1 (p. 14), running time. -/
+/-- Proposition 5.1 (p. 15), running time. -/
 theorem prop5_1_cost : Alg1Quadratic := by
   refine ⟨12, fun Q T => ?_⟩
   have h := alg_alg1Cost_le T.toQuivOver (fun _ _ => true)
@@ -1949,7 +1949,7 @@ theorem alg_prop52_cex {k : Type} [Field k] (hc : Alg2Correct k false) (Q : RTre
 /-- Proposition 5.2 (p. 18), correctness, as stated in the source.
 **Gap (error).** Algorithm 2 calls Algorithm 1, which has the error of `prop5_1_counterexample`.
 Counterexample: `Q` is a root with two leaves `a` and `b`, and `G` has vertices `u`, `w` with
-`h_V(u) = a`, `h_V(w) = b` and one edge with `h_E = σ`. Algorithm 3 returns `Q` over itself. -/
+`h_V(u) = a`, `h_V(w) = b` and one edge with `h_E = σ`. Algorithm 3 returns `Q` over itself. See `prop5_2` for the corrected statement. -/
 theorem prop5_2_counterexample : ¬ Alg2Correct k false := by
   intro hc
   let Q : RTree := ⟨FinQuiver.ofParent (Fin 3) 0 (fun _ => 0), (0 : Fin 3),
@@ -2293,7 +2293,8 @@ def Alg2Bound : Prop :=
     F.alg2Cost ≤ C * (F.size * Fintype.card Q.Q.V + 1) ^ 2
 
 /-- Proposition 5.2 (p. 18), running time, corrected. Proof: `T` has at most `|V|·|Q|`
-vertices, then `prop5_1_cost` on each component. -/
+vertices, then `prop5_1_cost` on each component. The bound is not claimed to be tight:
+`prop5_2_cost_counterexample` shows only a lower bound of order `|G|³`. -/
 theorem prop5_2_cost : Alg2Bound := by
   refine ⟨20, fun Q F => ?_⟩
   have h0 := alg_alg2Cost_le F
@@ -2358,7 +2359,7 @@ def RTree.linear (n : ℕ) : RTree where
   isTree := linear_isTree n
   root_spec := FinQuiver.ofParent_root_spec _ _ _
 
-/-- Definition 6.1 (p. 18). A merge tree: a rooted tree quiver over `A_{n+1}`. -/
+/-- Definition 6.1 (p. 19). A merge tree: a rooted tree quiver over `A_{n+1}`. -/
 abbrev MergeTree (n : ℕ) := RTreeOver (RTree.linear n)
 
 /-- Section 6.2 (p. 19). The representation `k_S ∈ rep(T)` of a morphism `S ⟶ T` of merge

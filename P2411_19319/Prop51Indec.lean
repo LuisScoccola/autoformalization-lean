@@ -3,7 +3,7 @@ import P2411_19319.Algorithms
 /-!
 # 2411.19319, Section 5: Proposition 5.1, indecomposable components
 
-Source: arXiv:2411.19319v2, pages 14–16.
+Source: arXiv:2411.19319v2, pages 15–16.
 -/
 
 open CategoryTheory Limits
@@ -304,7 +304,7 @@ theorem p51d_indec_of_endo (Q : RTree) (Rt : RTree) (f0 : FinQuiver.Hom Rt.Q Q.Q
     ⟨(eqToIso (congrArg (lin k) hcomp)).symm ≪≫
       (main_pf_lin k Tb.f (Q.belowι (f0.v Rt.root))).some.symm⟩⟩
 
-/-- Proposition 5.1 (p. 14), correctness, second part, corrected: line 9 also checks
+/-- Proposition 5.1 (p. 15), correctness, second part, corrected: line 9 also checks
 `f_T(x) = f_T(y)`. Each connected component `C` of the output of a run of Algorithm 1 has `k_C`
 indecomposable. Source proof: invariant (2) says that each component is reduced (Proposition 4.2),
 then Theorem 4.6. -/

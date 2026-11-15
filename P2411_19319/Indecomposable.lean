@@ -5,7 +5,7 @@ import P2411_19319.Transport
 /-!
 # 2411.19319, Section 4: reduced rooted tree quivers give indecomposables
 
-Source: arXiv:2411.19319v2, pages 13–14 (Lemma 4.5, Theorem 4.6).
+Source: arXiv:2411.19319v2, page 14 (Lemma 4.5, Theorem 4.6).
 -/
 
 open CategoryTheory Limits
@@ -140,7 +140,7 @@ theorem ind_core4_5 : ∀ {s : Shape} (t : OShape s), ¬ t.realize.IsReduced →
         ind_redmod_child k cs i _ (ind_redmod_root k _ (hA i j)), ⟨L ≪≫ P⟩⟩
 
 
-/-- Lemma 4.5 (p. 13). If `T` is not reduced, then `k_T ≅ k_{T′} ⊕ N` for a rooted tree quiver
+/-- Lemma 4.5 (p. 14). If `T` is not reduced, then `k_T ≅ k_{T′} ⊕ N` for a rooted tree quiver
 `T′` over `Q` and a reduced rooted tree module `N`. Proof uses Lemma 2.12, Propositions 4.2 and
 4.3, Lemma 4.4. -/
 theorem lemma4_5 (Q : RTree) (T : RTreeOver Q) (hT : ¬ T.IsReduced) :
@@ -384,7 +384,7 @@ theorem ind_cex_final :
   simp at h6
 
 
-/-- **Gap (proof gap).** Counterexample to a step of the source proof of Theorem 4.6 (p. 14). The
+/-- **Gap (error).** The error is in the source proof, not in the statement. Counterexample to a step of the source proof of Theorem 4.6 (p. 14). The
 source claims that the component `φ_{i,j,n} : k_{Tᵢʲ} ⟶ k_{Tᵢⁿ}` is zero for `j ≠ n`, by
 Proposition 4.1(3 ⇒ 1) and the incomparability of `Tᵢʲ` and `Tᵢⁿ`. Proposition 4.1 gives this only
 when `φ_{i,j,n}` is nonzero at the root. Here is a nonzero morphism `k_S ⟶ k_T` between incomparable
@@ -755,9 +755,9 @@ theorem ind_local_RTree (Q : RTree) (T : RTreeOver Q) (hT : T.IsReduced) :
   haveI : E.functor.Additive := Functor.additive_of_preserves_binary_products _
   exact ind_local_equiv E (Y := lin k t.hom) (A3 ≪≫ A1.symm ≪≫ A2) (ind_local_shape k t hT')
 
-/-- Theorem 4.6 (p. 13), first step of the source proof. For reduced `T`, an endomorphism of `k_T`
+/-- Theorem 4.6 (p. 14), first step of the source proof. For reduced `T`, an endomorphism of `k_T`
 that is nonzero at the root is invertible. So the maps that are zero at the root form the unique
-maximal ideal of `End(k_T)`. **Gap (proof gap).** The source proof uses a false step, refuted by
+maximal ideal of `End(k_T)`. **Gap (error).** The error is in the source proof; the statement is true. The source proof uses a false step, refuted by
 `theorem4_6_step_counterexample`. The statement is [Kinser, Duke 2010, Corollary 19]. Corrected
 proof: induction on the shape with `lemma2_19`, Propositions 4.1 and 4.2, and
 `isIso_one_sub_of_ideal` for the ideal of maps that are zero at the root. -/
@@ -765,7 +765,7 @@ theorem theorem4_6_local (Q : RTree) (T : RTreeOver Q) (hT : T.IsReduced)
     (φ : lin k T.f ⟶ lin k T.f) (hφ : φ.app ((Paths.of Q.Q.V).obj Q.root) ≠ 0) : IsIso φ :=
   ind_iso_of_local k (lin k T.f) Q.root (lin_root_finrank k T) (ind_local_RTree k Q T hT) φ hφ
 
-/-- Theorem 4.6 (p. 13). `k_T` is indecomposable exactly when `T` is reduced. Source proof: the
+/-- Theorem 4.6 (p. 14). `k_T` is indecomposable exactly when `T` is reduced. Source proof: the
 maps zero at the root form the unique maximal ideal of `End(k_T)`, so `End(k_T)` is local; then
 [Assem–Simson–Skowroński, Corollary I.4.8(a)]. Uses Lemma 4.5 for (⇒), and `theorem4_6_local` with
 `indecomposable_of_local` for (⇐). -/

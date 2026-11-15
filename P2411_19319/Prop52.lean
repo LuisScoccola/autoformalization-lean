@@ -3,7 +3,7 @@ import P2411_19319.Prop51
 /-!
 # 2411.19319, Section 5: Proposition 5.2 and Theorem D
 
-Source: arXiv:2411.19319v2, pages 3 and 18.
+Source: arXiv:2411.19319v2, pages 4 and 18.
 -/
 
 open CategoryTheory Limits
@@ -594,7 +594,7 @@ theorem prop5_2 : Alg2Correct k true := by
   obtain ⟨⟨e2⟩, hind⟩ := alg52_main k Q F.alg3Output hF sel h
   exact ⟨⟨e2 ≪≫ e⟩, hind⟩
 
-/-- Theorem D (p. 3): (1) is Proposition 5.1 and (2) is Proposition 5.2. Stated with the
+/-- Theorem D (p. 4): (1) is Proposition 5.1 and (2) is Proposition 5.2. Stated with the
 corrections of `prop5_1`, `prop5_2` and `prop5_2_cost`.
 **Gap (error).** As stated in the source, (1) and (2) are false: see `prop5_1_counterexample`,
 `prop5_2_counterexample` and `prop5_2_cost_counterexample`. -/
