@@ -37,6 +37,16 @@ def RTreeOver.forget (Q : RTree) : RTreeOver Q ⥤ QuivOver Q.Q where
   obj T := T.toQuivOver
   map g := ⟨g.g, g.comm⟩
 
+/-- Definition 3.2 (p. 10), as a local condition. A quiver `T` over `Q` is a forest over `Q`: a
+vertex over the root has no outgoing edge, and every other vertex has exactly one.
+`QuivOver.isForest_iff` shows that this is the condition of the source. -/
+def QuivOver.IsForest {Q : RTree} (T : QuivOver Q.Q) : Prop :=
+  ∀ v, (T.f.v v = Q.root → ∀ e, T.T.src e ≠ v) ∧ (T.f.v v ≠ Q.root → ∃! e, T.T.src e = v)
+
+/-- Definition 3.2 (p. 10). The category `rtrees/Q`: the full subcategory of `quiv/Q` of forests
+over `Q`. -/
+abbrev Forests (Q : RTree) := ObjectProperty.FullSubcategory fun T : QuivOver Q.Q => T.IsForest
+
 variable {k : Type} [Field k]
 
 /-- Section 2.8 (p. 8). The push-forward `f_*(V)` along a quiver morphism `f : T ⟶ Q`:
@@ -61,40 +71,44 @@ def IsLinearizedRTree {Q : RTree} (V : QRep k Q.Q) : Prop :=
 variable {k}
 
 /-- The component of `linMap g` from the vertex `y` of `S` to the vertex `y'` of `T`. -/
-def linMapEntry {Q : FinQuiver} {S T : QuivOver Q} (g : S ⟶ T) (x : Q.V)
-    (y : {y : S.T.V // S.f.v y = x}) (y' : {y : T.T.V // T.f.v y = x}) :
-    (QRep.const k S.T).at y.1 ⟶ (QRep.const k T.T).at y'.1 :=
-  if g.g.v y.1 = y'.1 then 𝟙 (ModuleCat.of k k) else 0
+def linMapEntry {Q : RTree} {S T : Forests Q} (g : S ⟶ T) (x : Q.Q.V)
+    (y : {y : S.obj.T.V // S.obj.f.v y = x}) (y' : {y : T.obj.T.V // T.obj.f.v y = x}) :
+    (QRep.const k S.obj.T).at y.1 ⟶ (QRep.const k T.obj.T).at y'.1 :=
+  if g.hom.g.v y.1 = y'.1 then 𝟙 (ModuleCat.of k k) else 0
 
-/-- Proof obligation of `linFunctor`: the map `k_S ⟶ k_T` of a morphism over `Q` is natural. -/
-theorem linMap_naturality {Q : FinQuiver} {S T : QuivOver Q} (g : S ⟶ T) (e : Q.E) :
-    (lin k S.f).map (Q.edge e) ≫ (biproduct.matrix (linMapEntry g (Q.tgt e)) :
-      (lin k S.f).at (Q.tgt e) ⟶ (lin k T.f).at (Q.tgt e)) =
-    (biproduct.matrix (linMapEntry g (Q.src e)) :
-      (lin k S.f).at (Q.src e) ⟶ (lin k T.f).at (Q.src e)) ≫ (lin k T.f).map (Q.edge e) := by
+/-- Proof obligation of `linFunctor`: the map `k_S ⟶ k_T` of a morphism of forests over `Q` is
+natural. It needs forests: for `S` with two edges `y ⟶ z₁`, `y ⟶ z₂` over one edge of `Q`, and
+`g` that identifies `z₁` and `z₂`, the two sides differ by a factor `2`. -/
+theorem linMap_naturality {Q : RTree} {S T : Forests Q} (g : S ⟶ T) (e : Q.Q.E) :
+    (lin k S.obj.f).map (Q.Q.edge e) ≫ (biproduct.matrix (linMapEntry g (Q.Q.tgt e)) :
+      (lin k S.obj.f).at (Q.Q.tgt e) ⟶ (lin k T.obj.f).at (Q.Q.tgt e)) =
+    (biproduct.matrix (linMapEntry g (Q.Q.src e)) :
+      (lin k S.obj.f).at (Q.Q.src e) ⟶ (lin k T.obj.f).at (Q.Q.src e)) ≫
+        (lin k T.obj.f).map (Q.Q.edge e) := by
   sorry
 
 /-- The map `k_S ⟶ k_T` of a morphism `g : S ⟶ T` over `Q`: it sends the basis vector of a
 vertex `y` of `S` to the basis vector of `g(y)`. -/
-def linMap {Q : FinQuiver} {S T : QuivOver Q} (g : S ⟶ T) : lin k S.f ⟶ lin k T.f :=
+def linMap {Q : RTree} {S T : Forests Q} (g : S ⟶ T) : lin k S.obj.f ⟶ lin k T.obj.f :=
   QRep.homMk (fun x => biproduct.matrix (linMapEntry g x)) (linMap_naturality g)
 
 /-- Proof obligation of `linFunctor`. -/
-theorem linMap_id {Q : FinQuiver} (S : QuivOver Q) : linMap (k := k) (𝟙 S) = 𝟙 _ := by
+theorem linMap_id {Q : RTree} (S : Forests Q) : linMap (k := k) (𝟙 S) = 𝟙 _ := by
   sorry
 
 /-- Proof obligation of `linFunctor`. -/
-theorem linMap_comp {Q : FinQuiver} {S T U : QuivOver Q} (g : S ⟶ T) (h : T ⟶ U) :
+theorem linMap_comp {Q : RTree} {S T U : Forests Q} (g : S ⟶ T) (h : T ⟶ U) :
     linMap (k := k) (g ≫ h) = linMap g ≫ linMap h := by
   sorry
 
 variable (k)
 
-/-- Section 2.8 (p. 9). Linearization as a functor `quiv/Q ⥤ rep(Q)`. The source defines the
-functor `L_Q` on `rtree/Q` (Definition 2.20) through the bijection of Lemma 2.13(3). This functor
-gives the same map directly: the basis vector of `y` goes to the basis vector of `g(y)`. -/
-def linFunctor (Q : FinQuiver) : QuivOver Q ⥤ QRep k Q where
-  obj S := lin k S.f
+/-- Section 2.8 (p. 9) and Section 3 (p. 11). Linearization as a functor `rtrees/Q ⥤ rep(Q)`.
+The source defines the functor `L_Q` on `rtree/Q` (Definition 2.20) through the bijection of
+Lemma 2.13(3), and extends it to `rtrees/Q` by direct sums. This functor gives the same map
+directly: the basis vector of `y` goes to the basis vector of `g(y)`. -/
+def linFunctor (Q : RTree) : Forests Q ⥤ QRep k Q.Q where
+  obj S := lin k S.obj.f
   map g := linMap g
   map_id S := linMap_id S
   map_comp g h := linMap_comp g h

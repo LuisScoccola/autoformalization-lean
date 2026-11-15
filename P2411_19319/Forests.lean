@@ -25,12 +25,6 @@ def FinQuiver.induced (P : FinQuiver) (S : P.V → Prop) : FinQuiver := by
 theorem RTree.src_injective (Q : RTree) {e e' : Q.Q.E} (h : Q.Q.src e = Q.Q.src e') : e = e' := by
   sorry
 
-/-- Definition 3.2 (p. 10), as a local condition. A quiver `T` over `Q` is a forest over `Q`: a
-vertex over the root has no outgoing edge, and every other vertex has exactly one.
-`QuivOver.isForest_iff` shows that this is the condition of the source. -/
-def QuivOver.IsForest {Q : RTree} (T : QuivOver Q.Q) : Prop :=
-  ∀ v, (T.f.v v = Q.root → ∀ e, T.T.src e ≠ v) ∧ (T.f.v v ≠ Q.root → ∃! e, T.T.src e = v)
-
 /-- Definition 3.2 (p. 10). `T` is a forest over `Q` exactly when `T` is a disjoint union of
 rooted tree quivers and `f_T` sends the root of each to the root of `Q`: each connected component
 of `T` spans a rooted tree quiver, and its vertices of out-degree zero lie over the root. -/
@@ -40,10 +34,6 @@ theorem QuivOver.isForest_iff {Q : RTree} (T : QuivOver Q.Q) :
       ∀ v, (SimpleGraph.fromRel T.T.Adj).connectedComponentMk v = c →
         (∀ e, T.T.src e ≠ v) → T.f.v v = Q.root := by
   sorry
-
-/-- Definition 3.2 (p. 10). The category `rtrees/Q`: the full subcategory of `quiv/Q` of forests
-over `Q`. -/
-abbrev Forests (Q : RTree) := ObjectProperty.FullSubcategory fun T : QuivOver Q.Q => T.IsForest
 
 variable {Q : RTree}
 
@@ -182,7 +172,7 @@ variable (Q) in
 /-- Section 3 (p. 11). The linearization functor `L : rtrees/Q ⥤ rep(Q)`. The source extends
 `L_Q` by `L(T₁ ⊔ ⋯ ⊔ T_n) = L(T₁) ⊕ ⋯ ⊕ L(T_n)`. Here `L` is `T ↦ k_T` (`linFunctor`), which
 agrees with `L_Q` on rooted tree quivers by Lemma 2.21. -/
-def forestL : Forests Q ⥤ QRep k Q.Q := ObjectProperty.ι _ ⋙ linFunctor k Q.Q
+def forestL : Forests Q ⥤ QRep k Q.Q := linFunctor k Q
 
 /-- Section 3 (p. 11). The free vector space functor `free : set ⥤ vec`. -/
 def freeFin : FintypeCat.{0} ⥤ ModuleCat.{0} k := FintypeCat.incl ⋙ ModuleCat.free k
