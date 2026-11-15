@@ -62,10 +62,98 @@ def Hom.comp {Q₁ Q₂ Q₃ : FinQuiver} (f : Hom Q₁ Q₂) (g : Hom Q₂ Q₃
 /-- Definition 2.1 (p. 5). `x ≤_Q y`: there is a directed path from `x` to `y`. -/
 def Le (x y : Q.V) : Prop := Nonempty (Quiver.Path x y)
 
+theorem basic_tree_facts (h : Q.IsTree) :
+    (SimpleGraph.fromRel Q.Adj).IsTree ∧ (∀ e, Q.src e ≠ Q.tgt e) ∧
+      (∀ e f, s(Q.src e, Q.tgt e) = s(Q.src f, Q.tgt f) → e = f) := by
+  classical
+  obtain ⟨hc, hcard⟩ := h
+  set G := SimpleGraph.fromRel Q.Adj with hG
+  let φ : Q.E → Sym2 Q.V := fun e => s(Q.src e, Q.tgt e)
+  have hsub : G.edgeSet ⊆ Set.range φ := by
+    intro z hz
+    induction z using Sym2.ind with
+    | _ x y =>
+      rw [SimpleGraph.mem_edgeSet, hG, SimpleGraph.fromRel_adj] at hz
+      rcases hz with ⟨_, ⟨e, h1, h2⟩ | ⟨e, h1, h2⟩⟩
+      · exact ⟨e, by simp [φ, h1, h2]⟩
+      · exact ⟨e, by simp [φ, h1, h2, Sym2.eq_swap]⟩
+  have hle : Nat.card G.edgeSet ≤ Nat.card (Set.range φ) := Nat.card_mono (Set.toFinite _) hsub
+  have hc1 := hc.card_vert_le_card_edgeSet_add_one
+  have hr : Nat.card (Set.range φ) ≤ Fintype.card Q.E := by
+    rw [← Nat.card_eq_fintype_card]; exact Finite.card_range_le φ
+  have hV : Nat.card Q.V = Fintype.card Q.V := Nat.card_eq_fintype_card
+  have hE : Nat.card Q.E = Fintype.card Q.E := Nat.card_eq_fintype_card
+  have h1 : Nat.card (Set.range φ) = Nat.card G.edgeSet := by omega
+  have h2 : Nat.card (Set.range φ) = Nat.card Q.E := by omega
+  have hinj : Function.Injective φ := by
+    have hb : Function.Bijective (Set.rangeFactorization φ) := by
+      rw [Fintype.bijective_iff_surjective_and_card]
+      refine ⟨Set.rangeFactorization_surjective, ?_⟩
+      rw [← Nat.card_eq_fintype_card, ← Nat.card_eq_fintype_card]; exact h2.symm
+    intro a b hab
+    exact hb.1 (Subtype.ext hab)
+  have heq : G.edgeSet = Set.range φ := by
+    apply Set.eq_of_subset_of_ncard_le hsub
+    show Nat.card (Set.range φ) ≤ Nat.card G.edgeSet
+    omega
+  refine ⟨?_, ?_, fun e f h => hinj h⟩
+  · rw [SimpleGraph.isTree_iff_connected_and_card]; exact ⟨hc, by omega⟩
+  · intro e he
+    have : φ e ∈ G.edgeSet := by rw [heq]; exact ⟨e, rfl⟩
+    have h3 : s(Q.src e, Q.tgt e) ∈ G.edgeSet := this
+    rw [he] at h3
+    exact G.loopless.irrefl _ ((SimpleGraph.mem_edgeSet G).1 h3)
+
+theorem basic_walk (h : Q.IsTree) {a b : Q.V} (p : Quiver.Path a b) :
+    ∃ w : (SimpleGraph.fromRel Q.Adj).Walk b a, w.length = p.length ∧ w.IsPath ∧
+      ∀ l ∈ w.edges.head?, ∃ f : Q.E, Q.tgt f = b ∧ l = s(Q.src f, Q.tgt f) := by
+  classical
+  obtain ⟨hT, hloop, hinj⟩ := Q.basic_tree_facts h
+  induction p with
+  | nil => exact ⟨SimpleGraph.Walk.nil, rfl, SimpleGraph.Walk.IsPath.nil, by simp⟩
+  | @cons b' c' p e ih =>
+    obtain ⟨w, hl, hp, hh⟩ := ih
+    obtain ⟨e, he1, he2⟩ := e
+    have hadj : (SimpleGraph.fromRel Q.Adj).Adj c' b' := by
+      rw [SimpleGraph.fromRel_adj]
+      refine ⟨?_, Or.inr ⟨e, he1, he2⟩⟩
+      rintro rfl
+      exact hloop e (he1.trans he2.symm)
+    refine ⟨SimpleGraph.Walk.cons hadj w, by simp [hl], ?_, ?_⟩
+    · rw [hT.isAcyclic.isPath_iff_isChain, SimpleGraph.Walk.edges_cons, List.isChain_cons]
+      refine ⟨?_, (hT.isAcyclic.isPath_iff_isChain w).1 hp⟩
+      intro y hy heq
+      obtain ⟨f, hf1, hf2⟩ := hh y hy
+      have h1 : s(Q.src e, Q.tgt e) = s(Q.src f, Q.tgt f) := by
+        rw [he1, he2, ← hf2, ← heq]; exact Sym2.eq_swap
+      have := hinj e f h1
+      subst this
+      exact hloop e (he1.trans hf1.symm)
+    · intro l hl
+      have : l = s(c', b') := by simpa using hl.symm
+      exact ⟨e, he2, by rw [this, he1, he2]; exact Sym2.eq_swap⟩
+
 /-- Section 2.2 (p. 5). For a tree quiver, `≤_Q` is antisymmetric, so it is a partial order.
 Source: stated before Definition 2.1, proof omitted ("straightforward exercises"). -/
 theorem le_antisymm (h : Q.IsTree) {x y : Q.V} (hxy : Q.Le x y) (hyx : Q.Le y x) : x = y := by
-  sorry
+  classical
+  obtain ⟨p⟩ := hxy
+  obtain ⟨q⟩ := hyx
+  by_contra hne
+  have hpos : 1 ≤ p.length + q.length := by
+    by_contra hc
+    exact hne (Quiver.Path.eq_of_length_zero p (by omega))
+  have key : ∀ n : ℕ, ∃ r : Quiver.Path x x, n ≤ r.length := by
+    intro n
+    induction n with
+    | zero => exact ⟨.nil, by simp⟩
+    | succ n ih =>
+      obtain ⟨r, hr⟩ := ih
+      exact ⟨(r.comp p).comp q, by simp [Quiver.Path.length_comp]; omega⟩
+  obtain ⟨r, hr⟩ := key (Fintype.card Q.V)
+  obtain ⟨w, hl, hw, -⟩ := Q.basic_walk h r
+  have := hw.length_lt
+  omega
 
 /-- Section 2.2 (p. 5). The partial order `≤_Q` on the vertices of a tree quiver. -/
 def treePoset (h : Q.IsTree) : PartialOrder Q.V where

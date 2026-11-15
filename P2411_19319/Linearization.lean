@@ -76,6 +76,61 @@ def linMapEntry {Q : RTree} {S T : Forests Q} (g : S ⟶ T) (x : Q.Q.V)
     (QRep.const k S.obj.T).at y.1 ⟶ (QRep.const k T.obj.T).at y'.1 :=
   if g.hom.g.v y.1 = y'.1 then 𝟙 (ModuleCat.of k k) else 0
 
+theorem lin_mk_map {k : Type} [Field k] {Q : FinQuiver} (obj : Q.V → ModuleCat.{0} k)
+    (map : ∀ e, obj (Q.src e) ⟶ obj (Q.tgt e)) (e : Q.E) :
+    (QRep.mk obj map).map (Q.edge e) = map e := by
+  unfold QRep.mk FinQuiver.edge
+  erw [Paths.lift_toPath]
+  simp
+  show eqToHom rfl ≫ map e ≫ eqToHom rfl = map e
+  simp
+
+theorem lin_mc {C : Type*} [Category C] [Preadditive C] [HasFiniteBiproducts C]
+    {J K L : Type} [Fintype J] [Fintype K] [Fintype L] [DecidableEq J] [DecidableEq K]
+    [DecidableEq L] {f : J → C} {g : K → C} {h : L → C}
+    (m : ∀ j k, f j ⟶ g k) (n : ∀ k l, g k ⟶ h l) (j : J) (l : L) :
+    (biproduct.ι f j ≫ (biproduct.matrix m ≫ biproduct.matrix n)) ≫ biproduct.π h l =
+      ∑ k, m j k ≫ n k l := by
+  rw [Category.assoc, Category.assoc, biproduct.matrix_π, ← Category.assoc, biproduct.ι_matrix,
+    biproduct.lift_desc]
+
+theorem lin_entry {k : Type} [Field k] {T Q : FinQuiver} (f : FinQuiver.Hom T Q) (e : Q.E)
+    (v w : T.V) (β0 : T.E) (hs : T.src β0 = v) (hβ0 : ∀ β, T.src β = v → β = β0) :
+    (∑ β : {β : T.E // T.src β = v ∧ T.tgt β = w ∧ f.e β = e},
+      eqToHom (congrArg (QRep.const k T).at β.2.1.symm) ≫ (QRep.const k T).map (T.edge β.1) ≫
+        eqToHom (congrArg (QRep.const k T).at β.2.2.1)) =
+    (if (T.tgt β0 = w ∧ f.e β0 = e) then 𝟙 (ModuleCat.of k k) else 0 :
+      ModuleCat.of k k ⟶ ModuleCat.of k k) := by
+  by_cases h : (T.tgt β0 = w ∧ f.e β0 = e)
+  · rw [if_pos h]
+    rw [Finset.sum_eq_single ⟨β0, hs, h⟩]
+    · show 𝟙 _ ≫ 𝟙 _ ≫ 𝟙 _ = 𝟙 _
+      simp
+    · intro b _ hb
+      exact absurd (Subtype.ext (hβ0 b.1 b.2.1)) hb
+    · intro h'; exact absurd (Finset.mem_univ _) h'
+  · rw [if_neg h]
+    have : IsEmpty {β : T.E // T.src β = v ∧ T.tgt β = w ∧ f.e β = e} :=
+      ⟨fun b => h (by have := hβ0 b.1 b.2.1; subst this; exact b.2.2)⟩
+    simp <;> rfl
+
+theorem lin_lme_pos {k : Type} [Field k] {Q : RTree} {S T : Forests Q} (g : S ⟶ T) (x : Q.Q.V)
+    (y : {y : S.obj.T.V // S.obj.f.v y = x}) (y' : {y : T.obj.T.V // T.obj.f.v y = x})
+    (h : g.hom.g.v y.1 = y'.1) : linMapEntry (k := k) g x y y' = 𝟙 (ModuleCat.of k k) := by
+  unfold linMapEntry
+  exact if_pos h
+
+theorem lin_lme_neg {k : Type} [Field k] {Q : RTree} {S T : Forests Q} (g : S ⟶ T) (x : Q.Q.V)
+    (y : {y : S.obj.T.V // S.obj.f.v y = x}) (y' : {y : T.obj.T.V // T.obj.f.v y = x})
+    (h : ¬ g.hom.g.v y.1 = y'.1) : linMapEntry (k := k) g x y y' = 0 := by
+  unfold linMapEntry
+  exact if_neg h
+
+theorem lin_eq_comp {C : Type*} [Category C] {α : Type*} {A B : α → C} (F : ∀ x, A x ⟶ B x)
+    {x y : α} (h : x = y) :
+    eqToHom (congrArg A h) ≫ F y = F x ≫ eqToHom (congrArg B h) := by
+  subst h; simp
+
 /-- Proof obligation of `linFunctor`: the map `k_S ⟶ k_T` of a morphism of forests over `Q` is
 natural. It needs forests: for `S` with two edges `y ⟶ z₁`, `y ⟶ z₂` over one edge of `Q`, and
 `g` that identifies `z₁` and `z₂`, the two sides differ by a factor `2`. -/
@@ -85,7 +140,66 @@ theorem linMap_naturality {Q : RTree} {S T : Forests Q} (g : S ⟶ T) (e : Q.Q.E
     (biproduct.matrix (linMapEntry g (Q.Q.src e)) :
       (lin k S.obj.f).at (Q.Q.src e) ⟶ (lin k T.obj.f).at (Q.Q.src e)) ≫
         (lin k T.obj.f).map (Q.Q.edge e) := by
-  sorry
+  unfold lin pushforward
+  rw [lin_mk_map, lin_mk_map]
+  apply biproduct.hom_ext'
+  intro y
+  apply biproduct.hom_ext
+  intro y3
+  erw [lin_mc (J := {y : S.obj.T.V // S.obj.f.v y = Q.Q.src e})
+    (K := {y : S.obj.T.V // S.obj.f.v y = Q.Q.tgt e})
+    (L := {y : T.obj.T.V // T.obj.f.v y = Q.Q.tgt e}),
+    lin_mc (J := {y : S.obj.T.V // S.obj.f.v y = Q.Q.src e})
+    (K := {y : T.obj.T.V // T.obj.f.v y = Q.Q.src e})
+    (L := {y : T.obj.T.V // T.obj.f.v y = Q.Q.tgt e})]
+  have hne : Q.Q.src e ≠ Q.root := fun h => (Q.root_spec _).2 h e rfl
+  have hyS : S.obj.f.v y.1 ≠ Q.root := fun h => hne (y.2.symm.trans h)
+  obtain ⟨β0, hs0, hu0⟩ := (S.property y.1).2 hyS
+  have hgy : T.obj.f.v (g.hom.g.v y.1) = Q.Q.src e := by
+    have := congrArg (fun q => q.v y.1) g.hom.comm
+    simp only [FinQuiver.Hom.comp] at this
+    rw [this]; exact y.2
+  have hgyT : T.obj.f.v (g.hom.g.v y.1) ≠ Q.root := fun h => hne (hgy.symm.trans h)
+  obtain ⟨γ0, hγ0s, hγ0u⟩ := (T.property _).2 hgyT
+  have hγs : T.obj.T.src (g.hom.g.e β0) = g.hom.g.v y.1 := by
+    rw [g.hom.g.src_comm, hs0]
+  have hγ : g.hom.g.e β0 = γ0 := hγ0u _ hγs
+  have hγtgt : T.obj.T.tgt γ0 = g.hom.g.v (S.obj.T.tgt β0) := by
+    rw [← hγ]; exact g.hom.g.tgt_comm β0
+  have hγe : T.obj.f.e γ0 = S.obj.f.e β0 := by
+    rw [← hγ]; exact congrArg (fun q => q.e β0) g.hom.comm
+  refine Eq.trans ?_ (Finset.sum_eq_single
+    (⟨g.hom.g.v y.1, hgy⟩ : {y : T.obj.T.V // T.obj.f.v y = Q.Q.src e}) ?_ ?_).symm
+  · simp only [lin_entry S.obj.f e y.1 _ β0 hs0 hu0]
+    erw [lin_lme_pos g (Q.Q.src e) y ⟨g.hom.g.v y.1, hgy⟩ rfl, Category.id_comp]
+    simp only [lin_entry T.obj.f e (g.hom.g.v y.1) _ γ0 hγ0s hγ0u]
+    by_cases hc : S.obj.f.e β0 = e
+    · have htgt : S.obj.f.v (S.obj.T.tgt β0) = Q.Q.tgt e := by
+        rw [← hc]; exact (S.obj.f.tgt_comm β0).symm
+      refine Eq.trans (Finset.sum_eq_single
+        (⟨S.obj.T.tgt β0, htgt⟩ : {y : S.obj.T.V // S.obj.f.v y = Q.Q.tgt e}) ?_ ?_) ?_
+      · intro b _ hb
+        have : ¬ (S.obj.T.tgt β0 = b.1 ∧ S.obj.f.e β0 = e) := fun h =>
+          hb (Subtype.ext h.1.symm)
+        erw [if_neg this, zero_comp]
+      · intro h; exact absurd (Finset.mem_univ _) h
+      · erw [if_pos ⟨rfl, hc⟩, Category.id_comp]
+        by_cases hy3 : g.hom.g.v (S.obj.T.tgt β0) = y3.1
+        · erw [lin_lme_pos g (Q.Q.tgt e) _ y3 hy3, if_pos ⟨hγtgt.trans hy3, hγe.trans hc⟩]
+        · have hn : ¬ (T.obj.T.tgt γ0 = y3.1 ∧ T.obj.f.e γ0 = e) := fun h =>
+            hy3 (hγtgt.symm.trans h.1)
+          erw [lin_lme_neg g (Q.Q.tgt e) _ y3 hy3, if_neg hn]
+          rfl
+    · have h2 : ¬ (T.obj.T.tgt γ0 = y3.1 ∧ T.obj.f.e γ0 = e) := fun h => hc (hγe.symm.trans h.2)
+      rw [if_neg h2]
+      apply Finset.sum_eq_zero
+      intro b _
+      have : ¬ (S.obj.T.tgt β0 = b.1 ∧ S.obj.f.e β0 = e) := fun h => hc h.2
+      erw [if_neg this, zero_comp]
+  · intro b _ hb
+    have : ¬ g.hom.g.v y.1 = b.1 := fun h => hb (Subtype.ext h.symm)
+    erw [lin_lme_neg g (Q.Q.src e) y b this, zero_comp]
+  · intro h; exact absurd (Finset.mem_univ _) h
 
 /-- The map `k_S ⟶ k_T` of a morphism `g : S ⟶ T` over `Q`: it sends the basis vector of a
 vertex `y` of `S` to the basis vector of `g(y)`. -/
@@ -219,7 +333,58 @@ theorem glueHom_naturality (N : (i : Fin n) → Fin (ℓ' i) → QRep k (cs i).q
         glueHomApp N M g ((Shape.node n cs).quiver.tgt e) =
       glueHomApp N M g ((Shape.node n cs).quiver.src e) ≫
         (glue M eM).map ((Shape.node n cs).quiver.edge e) := by
-  sorry
+  obtain ⟨w, hw⟩ := e
+  rcases w with _ | ⟨i, v⟩
+  · exact absurd rfl hw
+  · unfold glue
+    erw [lin_mk_map, lin_mk_map]
+    by_cases hv : v = (cs i).root
+    · subst hv
+      have h1 : (Shape.node n cs).parent (Shape.child cs i (cs i).root) = (Shape.node n cs).root :=
+        Shape.parent_child_root cs i
+      show glueMapChild N eN i _ ≫ _ = _ ≫ glueMapChild M eM i _
+      unfold glueMapChild
+      rw [dif_pos rfl, dif_pos rfl]
+      erw [Category.assoc]
+      erw [lin_eq_comp (glueHomApp N M g) h1.symm]
+      erw [← Category.assoc, ← Category.assoc]
+      congr 1
+      apply biproduct.hom_ext'
+      intro a
+      have hr : glueHomApp N M g (Shape.node n cs).root = 𝟙 (ModuleCat.of k k) := rfl
+      have hm2 : glueHomApp N M g ((Shape.node n cs).quiver.src ⟨some ⟨i, (cs i).root⟩, hw⟩) =
+          biproduct.matrix fun a b => (g i a b).app ((Paths.of _).obj (cs i).root) := rfl
+      erw [hm2, hr, biproduct.ι_desc_assoc, biproduct.ι_matrix_assoc, biproduct.lift_desc]
+      have hh := hg i a
+      have e1 : ∀ {X Y : ModuleCat.{0} k} (p : X = X) (f : X ⟶ Y), eqToHom p ≫ f = f := by
+        intro X Y p f; simp
+      erw [Category.comp_id, e1]
+      refine Eq.trans hh.symm ?_
+      refine Finset.sum_congr rfl fun j _ => ?_
+      erw [e1]
+      rfl
+    · show glueMapChild N eN i v ≫ _ = _ ≫ glueMapChild M eM i v
+      unfold glueMapChild
+      rw [dif_neg hv, dif_neg hv]
+      have h1 := Shape.parent_child cs i v hv
+      erw [Category.assoc]
+      erw [lin_eq_comp (glueHomApp N M g) h1.symm]
+      erw [← Category.assoc, ← Category.assoc]
+      congr 1
+      apply biproduct.hom_ext'
+      intro a
+      apply biproduct.hom_ext
+      intro b
+      have hm : glueHomApp N M g (Shape.child cs i ((cs i).parent v)) =
+          biproduct.matrix fun a b => (g i a b).app ((Paths.of _).obj ((cs i).parent v)) := rfl
+      have hm2 : glueHomApp N M g ((Shape.node n cs).quiver.src ⟨some ⟨i, v⟩, hw⟩) =
+          biproduct.matrix fun a b => (g i a b).app ((Paths.of _).obj v) := rfl
+      erw [hm, hm2]
+      erw [Category.assoc, Category.assoc, biproduct.matrix_π, biproduct.map_desc,
+        biproduct.ι_desc]
+      erw [Category.assoc, Category.assoc, biproduct.map_π, ← Category.assoc (biproduct.matrix _),
+        biproduct.matrix_π, ← Category.assoc, biproduct.ι_desc]
+      exact (g i a b).naturality ((cs i).quiver.edge ⟨v, hv⟩)
 
 /-- Definition 2.18(2) (p. 9). The glued morphism `G(g₁, …, g_n) : G(N•) ⟶ G(M•)`: the identity at
 the root, and `gᵢ = (gᵢᵃᵇ)_{a,b} : ⊕ₐ Nᵢᵃ ⟶ ⊕_b Mᵢᵇ` on `Qᵢ`.

@@ -166,10 +166,268 @@ def childι {k : ℕ} (cs : Fin k → Shape) (i : Fin k) :
   tgt_comm e := parent_child cs i e.1 e.2
 
 end Shape
+theorem inductive_src_inj (Q : RTree) {e e' : Q.Q.E} (h : Q.Q.src e = Q.Q.src e') : e = e' := by
+  let f : Q.Q.E → {v : Q.Q.V // v ≠ Q.root} :=
+    fun e => ⟨Q.Q.src e, (Q.root_spec Q.root).2 rfl e⟩
+  have hsurj : Function.Surjective f := by
+    rintro ⟨v, hv⟩
+    by_contra hne
+    apply hv
+    refine (Q.root_spec v).1 ?_
+    intro e he
+    exact hne ⟨e, Subtype.ext he⟩
+  have hcard : Fintype.card Q.Q.E = Fintype.card {v : Q.Q.V // v ≠ Q.root} := by
+    have h1 := Q.isTree.2
+    rw [Fintype.card_subtype_compl, Fintype.card_subtype_eq]
+    omega
+  exact ((Fintype.bijective_iff_surjective_and_card f).2 ⟨hsurj, hcard⟩).1 (Subtype.ext h)
+
+theorem inductive_parent_exists (Q : RTree) :
+    ∃ p : Q.Q.V → Q.Q.V, p Q.root = Q.root ∧ (∀ e, Q.Q.tgt e = p (Q.Q.src e)) ∧
+      ∀ v, ∃ n, p^[n] v = Q.root := by
+  classical
+  let p : Q.Q.V → Q.Q.V := fun v => if h : ∃ e, Q.Q.src e = v then Q.Q.tgt h.choose else v
+  have hp : ∀ e, p (Q.Q.src e) = Q.Q.tgt e := by
+    intro e
+    have h : ∃ e', Q.Q.src e' = Q.Q.src e := ⟨e, rfl⟩
+    have : h.choose = e := inductive_src_inj Q h.choose_spec
+    show (if h : ∃ e', Q.Q.src e' = Q.Q.src e then Q.Q.tgt h.choose else Q.Q.src e) = _
+    rw [dif_pos h, this]
+  have hroot : p Q.root = Q.root := by
+    show (if h : ∃ e, Q.Q.src e = Q.root then Q.Q.tgt h.choose else Q.root) = _
+    rw [dif_neg]
+    rintro ⟨e, he⟩
+    exact (Q.root_spec Q.root).2 rfl e he
+  refine ⟨p, hroot, fun e => (hp e).symm, ?_⟩
+  have hedge : ∀ e : Q.Q.E, ((∃ n, p^[n] (Q.Q.src e) = Q.root) ↔
+      ∃ n, p^[n] (Q.Q.tgt e) = Q.root) := by
+    intro e
+    constructor
+    · rintro ⟨n, hn⟩
+      cases n with
+      | zero => exact absurd hn ((Q.root_spec Q.root).2 rfl e)
+      | succ n =>
+        refine ⟨n, ?_⟩
+        rw [Function.iterate_succ_apply, hp] at hn
+        exact hn
+    · rintro ⟨n, hn⟩
+      refine ⟨n + 1, ?_⟩
+      rw [Function.iterate_succ_apply, hp]
+      exact hn
+  have hwalk : ∀ a b : Q.Q.V, ∀ w : (SimpleGraph.fromRel Q.Q.Adj).Walk a b,
+      (∃ n, p^[n] b = Q.root) → ∃ n, p^[n] a = Q.root := by
+    intro a b w
+    induction w with
+    | nil => exact id
+    | cons h w ih =>
+      intro hb
+      obtain ⟨_, (⟨e, he1, he2⟩ | ⟨e, he1, he2⟩)⟩ := (SimpleGraph.fromRel_adj _ _ _).1 h
+      · have := (hedge e).2
+        rw [he1, he2] at this
+        exact this (ih hb)
+      · have := (hedge e).1
+        rw [he1, he2] at this
+        exact this (ih hb)
+  intro v
+  obtain ⟨w⟩ := Q.isTree.1.preconnected v Q.root
+  exact hwalk v Q.root w ⟨0, rfl⟩
+
+theorem inductive_anc_unique {V : Type} (p : V → V) (r : V) (hr : p r = r) {c c' v : V}
+    (hc : p c = r) (hc' : p c' = r) (hcr : c ≠ r) (hcr' : c' ≠ r) {j j' : ℕ}
+    (h : p^[j] v = c) (h' : p^[j'] v = c') : c = c' := by
+  have key : ∀ {c c' : V} {j j' : ℕ}, p c = r → c' ≠ r → j ≤ j' → p^[j] v = c →
+      p^[j'] v = c' → c = c' := by
+    intro c c' j j' hc hc'r hle h h'
+    obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hle
+    rw [Nat.add_comm, Function.iterate_add_apply, h] at h'
+    cases d with
+    | zero => exact h'
+    | succ d =>
+      exfalso
+      apply hc'r
+      rw [← h', Function.iterate_succ_apply, hc]
+      exact Function.iterate_fixed hr d
+  rcases le_total j j' with hle | hle
+  · exact key hc hcr' hle h h'
+  · exact (key hc' hcr hle h' h).symm
+
+theorem inductive_shape_exists : ∀ (n : ℕ) (V : Type) [Fintype V] [DecidableEq V] (r : V)
+    (p : V → V), Fintype.card V = n → p r = r → (∀ v, ∃ m, p^[m] v = r) →
+    ∃ (s : Shape) (ε : V ≃ s.Vtx), ε r = s.root ∧ ∀ v, ε (p v) = s.parent (ε v) := by
+  intro n
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+  intro V _ _ r p hn hr hreach
+  classical
+  let eC : {c : V // c ≠ r ∧ p c = r} ≃ Fin (Fintype.card {c : V // c ≠ r ∧ p c = r}) :=
+    Fintype.equivFin _
+  let k := Fintype.card {c : V // c ≠ r ∧ p c = r}
+  let c : Fin k → V := fun i => (eC.symm i).1
+  have hc_ne : ∀ i, c i ≠ r := fun i => (eC.symm i).2.1
+  have hc_p : ∀ i, p (c i) = r := fun i => (eC.symm i).2.2
+  have hc_inj : ∀ i i', c i = c i' → i = i' := by
+    intro i i' h
+    exact eC.symm.injective (Subtype.ext h)
+  have hc_surj : ∀ x, x ≠ r → p x = r → ∃ i, c i = x :=
+    fun x h1 h2 => ⟨eC ⟨x, h1, h2⟩, by simp [c]⟩
+  have hstep : ∀ i (v : V), (∃ j, p^[j] v = c i) → v ≠ c i → ∃ j, p^[j] (p v) = c i := by
+    intro i v ⟨j, hj⟩ hv
+    cases j with
+    | zero => exact absurd hj hv
+    | succ j => exact ⟨j, by rwa [Function.iterate_succ_apply] at hj⟩
+  let q : (i : Fin k) → {v : V // ∃ j, p^[j] v = c i} → {v : V // ∃ j, p^[j] v = c i} :=
+    fun i v => if hv : v.1 = c i then ⟨c i, 0, rfl⟩ else ⟨p v.1, hstep i v.1 v.2 hv⟩
+  have hq_root : ∀ i, q i ⟨c i, 0, rfl⟩ = ⟨c i, 0, rfl⟩ := fun i => dif_pos rfl
+  have hq_reach : ∀ i (j : ℕ) (v : V) (h : p^[j] v = c i),
+      ∃ m, (q i)^[m] ⟨v, j, h⟩ = ⟨c i, 0, rfl⟩ := by
+    intro i j
+    induction j with
+    | zero =>
+      intro v h
+      have h : v = c i := h
+      subst h
+      exact ⟨0, rfl⟩
+    | succ j ih =>
+      intro v h
+      by_cases hv : v = c i
+      · subst hv; exact ⟨0, rfl⟩
+      · have hj : p^[j] (p v) = c i := by rwa [Function.iterate_succ_apply] at h
+        obtain ⟨m, hm⟩ := ih (p v) hj
+        refine ⟨m + 1, ?_⟩
+        rw [Function.iterate_succ_apply]
+        have hq : q i ⟨v, j + 1, h⟩ = ⟨p v, j, hj⟩ := dif_neg hv
+        rw [hq]
+        exact hm
+  have hsub : ∀ i, Fintype.card {v : V // ∃ j, p^[j] v = c i} < n := by
+    intro i
+    rw [← hn]
+    refine Fintype.card_subtype_lt (x := r) ?_
+    rintro ⟨j, hj⟩
+    rw [Function.iterate_fixed hr j] at hj
+    exact hc_ne i hj.symm
+  have hex : ∀ i, ∃ (s : Shape) (e : {v : V // ∃ j, p^[j] v = c i} ≃ s.Vtx),
+      e ⟨c i, 0, rfl⟩ = s.root ∧ ∀ v, e (q i v) = s.parent (e v) :=
+    fun i => ih _ (hsub i) {v : V // ∃ j, p^[j] v = c i} ⟨c i, 0, rfl⟩ (q i) rfl (hq_root i)
+      (fun v => by obtain ⟨v, j, h⟩ := v; exact hq_reach i j v h)
+  choose cs ε hε1 hε2 using hex
+  let toV : Option (Σ i, {v : V // ∃ j, p^[j] v = c i}) → V := fun w =>
+    match w with
+    | none => r
+    | some ⟨_, v⟩ => v.1
+  have hinj : Function.Injective toV := by
+    rintro (_ | ⟨i, ⟨v, j, hj⟩⟩) (_ | ⟨i', ⟨v', j', hj'⟩⟩) h
+    · rfl
+    · exfalso
+      have h : r = v' := h
+      subst h
+      rw [Function.iterate_fixed hr] at hj'
+      exact hc_ne i' hj'.symm
+    · exfalso
+      have h : v = r := h
+      subst h
+      rw [Function.iterate_fixed hr] at hj
+      exact hc_ne i hj.symm
+    · have h : v = v' := h
+      subst h
+      have h3 := inductive_anc_unique p r hr (hc_p i) (hc_p i') (hc_ne i) (hc_ne i') hj hj'
+      have h4 := hc_inj _ _ h3
+      subst h4
+      rfl
+  have hsurj : Function.Surjective toV := by
+    intro v
+    by_cases hv : v = r
+    · exact ⟨none, hv.symm⟩
+    · have hex := hreach v
+      obtain ⟨m, hm, hmin⟩ : ∃ m, p^[m] v = r ∧ ∀ m' < m, p^[m'] v ≠ r :=
+        ⟨Nat.find hex, Nat.find_spec hex, fun m' h => Nat.find_min hex h⟩
+      cases m with
+      | zero => exact absurd hm hv
+      | succ m =>
+        have hp : p (p^[m] v) = r := by rwa [Function.iterate_succ_apply'] at hm
+        have hne : p^[m] v ≠ r := hmin m (Nat.lt_succ_self m)
+        obtain ⟨i, hi⟩ := hc_surj _ hne hp
+        exact ⟨some ⟨i, ⟨v, m, hi.symm⟩⟩, rfl⟩
+  let W : Option (Σ i, {v : V // ∃ j, p^[j] v = c i}) ≃ V := Equiv.ofBijective toV ⟨hinj, hsurj⟩
+  let E : Option (Σ i, {v : V // ∃ j, p^[j] v = c i}) ≃ (Shape.node k cs).Vtx :=
+    Equiv.optionCongr (Equiv.sigmaCongrRight ε)
+  have hWr : W.symm r = none := W.symm_apply_eq.2 rfl
+  refine ⟨Shape.node k cs, W.symm.trans E, ?_, ?_⟩
+  · show E (W.symm r) = _
+    rw [hWr]
+    rfl
+  · intro v
+    obtain ⟨w, rfl⟩ := W.surjective v
+    show E (W.symm (p (W w))) = (Shape.node k cs).parent (E (W.symm (W w)))
+    rw [W.symm_apply_apply]
+    rcases w with _ | ⟨i, ⟨v, hv⟩⟩
+    · have h0 : p (W none) = W none := hr
+      rw [h0, W.symm_apply_apply]
+      rfl
+    · by_cases hvc : v = c i
+      · subst hvc
+        have hp : p (W (some ⟨i, ⟨c i, hv⟩⟩)) = r := hc_p i
+        have hE : E (some ⟨i, ⟨c i, hv⟩⟩) = Shape.child cs i (ε i ⟨c i, hv⟩) := rfl
+        rw [hp, hWr, hE, hε1 i, Shape.parent_child_root]
+        rfl
+      · have hpv := hstep i v hv hvc
+        have h1 : W.symm (p (W (some ⟨i, ⟨v, hv⟩⟩))) = some ⟨i, ⟨p v, hpv⟩⟩ :=
+          W.symm_apply_eq.2 rfl
+        have hq : q i ⟨v, hv⟩ = ⟨p v, hpv⟩ := dif_neg hvc
+        have hne : ε i ⟨v, hv⟩ ≠ (cs i).root := by
+          intro h
+          rw [← hε1 i] at h
+          exact hvc (congrArg Subtype.val ((ε i).injective h))
+        rw [h1]
+        show Shape.child cs i (ε i ⟨p v, hpv⟩) =
+          (Shape.node k cs).parent (Shape.child cs i (ε i ⟨v, hv⟩))
+        rw [Shape.parent_child cs i _ hne, ← hq, hε2 i]
+
+theorem inductive_iso (Q : RTree) (p : Q.Q.V → Q.Q.V) (hroot : p Q.root = Q.root)
+    (htgt : ∀ e, Q.Q.tgt e = p (Q.Q.src e)) (s : Shape) (ε : Q.Q.V ≃ s.Vtx)
+    (h1 : ε Q.root = s.root) (h2 : ∀ v, ε (p v) = s.parent (ε v)) :
+    Nonempty (Q ≅ s.realize) := by
+  classical
+  have hne : ∀ e : Q.Q.E, ε (Q.Q.src e) ≠ s.root := by
+    intro e h
+    exact (Q.root_spec Q.root).2 rfl e (ε.injective (h.trans h1.symm))
+  have hex : ∀ w : {w : s.Vtx // w ≠ s.root}, ∃ e : Q.Q.E, Q.Q.src e = ε.symm w.1 := by
+    intro w
+    by_contra hno
+    push_neg at hno
+    apply w.2
+    have := (Q.root_spec _).1 hno
+    rw [← ε.apply_symm_apply w.1, this, h1]
+  choose g hg using hex
+  let F : Q ⟶ s.realize :=
+    ⟨⟨ε, fun e => ⟨ε (Q.Q.src e), hne e⟩, fun _ => rfl, fun e => by
+      show s.parent (ε (Q.Q.src e)) = ε (Q.Q.tgt e)
+      rw [htgt e, h2]⟩, h1⟩
+  let G : s.realize ⟶ Q :=
+    ⟨⟨ε.symm, fun w => g w, fun w => hg w, fun w => by
+      show Q.Q.tgt (g w) = ε.symm (s.parent w.1)
+      rw [htgt, hg w]
+      apply ε.injective
+      simp only [h2, Equiv.apply_symm_apply]⟩, ε.symm_apply_eq.2 h1.symm⟩
+  refine ⟨⟨F, G, ?_, ?_⟩⟩
+  · refine RTree.Hom.ext (FinQuiver.Hom.ext ?_ ?_)
+    · funext x
+      exact ε.symm_apply_apply x
+    · funext e
+      exact inductive_src_inj Q ((hg _).trans (ε.symm_apply_apply _))
+  · refine RTree.Hom.ext (FinQuiver.Hom.ext ?_ ?_)
+    · funext x
+      exact ε.apply_symm_apply x
+    · funext w
+      apply Subtype.ext
+      show ε (Q.Q.src (g w)) = w.1
+      rw [hg w]
+      exact ε.apply_symm_apply _
 
 /-- Lemma 2.10 (p. 7). Every rooted tree quiver is isomorphic to an inductive one. -/
 theorem lemma2_10 (Q : RTree) : ∃ s : Shape, Nonempty (Q ≅ s.realize) := by
-  sorry
+  obtain ⟨p, hroot, htgt, hreach⟩ := inductive_parent_exists Q
+  obtain ⟨s, ε, h1, h2⟩ := inductive_shape_exists _ Q.Q.V Q.root p rfl hroot hreach
+  exact ⟨s, inductive_iso Q p hroot htgt s ε h1 h2⟩
 
 /-- Definition 2.11 (p. 7). An inductive rooted tree quiver over `node k cs`: a gluing
 `G(T₁•, …, T_k•)`, where `Tᵢ• = (ts i 0, …, ts i (ℓ i - 1))` is a list of trees over `cs i`.

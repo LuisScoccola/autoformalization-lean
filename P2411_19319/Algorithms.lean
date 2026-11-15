@@ -300,6 +300,181 @@ namespace QFiltration
 
 variable {Q : RTree} (F : QFiltration Q)
 
+theorem alg_next_eq (Q : RTree) {e : Q.Q.E} : Q.Q.next (Q.Q.src e) = Q.Q.tgt e := by
+  classical
+  have h : ∃ e', Q.Q.src e' = Q.Q.src e := ⟨e, rfl⟩
+  unfold FinQuiver.next
+  rw [dif_pos h]
+  exact congrArg Q.Q.tgt (Q.src_injective h.choose_spec)
+
+theorem alg_next_root (Q : RTree) : Q.Q.next Q.root = Q.root := by
+  classical
+  unfold FinQuiver.next
+  rw [dif_neg]
+  rintro ⟨e, he⟩
+  exact (Q.root_spec Q.root).2 rfl e he
+
+theorem alg_reach (Q : RTree) (v : Q.Q.V) : ∃ n, Q.Q.next^[n] v = Q.root := by
+  have key : ∀ e : Q.Q.E, (∃ n, Q.Q.next^[n] (Q.Q.src e) = Q.root) ↔
+      ∃ n, Q.Q.next^[n] (Q.Q.tgt e) = Q.root := by
+    intro e
+    constructor
+    · rintro ⟨n, hn⟩
+      cases n with
+      | zero => exact absurd (show Q.Q.src e = Q.root from hn) ((Q.root_spec Q.root).2 rfl e)
+      | succ n =>
+        refine ⟨n, ?_⟩
+        rw [Function.iterate_succ_apply, alg_next_eq] at hn
+        exact hn
+    · rintro ⟨n, hn⟩
+      refine ⟨n + 1, ?_⟩
+      rw [Function.iterate_succ_apply, alg_next_eq]
+      exact hn
+  have hS : ∀ u w, (SimpleGraph.fromRel Q.Q.Adj).Adj u w →
+      ((∃ n, Q.Q.next^[n] u = Q.root) ↔ ∃ n, Q.Q.next^[n] w = Q.root) := by
+    intro u w h
+    rw [SimpleGraph.fromRel_adj] at h
+    rcases h.2 with ⟨e, rfl, rfl⟩ | ⟨e, rfl, rfl⟩
+    · exact key e
+    · exact (key e).symm
+  have hr : ∀ {u w}, (SimpleGraph.fromRel Q.Q.Adj).Reachable u w →
+      ((∃ n, Q.Q.next^[n] u = Q.root) ↔ ∃ n, Q.Q.next^[n] w = Q.root) := by
+    intro u w ⟨p⟩
+    induction p with
+    | nil => exact Iff.rfl
+    | cons h p ih => exact (hS _ _ h).trans ih
+  exact (hr (Q.isTree.1.preconnected v Q.root)).2 ⟨0, rfl⟩
+
+theorem alg_level_root (Q : RTree) : Q.Q.level Q.root = 0 := by
+  unfold FinQuiver.level
+  apply Nat.sInf_eq_zero.2
+  exact Or.inl ((Q.root_spec _).2 rfl)
+
+theorem alg_level_spec (Q : RTree) (v : Q.Q.V) :
+    Q.Q.next^[Q.Q.level v] v = Q.root ∧ ∀ n, Q.Q.next^[n] v = Q.root → Q.Q.level v ≤ n := by
+  obtain ⟨n, hn⟩ := alg_reach Q v
+  have hne : {n | Q.Q.IsSink (Q.Q.next^[n] v)}.Nonempty := ⟨n, (Q.root_spec _).2 hn⟩
+  exact ⟨(Q.root_spec _).1 (Nat.sInf_mem hne), fun m hm => Nat.sInf_le ((Q.root_spec _).2 hm)⟩
+
+theorem alg_level_next (Q : RTree) (v : Q.Q.V) :
+    Q.Q.level (Q.Q.next v) = Q.Q.level v - 1 := by
+  by_cases hv : v = Q.root
+  · subst hv; rw [alg_next_root, alg_level_root]
+  · have h1 := alg_level_spec Q (Q.Q.next v)
+    have h2 := alg_level_spec Q v
+    have h3 : Q.Q.level v ≤ Q.Q.level (Q.Q.next v) + 1 := by
+      apply h2.2
+      rw [Function.iterate_succ_apply]; exact h1.1
+    obtain ⟨n, hn⟩ : ∃ n, Q.Q.level v = n + 1 := by
+      cases h : Q.Q.level v with
+      | zero => rw [h] at h2; exact absurd h2.1 hv
+      | succ n => exact ⟨n, rfl⟩
+    have h4 : Q.Q.level (Q.Q.next v) ≤ n := by
+      apply h1.2
+      rw [← Function.iterate_succ_apply]; rw [hn] at h2; exact h2.1
+    omega
+
+theorem alg_level_iter (Q : RTree) (v : Q.Q.V) (n : ℕ) :
+    Q.Q.level (Q.Q.next^[n] v) = Q.Q.level v - n := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [Function.iterate_succ_apply', alg_level_next, ih]; omega
+
+theorem alg_succ_eq_next (Q : RTree) (x : Q.Q.V) : Q.succ x = Q.Q.next x := by
+  by_cases hx : x = Q.root
+  · subst hx; unfold RTree.succ; rw [dif_pos rfl, alg_next_root]
+  · unfold RTree.succ; rw [dif_neg hx]
+    have hc := (Q.lemma2_4 x hx).exists.choose_spec
+    generalize (Q.lemma2_4 x hx).exists.choose = y at hc ⊢
+    obtain ⟨⟨p⟩, hxy, hcov⟩ := hc
+    have key : ∀ {z} (p : Quiver.Path x z), x = z ∨ Q.Q.Le (Q.Q.next x) z := by
+      intro z p
+      induction p with
+      | nil => exact Or.inl rfl
+      | @cons b c p' e ih =>
+        rcases ih with h | h
+        · right
+          have : Q.Q.next x = c := by rw [h, ← e.2.1, alg_next_eq, e.2.2]
+          rw [this]; exact ⟨Quiver.Path.nil⟩
+        · obtain ⟨q⟩ := h
+          exact Or.inr ⟨q.cons e⟩
+    have hle : Q.Q.Le (Q.Q.next x) y := by
+      rcases key p with h | h
+      · exact absurd h hxy
+      · exact h
+    obtain ⟨e, he⟩ := Q.exists_outEdge x hx
+    have hx1 : Q.Q.Le x (Q.Q.next x) :=
+      ⟨Quiver.Path.nil.cons ⟨e, he, by rw [← he, alg_next_eq]⟩⟩
+    rcases hcov _ hx1 hle with h | h
+    · exfalso
+      obtain ⟨n, hn⟩ := alg_reach Q x
+      rw [Function.iterate_fixed h] at hn
+      exact hx hn
+    · exact h.symm
+
+theorem alg_anc_eq (Q : RTree) (x : Q.Q.V) (ℓ : ℕ) :
+    Q.anc x ℓ = Q.Q.next^[Q.Q.level x - ℓ] x := by
+  have : Q.succ = Q.Q.next := funext (alg_succ_eq_next Q)
+  unfold RTree.anc; rw [this]
+
+theorem alg_level_anc (Q : RTree) (x : Q.Q.V) (ℓ : ℕ) (h : ℓ ≤ Q.Q.level x) :
+    Q.Q.level (Q.anc x ℓ) = ℓ := by
+  rw [alg_anc_eq, alg_level_iter]; omega
+
+theorem alg_anc_succ (Q : RTree) (x : Q.Q.V) (ℓ : ℕ) (h : ℓ + 1 ≤ Q.Q.level x) :
+    Q.Q.next (Q.anc x (ℓ + 1)) = Q.anc x ℓ := by
+  rw [alg_anc_eq, alg_anc_eq]
+  have : Q.Q.level x - ℓ = (Q.Q.level x - (ℓ + 1)) + 1 := by omega
+  rw [this, Function.iterate_succ_apply']
+
+theorem alg_le_iter (Q : RTree) {x y : Q.Q.V} (h : Q.Q.Le x y) : ∃ n, Q.Q.next^[n] x = y := by
+  obtain ⟨p⟩ := h
+  induction p with
+  | nil => exact ⟨0, rfl⟩
+  | @cons b c p' e ih =>
+    obtain ⟨n, hn⟩ := ih
+    refine ⟨n + 1, ?_⟩
+    rw [Function.iterate_succ_apply', hn, ← e.2.1, alg_next_eq, e.2.2]
+
+theorem alg_anc_mono (Q : RTree) {x y : Q.Q.V} (h : Q.Q.Le x y) (ℓ : ℕ)
+    (hl : ℓ ≤ Q.Q.level y) : Q.anc x ℓ = Q.anc y ℓ := by
+  obtain ⟨n, rfl⟩ := alg_le_iter Q h
+  rw [alg_level_iter] at hl
+  rw [alg_anc_eq, alg_anc_eq, alg_level_iter]
+  by_cases hc : ℓ + n ≤ Q.Q.level x
+  · rw [← Function.iterate_add_apply]
+    congr 1; omega
+  · have hl0 : ℓ = 0 := by omega
+    have h1 : Q.Q.next^[Q.Q.level x] x = Q.root := (alg_level_spec Q x).1
+    have h2 : Q.Q.next^[n] x = Q.root := by
+      obtain ⟨d, rfl⟩ : ∃ d, n = d + Q.Q.level x := ⟨n - Q.Q.level x, by omega⟩
+      rw [Function.iterate_add_apply, h1]; exact Function.iterate_fixed (alg_next_root Q) d
+    subst hl0
+    simp only [Nat.sub_zero]
+    rw [h1, h2]
+    exact (Function.iterate_fixed (alg_next_root Q) _).symm
+
+theorem alg_anc_edge (Q : RTree) (F : QFiltration Q) (ℓ : ℕ) (e : F.G.edgeSet) (v : F.V)
+    (hv : v ∈ (e : Sym2 F.V)) (h : ℓ ≤ Q.Q.level (F.hE e)) :
+    Q.anc (F.hV v) ℓ = Q.anc (F.hE e) ℓ :=
+  alg_anc_mono Q (F.le e v hv) ℓ h
+
+theorem alg_anc_reach (Q : RTree) (F : QFiltration Q) (ℓ : ℕ)
+    {u w : {v : F.V // ℓ ≤ Q.Q.level (F.hV v)}} (h : (F.upGraph ℓ).Reachable u w) :
+    Q.anc (F.hV u.1) ℓ = Q.anc (F.hV w.1) ℓ := by
+  obtain ⟨p⟩ := h
+  induction p with
+  | nil => rfl
+  | @cons a b c hadj p ih =>
+    refine Eq.trans ?_ ih
+    simp only [upGraph, SimpleGraph.fromRel_adj] at hadj
+    obtain ⟨_, hr⟩ := hadj
+    rcases hr with ⟨x, y⟩ | ⟨x, y⟩
+    · rw [alg_anc_edge Q F ℓ _ a.1 (Sym2.mem_mk_left _ _) y,
+        alg_anc_edge Q F ℓ _ b.1 (Sym2.mem_mk_right _ _) y]
+    · rw [alg_anc_edge Q F ℓ _ a.1 (Sym2.mem_mk_right _ _) y,
+        alg_anc_edge Q F ℓ _ b.1 (Sym2.mem_mk_left _ _) y]
+
 /-- Algorithm 3, line 13: `f_T(c, ℓ)` is the level-`ℓ` ancestor of `h_V(v)` for `v ∈ c`.
 **Gap (imprecise).** The source writes `f_T(v) := f_V(v)`, and `f_V` is not defined. With
 `f_V = h_V`, `f_T` is not a quiver morphism. The ancestor makes it one, and it does not depend on
@@ -309,7 +484,10 @@ def alg3Vmap (p : F.alg3VType) : Q.Q.V := Q.anc (F.hV (Quot.out p.2).1) p.1
 /-- Proof obligation of `alg3Emap`. -/
 theorem alg3_anc_ne_root (p : F.alg3EType) :
     Q.anc (F.hV (Quot.out p.2).1) (p.1 + 1) ≠ Q.root := by
-  sorry
+  intro h
+  have h1 := alg_level_anc Q (F.hV (Quot.out p.2).1) (p.1 + 1) (Quot.out p.2).2
+  rw [h, alg_level_root] at h1
+  omega
 
 /-- The image in `Q` of an edge of `T`. -/
 def alg3Emap (p : F.alg3EType) : Q.Q.E := Q.outEdge _ (F.alg3_anc_ne_root p)
@@ -317,12 +495,27 @@ def alg3Emap (p : F.alg3EType) : Q.Q.E := Q.outEdge _ (F.alg3_anc_ne_root p)
 /-- Proof obligation of `alg3Hom`. -/
 theorem alg3_src_comm (p : F.alg3Quiver.E) :
     Q.Q.src (F.alg3Emap p) = F.alg3Vmap (F.alg3Quiver.src p) := by
-  sorry
+  exact (Q.exists_outEdge _ (F.alg3_anc_ne_root p)).choose_spec
 
 /-- Proof obligation of `alg3Hom`. -/
 theorem alg3_tgt_comm (p : F.alg3Quiver.E) :
     Q.Q.tgt (F.alg3Emap p) = F.alg3Vmap (F.alg3Quiver.tgt p) := by
-  sorry
+  have h1 : Q.Q.src (F.alg3Emap p) = Q.anc (F.hV (Quot.out p.2).1) (p.1 + 1) :=
+    (Q.exists_outEdge _ (F.alg3_anc_ne_root p)).choose_spec
+  have h2 := alg_next_eq Q (e := F.alg3Emap p)
+  rw [h1, alg_anc_succ Q _ _ (Quot.out p.2).2] at h2
+  rw [← h2]
+  show _ = Q.anc (F.hV (Quot.out (p.2.map (F.upIncl p.1))).1) p.1
+  have hr : (F.upGraph p.1).Reachable (F.upIncl p.1 (Quot.out p.2))
+      (Quot.out (p.2.map (F.upIncl p.1))) := by
+    apply SimpleGraph.ConnectedComponent.exact
+    have e1 : (F.upGraph p.1).connectedComponentMk (Quot.out (p.2.map (F.upIncl p.1))) =
+        p.2.map (F.upIncl p.1) := Quot.out_eq _
+    have e2 : (F.upGraph p.1).connectedComponentMk (F.upIncl p.1 (Quot.out p.2)) =
+        p.2.map (F.upIncl p.1) :=
+      congrArg (SimpleGraph.ConnectedComponent.map (F.upIncl p.1)) (Quot.out_eq p.2)
+    exact e2.trans e1.symm
+  exact alg_anc_reach Q F _ hr
 
 /-- Algorithm 3 (p. 16). The quiver morphism `f_T : T ⟶ Q`. -/
 def alg3Hom : FinQuiver.Hom F.alg3Quiver Q.Q where
