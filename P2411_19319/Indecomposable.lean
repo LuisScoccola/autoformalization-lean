@@ -1,5 +1,6 @@
 import P2411_19319.Decomposition
 import P2411_19319.KrullSchmidt
+import P2411_19319.Transport
 
 /-!
 # 2411.19319, Section 4: reduced rooted tree quivers give indecomposables
