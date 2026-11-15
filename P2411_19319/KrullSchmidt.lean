@@ -138,6 +138,166 @@ theorem krullSchmidt_summand {C : Type*} [Category C] [Abelian C] [HasFiniteBipr
   exact ks_induct hV n N hN (fun i => biprod.inl ≫ e.hom ≫ biproduct.π N i)
     (fun i => biproduct.ι N i ≫ e.inv ≫ biprod.fst) hs
 
+private theorem ks_ideal_iso {C : Type*} [Category C] [Preadditive C]
+    (I : ∀ {X Y : C}, (X ⟶ Y) → Prop)
+    (hleft : ∀ {X Y Z : C} (f : X ⟶ Y) (g : Y ⟶ Z), I g → I (f ≫ g))
+    (hright : ∀ {X Y Z : C} (f : X ⟶ Y) (g : Y ⟶ Z), I f → I (f ≫ g))
+    {Z Z' : C} (e : Z ≅ Z')
+    (h : ∀ x : Z' ⟶ Z', I x → IsIso (𝟙 Z' - x)) :
+    ∀ x : Z ⟶ Z, I x → IsIso (𝟙 Z - x) := by
+  intro x hx
+  have h1 := h (e.inv ≫ x ≫ e.hom) (hleft _ _ (hright _ _ hx))
+  have h2 : 𝟙 Z - x = e.hom ≫ (𝟙 Z' - (e.inv ≫ x ≫ e.hom)) ≫ e.inv := by
+    simp [Preadditive.comp_sub, Preadditive.sub_comp]
+  rw [h2]
+  infer_instance
+
+private theorem ks_schur {C : Type*} [Category C] [Preadditive C] [HasBinaryBiproducts C]
+    {X₁ X₂ : C} (f₁₁ : X₁ ⟶ X₁) (f₁₂ : X₁ ⟶ X₂) (f₂₁ : X₂ ⟶ X₁) (f₂₂ : X₂ ⟶ X₂)
+    [IsIso f₁₁] (h : IsIso (f₂₂ - f₂₁ ≫ inv f₁₁ ≫ f₁₂)) :
+    IsIso (Biprod.ofComponents f₁₁ f₁₂ f₂₁ f₂₂) := by
+  let L := Biprod.unipotentLower (-f₂₁ ≫ inv f₁₁)
+  let R := Biprod.unipotentUpper (-inv f₁₁ ≫ f₁₂)
+  have w : L.hom ≫ Biprod.ofComponents f₁₁ f₁₂ f₂₁ f₂₂ ≫ R.hom =
+      biprod.map f₁₁ (f₂₂ - f₂₁ ≫ inv f₁₁ ≫ f₁₂) := by
+    ext <;> simp [L, R]; abel
+  have hm : IsIso (biprod.map f₁₁ (f₂₂ - f₂₁ ≫ inv f₁₁ ≫ f₁₂)) :=
+    inferInstanceAs (IsIso (biprod.mapIso (asIso f₁₁) (asIso (f₂₂ - f₂₁ ≫ inv f₁₁ ≫ f₁₂))).hom)
+  have : Biprod.ofComponents f₁₁ f₁₂ f₂₁ f₂₂ =
+      L.inv ≫ (L.hom ≫ Biprod.ofComponents f₁₁ f₁₂ f₂₁ f₂₂ ≫ R.hom) ≫ R.inv := by simp
+  rw [this, w]
+  infer_instance
+
+private theorem ks_binary {C : Type*} [Category C] [Preadditive C] [HasBinaryBiproducts C]
+    (I : ∀ {X Y : C}, (X ⟶ Y) → Prop)
+    (hadd : ∀ {X Y : C} (f g : X ⟶ Y), I f → I g → I (f + g))
+    (hleft : ∀ {X Y Z : C} (f : X ⟶ Y) (g : Y ⟶ Z), I g → I (f ≫ g))
+    (hright : ∀ {X Y Z : C} (f : X ⟶ Y) (g : Y ⟶ Z), I f → I (f ≫ g))
+    (X Y : C) (hX : ∀ x : X ⟶ X, I x → IsIso (𝟙 X - x))
+    (hY : ∀ y : Y ⟶ Y, I y → IsIso (𝟙 Y - y)) :
+    ∀ g : X ⊞ Y ⟶ X ⊞ Y, I g → IsIso (𝟙 (X ⊞ Y) - g) := by
+  intro g hg
+  have ha : I (biprod.inl ≫ g ≫ biprod.fst) := hleft _ _ (hright _ _ hg)
+  have hc : I (biprod.inr ≫ g ≫ biprod.fst) := hleft _ _ (hright _ _ hg)
+  have hd : I (biprod.inr ≫ g ≫ biprod.snd) := hleft _ _ (hright _ _ hg)
+  set f : X ⊞ Y ⟶ X ⊞ Y := 𝟙 (X ⊞ Y) - g with hf
+  have e11 : biprod.inl ≫ f ≫ biprod.fst = 𝟙 X - biprod.inl ≫ g ≫ biprod.fst := by
+    simp [hf, Preadditive.comp_sub, Preadditive.sub_comp]
+  have e12 : biprod.inl ≫ f ≫ biprod.snd = - (biprod.inl ≫ g ≫ biprod.snd) := by
+    simp [hf, Preadditive.comp_sub, Preadditive.sub_comp]
+  have e21 : biprod.inr ≫ f ≫ biprod.fst = - (biprod.inr ≫ g ≫ biprod.fst) := by
+    simp [hf, Preadditive.comp_sub, Preadditive.sub_comp]
+  have e22 : biprod.inr ≫ f ≫ biprod.snd = 𝟙 Y - biprod.inr ≫ g ≫ biprod.snd := by
+    simp [hf, Preadditive.comp_sub, Preadditive.sub_comp]
+  have h11 : IsIso (biprod.inl ≫ f ≫ biprod.fst) := by
+    rw [e11]; exact hX _ ha
+  have hschur : (biprod.inr ≫ f ≫ biprod.snd) - (biprod.inr ≫ f ≫ biprod.fst) ≫
+      inv (biprod.inl ≫ f ≫ biprod.fst) ≫ (biprod.inl ≫ f ≫ biprod.snd) =
+      𝟙 Y - (biprod.inr ≫ g ≫ biprod.snd +
+      (biprod.inr ≫ g ≫ biprod.fst) ≫ inv (biprod.inl ≫ f ≫ biprod.fst) ≫
+        (biprod.inl ≫ g ≫ biprod.snd)) := by
+    rw [e12, e21, e22]
+    simp only [Preadditive.neg_comp, Preadditive.comp_neg, sub_neg_eq_add]
+    abel
+  have hI : I (biprod.inr ≫ g ≫ biprod.snd +
+      (biprod.inr ≫ g ≫ biprod.fst) ≫ inv (biprod.inl ≫ f ≫ biprod.fst) ≫
+        (biprod.inl ≫ g ≫ biprod.snd)) :=
+    hadd _ _ hd (hright _ _ hc)
+  have key := ks_schur (biprod.inl ≫ f ≫ biprod.fst) (biprod.inl ≫ f ≫ biprod.snd)
+    (biprod.inr ≫ f ≫ biprod.fst) (biprod.inr ≫ f ≫ biprod.snd)
+    (by rw [hschur]; exact hY _ hI)
+  show IsIso f
+  rw [← Biprod.ofComponents_eq f]
+  exact key
+
+private theorem ks_option_iso {C : Type*} [Category C] [Preadditive C] [HasFiniteBiproducts C]
+    [HasBinaryBiproducts C] {α : Type} [Fintype α] (M : Option α → C) :
+    Nonempty (M none ⊞ ⨁ (fun a => M (some a)) ≅ ⨁ M) := by
+  classical
+  let u : ⨁ (fun a => M (some a)) ⟶ ⨁ M := biproduct.desc fun a => biproduct.ι M (some a)
+  let v : ⨁ M ⟶ ⨁ (fun a => M (some a)) := biproduct.lift fun a => biproduct.π M (some a)
+  have hv1 : ∀ k, biproduct.ι M (some k) ≫ v = biproduct.ι (fun a => M (some a)) k := by
+    intro k
+    refine biproduct.hom_ext _ _ fun a => ?_
+    simp [v, biproduct.ι_π]
+  have hv0 : biproduct.ι M none ≫ v = 0 := by
+    refine biproduct.hom_ext _ _ fun a => ?_
+    simp [v, biproduct.ι_π]
+  have hu1 : ∀ k, biproduct.ι (fun a => M (some a)) k ≫ u = biproduct.ι M (some k) := by
+    intro k
+    simp [u]
+  have hu0 : u ≫ biproduct.π M none = 0 := by
+    refine biproduct.hom_ext' _ _ fun a => ?_
+    simp [u, biproduct.ι_π]
+  have huv : u ≫ v = 𝟙 _ := by
+    refine biproduct.hom_ext' _ _ fun a => ?_
+    rw [← Category.assoc, hu1, hv1, Category.comp_id]
+  refine ⟨{ hom := biprod.desc (biproduct.ι M none) u
+            inv := biprod.lift (biproduct.π M none) v
+            hom_inv_id := ?_
+            inv_hom_id := ?_ }⟩
+  · refine biprod.hom_ext' _ _ ?_ ?_
+    · refine biprod.hom_ext _ _ ?_ ?_
+      · simp
+      · simp [hv0]
+    · refine biprod.hom_ext _ _ ?_ ?_
+      · simp [hu0]
+      · simp [huv]
+  · rw [biprod.lift_desc]
+    have h0 : biproduct.ι M none ≫ (biproduct.π M none ≫ biproduct.ι M none + v ≫ u) =
+        biproduct.ι M none := by
+      rw [Preadditive.comp_add, ← Category.assoc, biproduct.ι_π_self, Category.id_comp,
+        ← Category.assoc, hv0, zero_comp, add_zero]
+    have h1 : ∀ k, biproduct.ι M (some k) ≫ (biproduct.π M none ≫ biproduct.ι M none + v ≫ u) =
+        biproduct.ι M (some k) := by
+      intro k
+      rw [Preadditive.comp_add, ← Category.assoc, biproduct.ι_π_ne M (by simp), zero_comp,
+        zero_add, ← Category.assoc, hv1, hu1]
+    refine biproduct.hom_ext' _ _ fun k => ?_
+    rcases k with _ | k
+    · rw [h0, Category.comp_id]
+    · rw [h1, Category.comp_id]
+
+private theorem ks_main {C : Type*} [Category C] [Preadditive C] [HasFiniteBiproducts C]
+    (I : ∀ {X Y : C}, (X ⟶ Y) → Prop)
+    (hadd : ∀ {X Y : C} (f g : X ⟶ Y), I f → I g → I (f + g))
+    (hleft : ∀ {X Y Z : C} (f : X ⟶ Y) (g : Y ⟶ Z), I g → I (f ≫ g))
+    (hright : ∀ {X Y Z : C} (f : X ⟶ Y) (g : Y ⟶ Z), I f → I (f ≫ g)) (α : Type) [Fintype α] :
+    ∀ (M : α → C), (∀ i (x : M i ⟶ M i), I x → IsIso (𝟙 (M i) - x)) →
+      ∀ x : ⨁ M ⟶ ⨁ M, I x → IsIso (𝟙 (⨁ M) - x) := by
+  have : HasBinaryBiproducts C := hasBinaryBiproducts_of_finite_biproducts C
+  refine Fintype.induction_empty_option
+    (P := fun α (_ : Fintype α) => ∀ (M : α → C),
+      (∀ i (x : M i ⟶ M i), I x → IsIso (𝟙 (M i) - x)) →
+        ∀ x : ⨁ M ⟶ ⨁ M, I x → IsIso (𝟙 (⨁ M) - x)) ?_ ?_ ?_ α
+  · intro α β _ e ih M hM
+    have : Finite α := Finite.of_equiv β e.symm
+    exact ks_ideal_iso I hleft hright (biproduct.reindex e M).symm
+      (ih (M ∘ e) (fun i => hM (e i))) 
+  · intro M _ x _
+    classical
+    have h1 : 𝟙 (⨁ M) = 0 := by
+      rw [← biproduct.total]
+      simp
+    have hx : x = 0 := by rw [← Category.comp_id x, h1, Limits.comp_zero]
+    rw [hx, sub_zero]
+    infer_instance
+  · intro α _ ih M hM
+    obtain ⟨e⟩ := ks_option_iso M
+    exact ks_ideal_iso I hleft hright e.symm
+      (ks_binary I hadd hleft hright _ _ (hM none)
+        (ih (fun a => M (some a)) (fun a => hM (some a))))
+
+private theorem ks_sum_mem {C : Type*} [Category C] [Preadditive C]
+    (I : ∀ {X Y : C}, (X ⟶ Y) → Prop) (hzero : ∀ X Y : C, I (0 : X ⟶ Y))
+    (hadd : ∀ {X Y : C} (f g : X ⟶ Y), I f → I g → I (f + g))
+    {X Y : C} {κ : Type} (s : Finset κ) (f : κ → (X ⟶ Y)) (h : ∀ k, I (f k)) :
+    I (∑ k ∈ s, f k) := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simpa using hzero X Y
+  | insert a s ha ih => rw [Finset.sum_insert ha]; exact hadd _ _ (h a) ih
+
 /-- Not in the source. Used for the corrected proof of `theorem4_6_local` (Theorem 4.6, p. 13).
 Let `I` be an ideal of morphisms of `C`. Assume that `𝟙 - x` is invertible for each
 endomorphism `x` in `I` of each summand `M i`. Then `𝟙 - g` is invertible for each endomorphism
@@ -150,6 +310,19 @@ theorem isIso_one_sub_of_ideal {C : Type*} [Category C] [Preadditive C] [HasFini
     {ι : Type} [Fintype ι] [DecidableEq ι] (M : ι → C)
     (hM : ∀ i (x : M i ⟶ M i), I x → IsIso (𝟙 (M i) - x)) (g : ⨁ M ⟶ ⨁ M)
     (hg : ∀ i j, I (biproduct.ι M i ≫ g ≫ biproduct.π M j)) : IsIso (𝟙 (⨁ M) - g) := by
-  sorry
+  classical
+  have hIg : I g := by
+    have : g = ∑ i, ∑ j, biproduct.π M i ≫ (biproduct.ι M i ≫ g ≫ biproduct.π M j) ≫
+        biproduct.ι M j := by
+      calc g = (∑ i, biproduct.π M i ≫ biproduct.ι M i) ≫ g ≫
+            (∑ j, biproduct.π M j ≫ biproduct.ι M j) := by
+            rw [biproduct.total, Category.id_comp, Category.comp_id]
+        _ = _ := by
+          simp only [Preadditive.sum_comp, Preadditive.comp_sum, Category.assoc]
+          exact Finset.sum_comm
+    rw [this]
+    exact ks_sum_mem I hzero hadd _ _ fun i => ks_sum_mem I hzero hadd _ _ fun j =>
+      hleft _ _ (hright _ _ (hg i j))
+  exact ks_main I hadd hleft hright ι M hM g hIg
 
 end P2411_19319

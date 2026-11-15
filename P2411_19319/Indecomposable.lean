@@ -398,6 +398,363 @@ theorem theorem4_6_step_counterexample :
       ¬ S.Preceq T ∧ ¬ T.Preceq S ∧ ∃ φ : lin k S.hom ⟶ lin k T.hom, φ ≠ 0 := by
   exact ind_cex_final k
 
+theorem ind_sum_zero {C : Type*} [Category C] [Preadditive C] [HasFiniteBiproducts C]
+    {J : Type} [Fintype J] [DecidableEq J] {A : J → C} {K : C} (G : ⨁ A ⟶ ⨁ A)
+    (e : ∀ j, A j ⟶ K) (h : G ≫ biproduct.desc e = 0) (a : J) :
+    ∑ b, (biproduct.ι A a ≫ G ≫ biproduct.π A b) ≫ e b = 0 := by
+  have h0 : (biproduct.ι A a ≫ G) ≫ biproduct.desc e = 0 := by
+    rw [Category.assoc, h, comp_zero]
+  rw [ind_sum_decomp] at h0
+  simpa only [biproduct.ι_desc, Category.assoc] using h0
+
+theorem ind_block_nat {C : Type*} [Category C] [Preadditive C] [HasFiniteBiproducts C]
+    {J : Type} [Fintype J] [DecidableEq J] {A B : J → C} (mp : ∀ j, A j ⟶ B j)
+    (GA : ⨁ A ⟶ ⨁ A) (GB : ⨁ B ⟶ ⨁ B)
+    (h : biproduct.map mp ≫ GB = GA ≫ biproduct.map mp) (a b : J) :
+    mp a ≫ (biproduct.ι B a ≫ GB ≫ biproduct.π B b) =
+      (biproduct.ι A a ≫ GA ≫ biproduct.π A b) ≫ mp b := by
+  have e1 : mp a ≫ biproduct.ι B a = biproduct.ι A a ≫ biproduct.map mp :=
+    (biproduct.ι_map _ _).symm
+  calc mp a ≫ (biproduct.ι B a ≫ GB ≫ biproduct.π B b)
+      = (mp a ≫ biproduct.ι B a) ≫ GB ≫ biproduct.π B b := (Category.assoc _ _ _).symm
+    _ = (biproduct.ι A a ≫ biproduct.map mp) ≫ GB ≫ biproduct.π B b := by rw [e1]
+    _ = biproduct.ι A a ≫ (biproduct.map mp ≫ GB) ≫ biproduct.π B b := by
+        simp only [Category.assoc]
+    _ = biproduct.ι A a ≫ (GA ≫ biproduct.map mp) ≫ biproduct.π B b := by rw [h]
+    _ = (biproduct.ι A a ≫ GA ≫ biproduct.π A b) ≫ mp b := by
+        simp only [Category.assoc, biproduct.map_π]
+
+theorem ind_glue_nat {n : ℕ} {cs : Fin n → Shape} {ℓ : Fin n → ℕ}
+    (M : (i : Fin n) → Fin (ℓ i) → QRep k (cs i).quiver)
+    (eM : ∀ i j, (M i j).at (cs i).root ≅ ModuleCat.of k k)
+    (g : glue M eM ⟶ glue M eM) (i : Fin n) (v : (cs i).Vtx) :
+    glueMapChild M eM i v ≫ (g.app ((Paths.of _).obj ((Shape.node n cs).parent (Shape.child cs i v))) :
+        glueObj M ((Shape.node n cs).parent (Shape.child cs i v)) ⟶
+          glueObj M ((Shape.node n cs).parent (Shape.child cs i v))) =
+      (g.app ((Paths.of _).obj (Shape.child cs i v)) :
+        glueObj M (Shape.child cs i v) ⟶ glueObj M (Shape.child cs i v)) ≫
+        glueMapChild M eM i v := by
+  have := g.naturality ((Shape.node n cs).quiver.edge
+    ⟨Shape.child cs i v, Shape.child_ne_root cs i v⟩)
+  unfold glue at this
+  erw [lin_mk_map] at this
+  exact this
+
+theorem ind_glue_block {n : ℕ} {cs : Fin n → Shape} {ℓ : Fin n → ℕ}
+    (M : (i : Fin n) → Fin (ℓ i) → QRep k (cs i).quiver)
+    (eM : ∀ i j, (M i j).at (cs i).root ≅ ModuleCat.of k k)
+    (g : glue M eM ⟶ glue M eM) (i : Fin n) (a b : Fin (ℓ i)) :
+    ∃ f : M i a ⟶ M i b, ∀ v : (cs i).Vtx,
+      f.app ((Paths.of _).obj v) =
+        biproduct.ι (fun j => (M i j).at v) a ≫
+          (g.app ((Paths.of _).obj (Shape.child cs i v)) :
+            (⨁ fun j => (M i j).at v) ⟶ ⨁ fun j => (M i j).at v) ≫
+          biproduct.π (fun j => (M i j).at v) b := by
+  classical
+  refine ⟨QRep.homMk (fun v => biproduct.ι (fun j => (M i j).at v) a ≫
+      (g.app ((Paths.of _).obj (Shape.child cs i v)) :
+        (⨁ fun j => (M i j).at v) ⟶ ⨁ fun j => (M i j).at v) ≫
+      biproduct.π (fun j => (M i j).at v) b) ?_, fun v => rfl⟩
+  intro e
+  obtain ⟨v, hv⟩ := e
+  have h1 := Shape.parent_child cs i v hv
+  let Gapp : ∀ w : (Shape.node n cs).quiver.V, glueObj M w ⟶ glueObj M w :=
+    fun w => g.app ((Paths.of _).obj w)
+  have hnat : glueMapChild M eM i v ≫ Gapp ((Shape.node n cs).parent (Shape.child cs i v)) =
+      Gapp (Shape.child cs i v) ≫ glueMapChild M eM i v := ind_glue_nat k M eM g i v
+  have hnat2 : biproduct.map (fun j => (M i j).map ((cs i).quiver.edge ⟨v, hv⟩)) ≫
+      Gapp (Shape.child cs i ((cs i).parent v)) =
+      Gapp (Shape.child cs i v) ≫
+        biproduct.map (fun j => (M i j).map ((cs i).quiver.edge ⟨v, hv⟩)) := by
+    unfold glueMapChild at hnat
+    rw [dif_neg hv] at hnat
+    erw [Category.assoc] at hnat
+    erw [lin_eq_comp Gapp h1.symm] at hnat
+    erw [← Category.assoc, ← Category.assoc] at hnat
+    exact (cancel_mono _).1 hnat
+  exact ind_block_nat (A := fun j => (M i j).at v) (B := fun j => (M i j).at ((cs i).parent v))
+    (fun j => (M i j).map ((cs i).quiver.edge ⟨v, hv⟩)) (Gapp (Shape.child cs i v))
+    (Gapp (Shape.child cs i ((cs i).parent v))) hnat2 a b
+
+theorem ind_matrix_eval {Q : FinQuiver} {J : Type} [Fintype J] [DecidableEq J] (N : J → QRep k Q)
+    (G : ⨁ N ⟶ ⨁ N) (v : Q.V) :
+    ∃ c : (⨁ N).at v ≅ ⨁ fun j => (N j).at v,
+      c.inv ≫ G.app ((Paths.of Q.V).obj v) ≫ c.hom =
+        biproduct.matrix (fun a b =>
+          (biproduct.ι N a ≫ G ≫ biproduct.π N b).app ((Paths.of Q.V).obj v)) := by
+  classical
+  obtain ⟨c, hi, hp⟩ : ∃ c : (⨁ N).at v ≅ ⨁ fun j => (N j).at v,
+      (∀ a, biproduct.ι (fun j => (N j).at v) a ≫ c.inv =
+        (biproduct.ι N a).app ((Paths.of Q.V).obj v)) ∧
+      ∀ b, c.hom ≫ biproduct.π (fun j => (N j).at v) b =
+        (biproduct.π N b).app ((Paths.of Q.V).obj v) := by
+    refine ⟨((evaluation (Paths Q.V) (ModuleCat.{0} k)).obj
+      ((Paths.of Q.V).obj v)).mapBiproduct N, fun a => ?_, fun b => ?_⟩
+    · erw [Functor.mapBiproduct_inv, biproduct.ι_desc]; rfl
+    · erw [Functor.mapBiproduct_hom, biproduct.lift_π]; rfl
+  refine ⟨c, ?_⟩
+  apply biproduct.hom_ext'
+  intro a
+  apply biproduct.hom_ext
+  intro b
+  have e1 : (biproduct.ι (fun j => (N j).at v) a ≫ c.inv ≫ G.app ((Paths.of Q.V).obj v) ≫ c.hom) ≫
+      biproduct.π (fun j => (N j).at v) b =
+      (biproduct.ι (fun j => (N j).at v) a ≫ c.inv) ≫ G.app ((Paths.of Q.V).obj v) ≫
+        (c.hom ≫ biproduct.π (fun j => (N j).at v) b) := by simp only [Category.assoc]
+  rw [e1, hi, hp, biproduct.ι_matrix, biproduct.lift_π]
+  rfl
+
+theorem ind_glue_root_zero {n : ℕ} {cs : Fin n → Shape} {ℓ : Fin n → ℕ}
+    (M : (i : Fin n) → Fin (ℓ i) → QRep k (cs i).quiver)
+    (eM : ∀ i j, (M i j).at (cs i).root ≅ ModuleCat.of k k)
+    (g : glue M eM ⟶ glue M eM)
+    (hg0 : g.app ((Paths.of _).obj (Shape.node n cs).root) = 0) (i : Fin n) (a : Fin (ℓ i)) :
+    ∑ b, (biproduct.ι (fun j => (M i j).at (cs i).root) a ≫
+      (g.app ((Paths.of _).obj (Shape.child cs i (cs i).root)) :
+        (⨁ fun j => (M i j).at (cs i).root) ⟶ ⨁ fun j => (M i j).at (cs i).root) ≫
+      biproduct.π (fun j => (M i j).at (cs i).root) b) ≫ (eM i b).hom = 0 := by
+  classical
+  have hn := ind_glue_nat k M eM g i (cs i).root
+  have key : ∀ w : (Shape.node n cs).quiver.V, w = (Shape.node n cs).root →
+      g.app ((Paths.of _).obj w) = 0 := by
+    intro w hw; subst hw; exact hg0
+  have hz := key _ (Shape.parent_child_root cs i)
+  unfold glueMapChild at hn
+  rw [dif_pos rfl] at hn
+  erw [hz] at hn
+  erw [comp_zero] at hn
+  simp only [eqToHom_refl, Category.id_comp] at hn
+  have h2 : (g.app ((Paths.of _).obj (Shape.child cs i (cs i).root)) :
+        (⨁ fun j => (M i j).at (cs i).root) ⟶ ⨁ fun j => (M i j).at (cs i).root) ≫
+      biproduct.desc (fun j => (eM i j).hom) = 0 :=
+    zero_of_comp_mono _ ((Category.assoc _ _ _).trans hn.symm)
+  exact ind_sum_zero (A := fun j => (M i j).at (cs i).root) (K := ModuleCat.of k k)
+    (g.app ((Paths.of _).obj (Shape.child cs i (cs i).root)) :
+      (⨁ fun j => (M i j).at (cs i).root) ⟶ ⨁ fun j => (M i j).at (cs i).root)
+    (fun j => (eM i j).hom) h2 a
+
+theorem ind_glue_rf {n : ℕ} {cs : Fin n → Shape} {ℓ : Fin n → ℕ}
+    (M : (i : Fin n) → Fin (ℓ i) → QRep k (cs i).quiver)
+    (eM : ∀ i j, (M i j).at (cs i).root ≅ ModuleCat.of k k)
+    (hI : ∀ i a (x : M i a ⟶ M i a), x.app ((Paths.of _).obj (cs i).root) = 0 →
+      IsIso (𝟙 (M i a) - x))
+    (hX : ∀ i (a b : Fin (ℓ i)), a ≠ b → ∀ f : M i a ⟶ M i b,
+      f.app ((Paths.of _).obj (cs i).root) = 0)
+    (g : glue M eM ⟶ glue M eM) (hg0 : g.app ((Paths.of _).obj (Shape.node n cs).root) = 0) :
+    IsIso (𝟙 (glue M eM) - g) := by
+  classical
+  choose f hf using fun i a b => ind_glue_block k M eM g i a b
+  have hroot : ∀ i a b, (f i a b).app ((Paths.of _).obj (cs i).root) = 0 := by
+    intro i a b
+    by_cases hab : a = b
+    · subst hab
+      have hs := ind_glue_root_zero k M eM g hg0 i a
+      rw [Finset.sum_eq_single a] at hs
+      · rw [← hf i a a] at hs
+        exact (cancel_mono (eM i a).hom).1 (by rw [zero_comp]; exact hs)
+      · intro b _ hb
+        rw [← hf i a b, hX i a b (fun h => hb h.symm) (f i a b), zero_comp]
+      · intro h; exact absurd (Finset.mem_univ _) h
+    · exact hX i a b hab _
+  have hiso : ∀ i, IsIso (𝟙 (⨁ M i) - biproduct.matrix (f i)) := by
+    intro i
+    refine isIso_one_sub_of_ideal (C := QRep k (cs i).quiver)
+      (fun {X Y : QRep k (cs i).quiver} (u : X ⟶ Y) => NatTrans.app u ((Paths.of (cs i).quiver.V).obj (cs i).root) = 0) ?_ ?_ ?_ ?_
+      (M i) (hI i) (biproduct.matrix (f i)) ?_
+    · intro X Y; rfl
+    · intro X Y u v hu hv
+      show (u + v).app _ = 0
+      rw [NatTrans.app_add]
+      change u.app _ = 0 at hu
+      change v.app _ = 0 at hv
+      rw [hu, hv, add_zero]
+    · intro X Y Z u v hv
+      show (u ≫ v).app _ = 0
+      rw [NatTrans.comp_app]
+      change v.app _ = 0 at hv
+      rw [hv, comp_zero]
+    · intro X Y Z u v hu
+      show (u ≫ v).app _ = 0
+      rw [NatTrans.comp_app]
+      change u.app _ = 0 at hu
+      rw [hu, zero_comp]
+    · intro a b
+      have e : biproduct.ι (M i) a ≫ biproduct.matrix (f i) ≫ biproduct.π (M i) b = f i a b := by
+        rw [biproduct.matrix_π, biproduct.ι_desc]
+      show (biproduct.ι (M i) a ≫ biproduct.matrix (f i) ≫ biproduct.π (M i) b).app _ = 0
+      rw [e]
+      exact hroot i a b
+  have hall : ∀ w : (Shape.node n cs).quiver.V,
+      IsIso ((𝟙 (glue M eM) - g).app ((Paths.of _).obj w)) := by
+    intro w
+    rcases w with _ | ⟨i, v⟩
+    · have h0 : g.app ((Paths.of _).obj (none : Option (Σ i, (cs i).Vtx))) = 0 := hg0
+      erw [NatTrans.app_sub, NatTrans.id_app, h0, sub_zero]
+      infer_instance
+    · obtain ⟨c, hc⟩ := ind_matrix_eval k (M i) (biproduct.matrix (f i)) v
+      obtain ⟨gg, hgg⟩ : ∃ gg : (⨁ fun j => (M i j).at v) ⟶ ⨁ fun j => (M i j).at v,
+          gg = g.app ((Paths.of _).obj (Shape.child cs i v)) := ⟨_, rfl⟩
+      have hmat : biproduct.matrix (fun a b => (f i a b).app ((Paths.of _).obj v)) = gg := by
+        rw [hgg]
+        apply biproduct.hom_ext'
+        intro a
+        apply biproduct.hom_ext
+        intro b
+        erw [biproduct.ι_matrix, biproduct.lift_π, Category.assoc, hf]
+        rfl
+      have hbl : (fun a b => (biproduct.ι (M i) a ≫ biproduct.matrix (f i) ≫
+          biproduct.π (M i) b).app ((Paths.of _).obj v)) =
+          fun a b => (f i a b).app ((Paths.of _).obj v) := by
+        funext a b
+        rw [biproduct.matrix_π, biproduct.ι_desc]
+      rw [hbl, hmat] at hc
+      have hI2 : IsIso ((𝟙 (⨁ M i) - biproduct.matrix (f i)).app ((Paths.of _).obj v)) :=
+        NatIso.isIso_app_of_isIso _ _
+      have e : c.inv ≫ (𝟙 (⨁ M i) - biproduct.matrix (f i)).app ((Paths.of _).obj v) ≫ c.hom =
+          𝟙 _ - gg := by
+        rw [NatTrans.app_sub, NatTrans.id_app, Preadditive.sub_comp, Preadditive.comp_sub,
+          ← hc]
+        simp
+      have hfin : IsIso (𝟙 (⨁ fun j => (M i j).at v) - gg) := by
+        rw [← e]
+        infer_instance
+      subst hgg
+      rw [NatTrans.app_sub, NatTrans.id_app]
+      exact hfin
+  haveI : ∀ x, IsIso ((𝟙 (glue M eM) - g).app x) := fun x => hall x
+  exact NatIso.isIso_of_isIso_app _
+
+theorem ind_scalar_aux {Q : FinQuiver} (X : QRep k Q) (r : Q.V)
+    (h1 : Module.finrank k (X.at r) = 1) (g : X ⟶ X) :
+    ∃ c : k, g.app ((Paths.of Q.V).obj r) = c • 𝟙 (X.at r) := by
+  obtain ⟨c, hc, -⟩ := LinearMap.existsUnique_eq_smul_id_of_finrank_eq_one h1 (g.app _).hom
+  refine ⟨c, ModuleCat.hom_ext ?_⟩
+  rw [hc]
+  simp
+
+theorem ind_iso_smul {C : Type*} [Category C] [Preadditive C] [Linear k C] {X : C} (c : k)
+    (hc : c ≠ 0) (ψ g : X ⟶ X) (hg : g = c • ψ) (h : IsIso ψ) : IsIso g := by
+  subst hg
+  refine ⟨⟨c⁻¹ • inv ψ, ?_, ?_⟩⟩
+  · simp [smul_smul, hc]
+  · simp [smul_smul, hc]
+
+theorem ind_scalar_root0 {Q : FinQuiver} (X : QRep k Q) (r : Q.V) (g : X ⟶ X) (c : k)
+    (hc : g.app ((Paths.of Q.V).obj r) = c • 𝟙 (X.at r)) (h0 : c ≠ 0) :
+    (𝟙 X - c⁻¹ • g).app ((Paths.of Q.V).obj r) = 0 := by
+  rw [NatTrans.app_sub, NatTrans.app_smul, hc, NatTrans.id_app, smul_smul, inv_mul_cancel₀ h0,
+    one_smul, sub_self]
+
+theorem ind_local_of_rf {Q : FinQuiver} (X : QRep k Q) (r : Q.V)
+    (h1 : Module.finrank k (X.at r) = 1)
+    (hRF : ∀ x : X ⟶ X, x.app ((Paths.of Q.V).obj r) = 0 → IsIso (𝟙 X - x)) :
+    ∀ g : X ⟶ X, IsIso g ∨ IsIso (𝟙 X - g) := by
+  intro g
+  obtain ⟨c, hc⟩ := ind_scalar_aux k X r h1 g
+  by_cases h0 : c = 0
+  · right
+    apply hRF
+    rw [hc, h0, zero_smul]
+  · left
+    have hx := hRF (𝟙 X - c⁻¹ • g) (ind_scalar_root0 k X r g c hc h0)
+    rw [sub_sub_cancel] at hx
+    exact ind_iso_smul k c h0 (c⁻¹ • g) g (by rw [smul_smul, mul_inv_cancel₀ h0, one_smul]) hx
+
+theorem ind_iso_of_local {Q : FinQuiver} (X : QRep k Q) (r : Q.V)
+    (h1 : Module.finrank k (X.at r) = 1)
+    (hloc : ∀ g : X ⟶ X, IsIso g ∨ IsIso (𝟙 X - g)) (φ : X ⟶ X)
+    (hφ : φ.app ((Paths.of Q.V).obj r) ≠ 0) : IsIso φ := by
+  obtain ⟨c, hc⟩ := ind_scalar_aux k X r h1 φ
+  have h0 : c ≠ 0 := by
+    intro h
+    apply hφ
+    rw [hc, h, zero_smul]
+  have hx0 := ind_scalar_root0 k X r φ c hc h0
+  rcases hloc (𝟙 X - c⁻¹ • φ) with h | h
+  · exfalso
+    have h2 : IsIso ((𝟙 X - c⁻¹ • φ).app ((Paths.of Q.V).obj r)) :=
+      NatIso.isIso_app_of_isIso _ _
+    rw [hx0] at h2
+    have hz : IsZero (X.at r) := by
+      rw [IsZero.iff_id_eq_zero]
+      have := IsIso.hom_inv_id (0 : X.at r ⟶ X.at r)
+      rw [zero_comp] at this
+      exact this.symm
+    have hs : Subsingleton (X.at r) := (ModuleCat.isZero_iff_subsingleton).1 hz
+    have := Module.finrank_zero_of_subsingleton (R := k) (M := X.at r)
+    omega
+  · rw [sub_sub_cancel] at h
+    exact ind_iso_smul k c h0 (c⁻¹ • φ) φ (by rw [smul_smul, mul_inv_cancel₀ h0, one_smul]) h
+
+theorem ind_local_equiv {C D : Type*} [Category C] [Category D] [Preadditive C] [Preadditive D]
+    (E : C ≌ D) [E.functor.Additive] {X : C} {Y : D} (I : E.functor.obj X ≅ Y)
+    (h : ∀ g : Y ⟶ Y, IsIso g ∨ IsIso (𝟙 Y - g)) : ∀ g : X ⟶ X, IsIso g ∨ IsIso (𝟙 X - g) := by
+  intro g
+  have key : ∀ u : X ⟶ X, IsIso (I.inv ≫ E.functor.map u ≫ I.hom) → IsIso u := by
+    intro u hu
+    have h1 : IsIso (E.functor.map u) := by
+      have : E.functor.map u = I.hom ≫ (I.inv ≫ E.functor.map u ≫ I.hom) ≫ I.inv := by simp
+      rw [this]
+      infer_instance
+    exact isIso_of_fully_faithful E.functor u
+  rcases h (I.inv ≫ E.functor.map g ≫ I.hom) with h1 | h1
+  · exact Or.inl (key g h1)
+  · right
+    apply key
+    have : I.inv ≫ E.functor.map (𝟙 X - g) ≫ I.hom = 𝟙 Y - I.inv ≫ E.functor.map g ≫ I.hom := by
+      rw [E.functor.map_sub, E.functor.map_id]
+      simp [Preadditive.sub_comp, Preadditive.comp_sub]
+    rw [this]
+    exact h1
+
+theorem ind_rf : ∀ {s : Shape} (t : OShape s), t.realize.IsReduced →
+    ∀ g : lin k t.hom ⟶ lin k t.hom, g.app ((Paths.of s.quiver.V).obj s.root) = 0 →
+      IsIso (𝟙 (lin k t.hom) - g) := by
+  intro s t
+  induction t with
+  | @node n cs ℓ ts ih =>
+    intro hT g hg
+    classical
+    obtain ⟨hB, hInc⟩ := (prop4_2 ℓ ts).1 hT
+    obtain ⟨eM0, heM0, G, hG⟩ := lin_19_aux (k := k) ts
+    have hX : ∀ i (a b : Fin (ℓ i)), a ≠ b → ∀ f : lin k (ts i a).hom ⟶ lin k (ts i b).hom,
+        f.app ((Paths.of _).obj (cs i).root) = 0 := by
+      intro i a b hab f
+      by_contra hne
+      have h3 : (∃ φ : lin k (ts i a).hom ⟶ lin k (ts i b).hom,
+          φ.app ((Paths.of _).obj (cs i).root) ≠ 0) ↔ (ts i a).Preceq (ts i b) :=
+        (prop4_1 k (ts i a) (ts i b)).out 3 1
+      exact hInc i a b hab (h3.1 ⟨f, hne⟩)
+    let g' : glue (fun i j => lin k (ts i j).hom) (fun i j => (eM0 i j).symm) ⟶
+        glue (fun i j => lin k (ts i j).hom) (fun i j => (eM0 i j).symm) := G.inv ≫ g ≫ G.hom
+    have hg' : g'.app ((Paths.of _).obj (Shape.node n cs).root) = 0 := by
+      show G.inv.app _ ≫ g.app _ ≫ G.hom.app _ = 0
+      rw [hg]
+      simp
+    have h1 := ind_glue_rf k (fun i j => lin k (ts i j).hom) (fun i j => (eM0 i j).symm)
+      (fun i a x hx => ih i a (hB i a) x hx) hX g' hg'
+    have e : 𝟙 (lin k (OShape.node ℓ ts).hom) - g = G.hom ≫ (𝟙 _ - g') ≫ G.inv := by
+      simp [g', Preadditive.sub_comp, Preadditive.comp_sub]
+    rw [e]
+    infer_instance
+
+theorem ind_local_shape {s : Shape} (t : OShape s) (hT : t.realize.IsReduced) :
+    ∀ g : lin k t.hom ⟶ lin k t.hom, IsIso g ∨ IsIso (𝟙 (lin k t.hom) - g) :=
+  ind_local_of_rf k (lin k t.hom) s.root (lin_root_finrank k t.realize) (ind_rf k t hT)
+
+theorem ind_local_RTree (Q : RTree) (T : RTreeOver Q) (hT : T.IsReduced) :
+    ∀ g : lin k T.f ⟶ lin k T.f, IsIso g ∨ IsIso (𝟙 (lin k T.f) - g) := by
+  obtain ⟨s, ⟨e⟩⟩ := lemma2_10 Q
+  obtain ⟨t, ⟨F⟩⟩ := lemma2_12 s (T.transport e)
+  have hT' : t.realize.IsReduced :=
+    (isReduced_of_iso F).1 ((transport_isReduced e T).2 hT)
+  obtain ⟨E, hE⟩ := pushforward_equivalence k e
+  obtain ⟨A1⟩ := transport_lin k e T
+  obtain ⟨A2⟩ := lin_of_iso k F
+  obtain ⟨A3⟩ := hE (lin k T.f)
+  haveI : E.functor.Additive := Functor.additive_of_preserves_binary_products _
+  exact ind_local_equiv E (Y := lin k t.hom) (A3 ≪≫ A1.symm ≪≫ A2) (ind_local_shape k t hT')
+
 /-- Theorem 4.6 (p. 13), first step of the source proof. For reduced `T`, an endomorphism of `k_T`
 that is nonzero at the root is invertible. So the maps that are zero at the root form the unique
 maximal ideal of `End(k_T)`. **Gap (proof gap).** The source proof uses a false step, refuted by
@@ -405,8 +762,8 @@ maximal ideal of `End(k_T)`. **Gap (proof gap).** The source proof uses a false 
 proof: induction on the shape with `lemma2_19`, Propositions 4.1 and 4.2, and
 `isIso_one_sub_of_ideal` for the ideal of maps that are zero at the root. -/
 theorem theorem4_6_local (Q : RTree) (T : RTreeOver Q) (hT : T.IsReduced)
-    (φ : lin k T.f ⟶ lin k T.f) (hφ : φ.app ((Paths.of Q.Q.V).obj Q.root) ≠ 0) : IsIso φ := by
-  sorry
+    (φ : lin k T.f ⟶ lin k T.f) (hφ : φ.app ((Paths.of Q.Q.V).obj Q.root) ≠ 0) : IsIso φ :=
+  ind_iso_of_local k (lin k T.f) Q.root (lin_root_finrank k T) (ind_local_RTree k Q T hT) φ hφ
 
 /-- Theorem 4.6 (p. 13). `k_T` is indecomposable exactly when `T` is reduced. Source proof: the
 maps zero at the root form the unique maximal ideal of `End(k_T)`, so `End(k_T)` is local; then

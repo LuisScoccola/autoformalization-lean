@@ -316,6 +316,200 @@ theorem prop5_1_counterexample : ¬ Alg1Correct k false := by
     (show (1 : Fin 3) ≠ 0 by decide) (show (2 : Fin 3) ≠ 0 by decide)
     (show (1 : Fin 3) ≠ 2 by decide)
 
+theorem alg_p51_level_lt (P : FinQuiver) (v : P.V) : P.level v < Fintype.card P.V := by
+  by_cases hne : {n | P.IsSink (P.next^[n] v)}.Nonempty
+  · have hsink : P.IsSink (P.next^[P.level v] v) := Nat.sInf_mem hne
+    by_contra hge
+    have hge' : Fintype.card P.V ≤ P.level v := not_lt.1 hge
+    have key : ∀ a b : ℕ, a < b → b ≤ P.level v → P.next^[a] v = P.next^[b] v → False := by
+      intro a b hab hb heq
+      have hper : P.next^[a + (P.level v - b) + (b - a)] v = P.next^[a + (P.level v - b)] v := by
+        rw [show a + (P.level v - b) + (b - a) = (P.level v - b) + b by omega,
+          Function.iterate_add_apply, ← heq, ← Function.iterate_add_apply, add_comm]
+      rw [show a + (P.level v - b) + (b - a) = P.level v by omega] at hper
+      rw [hper] at hsink
+      have := Nat.sInf_le (s := {n | P.IsSink (P.next^[n] v)}) hsink
+      change P.level v ≤ a + (P.level v - b) at this
+      omega
+    obtain ⟨i, j, hij, heq⟩ := Fintype.exists_ne_map_eq_of_card_lt
+      (fun x : Fin (P.level v + 1) => P.next^[x.1] v) (by simp; omega)
+    have hij' : (i : ℕ) ≠ j := fun h => hij (Fin.ext h)
+    rcases lt_or_gt_of_ne hij' with h | h
+    · exact key i j h (by omega) heq
+    · exact key j i h (by omega) heq.symm
+  · have : {n | P.IsSink (P.next^[n] v)} = ∅ := Set.not_nonempty_iff_eq_empty.1 hne
+    have h0 : P.level v = 0 := by
+      unfold FinQuiver.level
+      rw [this]
+      exact Nat.sInf_empty
+    rw [h0]
+    exact Fintype.card_pos_iff.2 ⟨v⟩
+
+
+theorem alg_p51_next_eq (Q : RTree) {e : Q.Q.E} : Q.Q.next (Q.Q.src e) = Q.Q.tgt e := by
+  classical
+  have h : ∃ e', Q.Q.src e' = Q.Q.src e := ⟨e, rfl⟩
+  unfold FinQuiver.next
+  rw [dif_pos h]
+  exact congrArg Q.Q.tgt (Q.src_injective h.choose_spec)
+
+theorem alg_p51_next_root (Q : RTree) : Q.Q.next Q.root = Q.root := by
+  classical
+  unfold FinQuiver.next
+  rw [dif_neg]
+  rintro ⟨e, he⟩
+  exact (Q.root_spec Q.root).2 rfl e he
+
+theorem alg_p51_reach (Q : RTree) (v : Q.Q.V) : ∃ n, Q.Q.next^[n] v = Q.root := by
+  have key : ∀ e : Q.Q.E, (∃ n, Q.Q.next^[n] (Q.Q.src e) = Q.root) ↔
+      ∃ n, Q.Q.next^[n] (Q.Q.tgt e) = Q.root := by
+    intro e
+    constructor
+    · rintro ⟨n, hn⟩
+      cases n with
+      | zero => exact absurd (show Q.Q.src e = Q.root from hn) ((Q.root_spec Q.root).2 rfl e)
+      | succ n =>
+        refine ⟨n, ?_⟩
+        rw [Function.iterate_succ_apply, alg_p51_next_eq] at hn
+        exact hn
+    · rintro ⟨n, hn⟩
+      refine ⟨n + 1, ?_⟩
+      rw [Function.iterate_succ_apply, alg_p51_next_eq]
+      exact hn
+  have hS : ∀ u w, (SimpleGraph.fromRel Q.Q.Adj).Adj u w →
+      ((∃ n, Q.Q.next^[n] u = Q.root) ↔ ∃ n, Q.Q.next^[n] w = Q.root) := by
+    intro u w h
+    rw [SimpleGraph.fromRel_adj] at h
+    rcases h.2 with ⟨e, rfl, rfl⟩ | ⟨e, rfl, rfl⟩
+    · exact key e
+    · exact (key e).symm
+  have hr : ∀ {u w}, (SimpleGraph.fromRel Q.Q.Adj).Reachable u w →
+      ((∃ n, Q.Q.next^[n] u = Q.root) ↔ ∃ n, Q.Q.next^[n] w = Q.root) := by
+    intro u w ⟨p⟩
+    induction p with
+    | nil => exact Iff.rfl
+    | cons h p ih => exact (hS _ _ h).trans ih
+  exact (hr (Q.isTree.1.preconnected v Q.root)).2 ⟨0, rfl⟩
+
+theorem alg_p51_level_root (Q : RTree) : Q.Q.level Q.root = 0 := by
+  unfold FinQuiver.level
+  apply Nat.sInf_eq_zero.2
+  exact Or.inl ((Q.root_spec _).2 rfl)
+
+theorem alg_p51_level_spec (Q : RTree) (v : Q.Q.V) :
+    Q.Q.next^[Q.Q.level v] v = Q.root ∧ ∀ n, Q.Q.next^[n] v = Q.root → Q.Q.level v ≤ n := by
+  obtain ⟨n, hn⟩ := alg_p51_reach Q v
+  have hne : {n | Q.Q.IsSink (Q.Q.next^[n] v)}.Nonempty := ⟨n, (Q.root_spec _).2 hn⟩
+  exact ⟨(Q.root_spec _).1 (Nat.sInf_mem hne), fun m hm => Nat.sInf_le ((Q.root_spec _).2 hm)⟩
+
+theorem alg_p51_level_next (Q : RTree) (v : Q.Q.V) :
+    Q.Q.level (Q.Q.next v) = Q.Q.level v - 1 := by
+  by_cases hv : v = Q.root
+  · subst hv; rw [alg_p51_next_root, alg_p51_level_root]
+  · have h1 := alg_p51_level_spec Q (Q.Q.next v)
+    have h2 := alg_p51_level_spec Q v
+    have h3 : Q.Q.level v ≤ Q.Q.level (Q.Q.next v) + 1 := by
+      apply h2.2
+      rw [Function.iterate_succ_apply]; exact h1.1
+    obtain ⟨n, hn⟩ : ∃ n, Q.Q.level v = n + 1 := by
+      cases h : Q.Q.level v with
+      | zero => rw [h] at h2; exact absurd h2.1 hv
+      | succ n => exact ⟨n, rfl⟩
+    have h4 : Q.Q.level (Q.Q.next v) ≤ n := by
+      apply h1.2
+      rw [← Function.iterate_succ_apply]; rw [hn] at h2; exact h2.1
+    omega
+
+
+
+theorem alg_p51_aux_mono (fix : Bool) {Q : FinQuiver} (T : QuivOver Q) :
+    ∀ n x y, alg1RelAux fix T n x y → alg1RelAux fix T (n + 1) x y := by
+  intro n
+  induction n with
+  | zero => intro x y h; rw [alg1RelAux] at h; exact h.elim
+  | succ n ih =>
+    intro x y h
+    rw [alg1RelAux] at h ⊢
+    obtain ⟨h1, h2, h3⟩ := h
+    refine ⟨h1, h2, fun p hp => ?_⟩
+    obtain ⟨q, hq, hpq⟩ := h3 p hp
+    exact ⟨q, hq, ih p q hpq⟩
+
+theorem alg_p51_aux_stab (fix : Bool) {Q : FinQuiver} (T : QuivOver Q)
+    (hlev : ∀ x p, p ∈ T.T.predV x → T.T.level p = T.T.level x + 1)
+    (hlt : ∀ v, T.T.level v < Fintype.card T.T.V) :
+    ∀ n x y, Fintype.card T.T.V ≤ T.T.level x + n →
+      alg1RelAux fix T (n + 1) x y → alg1RelAux fix T n x y := by
+  intro n
+  induction n with
+  | zero => intro x y h; have := hlt x; omega
+  | succ n ih =>
+    intro x y hn h
+    rw [alg1RelAux] at h ⊢
+    obtain ⟨h1, h2, h3⟩ := h
+    refine ⟨h1, h2, fun p hp => ?_⟩
+    obtain ⟨q, hq, hpq⟩ := h3 p hp
+    have := hlev x p hp
+    exact ⟨q, hq, ih p q (by omega) hpq⟩
+
+theorem alg_p51_rel_unfold (fix : Bool) {Q : FinQuiver} (T : QuivOver Q)
+    (hlev : ∀ x p, p ∈ T.T.predV x → T.T.level p = T.T.level x + 1)
+    (hlt : ∀ v, T.T.level v < Fintype.card T.T.V) (x y : T.T.V) :
+    alg1Rel fix T x y ↔ T.T.level x = T.T.level y ∧ (fix = true → T.f.v x = T.f.v y) ∧
+      ∀ p ∈ T.T.predV x, ∃ q ∈ T.T.predV y, alg1Rel fix T p q := by
+  constructor
+  · intro h
+    unfold alg1Rel at h
+    rw [alg1RelAux] at h
+    obtain ⟨h1, h2, h3⟩ := h
+    refine ⟨h1, h2, fun p hp => ?_⟩
+    obtain ⟨q, hq, hpq⟩ := h3 p hp
+    exact ⟨q, hq, alg_p51_aux_mono fix T _ p q hpq⟩
+  · rintro ⟨h1, h2, h3⟩
+    unfold alg1Rel
+    apply alg_p51_aux_stab fix T hlev hlt _ x y (by omega)
+    rw [alg1RelAux]
+    exact ⟨h1, h2, h3⟩
+
+theorem alg_p51_rel_refl (fix : Bool) {Q : FinQuiver} (T : QuivOver Q)
+    (hlev : ∀ x p, p ∈ T.T.predV x → T.T.level p = T.T.level x + 1)
+    (hlt : ∀ v, T.T.level v < Fintype.card T.T.V) (x : T.T.V) : alg1Rel fix T x x := by
+  have key : ∀ m x, Fintype.card T.T.V - T.T.level x = m → alg1Rel fix T x x := by
+    intro m
+    induction m using Nat.strong_induction_on with
+    | _ m ih =>
+      intro x hm
+      rw [alg_p51_rel_unfold fix T hlev hlt]
+      refine ⟨rfl, fun _ => rfl, fun p hp => ⟨p, hp, ih _ ?_ p rfl⟩⟩
+      have := hlev x p hp
+      have := hlt x
+      have := hlt p
+      omega
+  exact key _ x rfl
+
+theorem alg_p51_rel_trans (fix : Bool) {Q : FinQuiver} (T : QuivOver Q)
+    (hlev : ∀ x p, p ∈ T.T.predV x → T.T.level p = T.T.level x + 1)
+    (hlt : ∀ v, T.T.level v < Fintype.card T.T.V) {x y z : T.T.V}
+    (hxy : alg1Rel fix T x y) (hyz : alg1Rel fix T y z) : alg1Rel fix T x z := by
+  have key : ∀ m x y z, Fintype.card T.T.V - T.T.level x = m → alg1Rel fix T x y →
+      alg1Rel fix T y z → alg1Rel fix T x z := by
+    intro m
+    induction m using Nat.strong_induction_on with
+    | _ m ih =>
+      intro x y z hm hxy hyz
+      rw [alg_p51_rel_unfold fix T hlev hlt] at hxy hyz ⊢
+      obtain ⟨a1, a2, a3⟩ := hxy
+      obtain ⟨b1, b2, b3⟩ := hyz
+      refine ⟨a1.trans b1, fun h => (a2 h).trans (b2 h), fun p hp => ?_⟩
+      obtain ⟨q, hq, hpq⟩ := a3 p hp
+      obtain ⟨r, hr, hqr⟩ := b3 q hq
+      refine ⟨r, hr, ih _ ?_ p q r rfl hpq hqr⟩
+      have := hlev x p hp
+      have := hlt x
+      have := hlt p
+      omega
+  exact key _ x y z rfl hxy hyz
+
 /-- Proposition 5.1 (p. 14), correctness, corrected: line 9 also checks `f_T(x) = f_T(y)`.
 Proof: the invariant of the source proof, with Propositions 4.2 and 4.3 and Theorem 4.6. -/
 theorem prop5_1 : Alg1Correct k true := by
