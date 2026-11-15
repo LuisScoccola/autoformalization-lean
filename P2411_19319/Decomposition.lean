@@ -366,11 +366,78 @@ theorem lemma4_5 (Q : RTree) (T : RTreeOver Q) (hT : ¬ T.IsReduced) :
       Nonempty (lin k T.f ≅ lin k T'.f ⊞ N) := by
   sorry
 
+private theorem dec_local_indec {C : Type*} [Category C] [Preadditive C] [HasBinaryBiproducts C]
+    (X : C) (hX : ¬ IsZero X) (h : ∀ g : X ⟶ X, IsIso g ∨ IsIso (𝟙 X - g)) :
+    Indecomposable X := by
+  refine ⟨hX, fun Y Z e => ?_⟩
+  have hab : (e.hom ≫ (biprod.fst ≫ biprod.inl) ≫ e.inv) +
+      (e.hom ≫ (biprod.snd ≫ biprod.inr) ≫ e.inv) = 𝟙 X := by
+    rw [← Preadditive.comp_add, ← Preadditive.add_comp, biprod.total, Category.id_comp,
+      e.hom_inv_id]
+  have hab0 : (e.hom ≫ (biprod.fst ≫ biprod.inl) ≫ e.inv) ≫
+      (e.hom ≫ (biprod.snd ≫ biprod.inr) ≫ e.inv) = 0 := by
+    simp
+  have hba0 : (e.hom ≫ (biprod.snd ≫ biprod.inr) ≫ e.inv) ≫
+      (e.hom ≫ (biprod.fst ≫ biprod.inl) ≫ e.inv) = 0 := by
+    simp
+  have hb : (e.hom ≫ (biprod.snd ≫ biprod.inr) ≫ e.inv) =
+      𝟙 X - (e.hom ≫ (biprod.fst ≫ biprod.inl) ≫ e.inv) := eq_sub_of_add_eq' hab
+  rcases h (e.hom ≫ (biprod.fst ≫ biprod.inl) ≫ e.inv) with h1 | h1
+  · right
+    have h0 : (e.hom ≫ (biprod.snd ≫ biprod.inr) ≫ e.inv) = 0 := zero_of_epi_comp _ hab0
+    have h2 : (biprod.snd ≫ biprod.inr : Y ⊞ Z ⟶ Y ⊞ Z) = 0 := by
+      have := congrArg (fun m => e.inv ≫ m ≫ e.hom) h0
+      simpa using this
+    rw [IsZero.iff_id_eq_zero]
+    have : 𝟙 Z = biprod.inr ≫ (biprod.snd ≫ biprod.inr : Y ⊞ Z ⟶ Y ⊞ Z) ≫ biprod.snd := by simp
+    rw [this, h2]; simp
+  · left
+    rw [← hb] at h1
+    have h0 : (e.hom ≫ (biprod.fst ≫ biprod.inl) ≫ e.inv) = 0 := zero_of_epi_comp _ hba0
+    have h2 : (biprod.fst ≫ biprod.inl : Y ⊞ Z ⟶ Y ⊞ Z) = 0 := by
+      have := congrArg (fun m => e.inv ≫ m ≫ e.hom) h0
+      simpa using this
+    rw [IsZero.iff_id_eq_zero]
+    have : 𝟙 Y = biprod.inl ≫ (biprod.fst ≫ biprod.inl : Y ⊞ Z ⟶ Y ⊞ Z) ≫ biprod.fst := by simp
+    rw [this, h2]; simp
+
+private theorem dec_push_ne {T Q : FinQuiver} (f : FinQuiver.Hom T Q) (V : QRep k T) (y : T.V)
+    (hV : ¬ IsZero (V.at y)) : ¬ IsZero ((pushforward f V).at (f.v y)) := by
+  intro h
+  have hz : IsZero (⨁ fun z : {z : T.V // f.v z = f.v y} => V.at z.1) := h
+  have : Mono (biproduct.ι (fun z : {z : T.V // f.v z = f.v y} => V.at z.1) ⟨y, rfl⟩) :=
+    inferInstance
+  exact hV (hz.of_mono (biproduct.ι (fun z : {z : T.V // f.v z = f.v y} => V.at z.1) ⟨y, rfl⟩))
+
+private theorem dec_lin_ne {T Q : FinQuiver} (f : FinQuiver.Hom T Q) (y : T.V) :
+    ¬ IsZero ((lin k f).at (f.v y)) := by
+  refine dec_push_ne k f (QRep.const k T) y ?_
+  intro h
+  have h1 : Subsingleton k := (ModuleCat.isZero_iff_subsingleton).1 h
+  exact not_subsingleton k h1
+
+private theorem dec_zero_at {Q : FinQuiver} {X : QRep k Q} (hX : IsZero X) (x : Q.V) :
+    IsZero (X.at x) := by
+  rw [IsZero.iff_id_eq_zero] at hX ⊢
+  have := congrArg (fun f => f.app ((Paths.of Q.V).obj x)) hX
+  simpa using this
+
 /-- Theorem 4.6 (p. 13). `k_T` is indecomposable exactly when `T` is reduced. Source proof: the
 maps zero at the root form the unique maximal ideal of `End(k_T)`, so `End(k_T)` is local; then
 [Assem–Simson–Skowroński, Corollary I.4.8(a)]. Uses Proposition 4.1 and Lemma 4.5. -/
 theorem theorem4_6 (Q : RTree) (T : RTreeOver Q) : Indecomposable (lin k T.f) ↔ T.IsReduced := by
-  sorry
+  constructor
+  · intro hI
+    by_contra hT
+    obtain ⟨T', N, hN, ⟨e⟩⟩ := lemma4_5 k Q T hT
+    obtain ⟨x, T'', _, ⟨eN⟩⟩ := hN
+    rcases hI.2 _ _ e with h | h
+    · exact dec_lin_ne k T'.f T'.T.root (dec_zero_at k h _)
+    · have h1 : ¬ IsZero (pushforward (Q.belowι x) (lin k T''.f)) := fun hz =>
+        dec_push_ne k (Q.belowι x) (lin k T''.f) (T''.f.v T''.T.root)
+          (dec_lin_ne k T''.f T''.T.root) (dec_zero_at k hz _)
+      exact h1 (h.of_iso eN.symm)
+  · sorry
 
 /-- Theorem B (p. 3). Every rooted tree module over a rooted tree quiver `Q` is a finite direct sum
 of reduced rooted tree modules. Proof uses Lemma 2.24, Lemma 4.5 and induction on the size. -/

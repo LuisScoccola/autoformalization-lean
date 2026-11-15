@@ -789,12 +789,434 @@ def alg3Hom : FinQuiver.Hom F.alg3Quiver Q.Q where
 /-- Algorithm 3 (p. 16). The output `(T, f_T)`. -/
 def alg3Output : QuivOver Q.Q := ⟨F.alg3Quiver, F.alg3Hom⟩
 
+theorem alg_le_level (Q : RTree) {a x : Q.Q.V} (h : Q.Q.Le a x) :
+    Q.Q.level x ≤ Q.Q.level a := by
+  obtain ⟨n, rfl⟩ := alg_le_iter Q h
+  rw [alg_level_iter]; omega
+
+theorem alg_anc_le (Q : RTree) {a x : Q.Q.V} (h : Q.Q.Le a x) : Q.anc a (Q.Q.level x) = x := by
+  rw [alg_anc_mono Q h _ le_rfl, alg_anc_eq, Nat.sub_self]
+  rfl
+
+theorem alg_le_next (Q : RTree) (b : Q.Q.V) : Q.Q.Le b (Q.Q.next b) := by
+  by_cases hb : b = Q.root
+  · subst hb; rw [alg_next_root]; exact ⟨Quiver.Path.nil⟩
+  · obtain ⟨e, he⟩ := Q.exists_outEdge b hb
+    exact ⟨Quiver.Path.nil.cons ⟨e, he, by rw [← he, alg_next_eq]⟩⟩
+
+theorem alg_le_next_iter (Q : RTree) (a : Q.Q.V) : ∀ n, Q.Q.Le a (Q.Q.next^[n] a)
+  | 0 => ⟨Quiver.Path.nil⟩
+  | n + 1 => by
+    rw [Function.iterate_succ_apply']
+    exact Q.Q.le_trans' (alg_le_next_iter Q a n) (alg_le_next Q _)
+
+theorem alg_le_of_anc (Q : RTree) {a x : Q.Q.V} (h : Q.anc a (Q.Q.level x) = x) :
+    Q.Q.Le a x := by
+  rw [← h, alg_anc_eq]; exact alg_le_next_iter Q a _
+
+theorem alg_joined_const {X Y : Type} [TopologicalSpace X] [TopologicalSpace Y]
+    [DiscreteTopology Y] (f : X → Y) (hf : Continuous f) {a b : X} (h : Joined a b) :
+    f a = f b := by
+  obtain ⟨p⟩ := h
+  have h2 := (hf.comp p.continuous).isConst_of_preconnectedSpace (0 : unitInterval) 1
+  exact (congrArg f p.source.symm).trans (h2.trans (congrArg f p.target))
+
+theorem alg_pi0_joined (X : TopCat.{0}) (a b : X) (h : Joined a b) :
+    (SSet.π₀.mk (TopCat.toSSetObj₀Equiv.symm a) : (TopCat.toSSet.obj X).π₀) =
+      SSet.π₀.mk (TopCat.toSSetObj₀Equiv.symm b) := by
+  obtain ⟨p⟩ := h
+  exact SSet.π₀.sound (TopCat.toSSetObjEdgeEquiv.symm (TopCat.pathEquiv.symm p))
+
+theorem alg_edge_reach {Q : RTree} (F : QFiltration Q) (ℓ : ℕ) (e : F.G.edgeSet)
+    (h : ℓ ≤ Q.Q.level (F.hE e))
+    (h1 : ℓ ≤ Q.Q.level (F.hV (Quot.out (e.1 : Sym2 F.V)).1))
+    (h2 : ℓ ≤ Q.Q.level (F.hV (Quot.out (e.1 : Sym2 F.V)).2)) :
+    (F.upGraph ℓ).Reachable ⟨(Quot.out (e.1 : Sym2 F.V)).1, h1⟩
+      ⟨(Quot.out (e.1 : Sym2 F.V)).2, h2⟩ := by
+  by_cases hne : (Quot.out (e.1 : Sym2 F.V)).1 = (Quot.out (e.1 : Sym2 F.V)).2
+  · have : (⟨(Quot.out (e.1 : Sym2 F.V)).1, h1⟩ : {v : F.V // ℓ ≤ Q.Q.level (F.hV v)}) =
+        ⟨(Quot.out (e.1 : Sym2 F.V)).2, h2⟩ := Subtype.ext hne
+    rw [this]
+  · have hm : s((Quot.out (e.1 : Sym2 F.V)).1, (Quot.out (e.1 : Sym2 F.V)).2) ∈ F.G.edgeSet := by
+      rw [Sym2.mk_fst_out_snd_out]; exact e.2
+    apply SimpleGraph.Adj.reachable
+    simp only [QFiltration.upGraph, SimpleGraph.fromRel_adj]
+    refine ⟨fun h' => hne (by simpa using congrArg Subtype.val h'), Or.inl ⟨F.G.mem_edgeSet.1 hm, ?_⟩⟩
+    exact le_of_le_of_eq h (congrArg (fun e' => Q.Q.level (F.hE e'))
+      (Subtype.ext (Sym2.mk_fst_out_snd_out e.1).symm))
+
+theorem alg_I_joined (s t : unitInterval) : Joined s t := by
+  have : PathConnectedSpace unitInterval :=
+    isPathConnected_iff_pathConnectedSpace.1 ((convex_Icc (0:ℝ) 1).isPathConnected ⟨0, by simp⟩)
+  exact PathConnectedSpace.joined s t
+
+theorem alg_vtx_joined_edge {Q : RTree} (F : QFiltration Q) (x : Q.Q.V) (e : F.subE x) :
+    Joined (Quot.mk (F.glueRel x) (Sum.inl ⟨(Quot.out (e.1.1 : Sym2 F.V)).1,
+        Q.Q.le_trans' (F.le e.1 _ (Sym2.out_fst_mem _)) e.2⟩) : F.SubSpace x)
+      (Quot.mk (F.glueRel x) (Sum.inl ⟨(Quot.out (e.1.1 : Sym2 F.V)).2,
+        Q.Q.le_trans' (F.le e.1 _ (Sym2.out_snd_mem _)) e.2⟩)) := by
+  have hc : Continuous (fun t : unitInterval =>
+      (Quot.mk (F.glueRel x) (Sum.inr (e, t)) : F.SubSpace x)) := by
+    apply continuous_quot_mk.comp
+    exact continuous_inr.comp (continuous_const.prodMk continuous_id)
+  have h0 : (Quot.mk (F.glueRel x) (Sum.inr (e, (0 : unitInterval))) : F.SubSpace x) =
+      Quot.mk (F.glueRel x) (Sum.inl ⟨(Quot.out (e.1.1 : Sym2 F.V)).1,
+        Q.Q.le_trans' (F.le e.1 _ (Sym2.out_fst_mem _)) e.2⟩) :=
+    Quot.sound ⟨e, 0, _, rfl, rfl, Or.inl ⟨rfl, rfl⟩⟩
+  have h1 : (Quot.mk (F.glueRel x) (Sum.inr (e, (1 : unitInterval))) : F.SubSpace x) =
+      Quot.mk (F.glueRel x) (Sum.inl ⟨(Quot.out (e.1.1 : Sym2 F.V)).2,
+        Q.Q.le_trans' (F.le e.1 _ (Sym2.out_snd_mem _)) e.2⟩) :=
+    Quot.sound ⟨e, 1, _, rfl, rfl, Or.inr ⟨rfl, rfl⟩⟩
+  have hj := Joined.map (alg_I_joined 0 1) hc
+  rw [h0, h1] at hj
+  exact hj
+
+
+theorem alg_edge_joined {Q : RTree} (F : QFiltration Q) (x : Q.Q.V) (e : F.subE x)
+    (t : unitInterval) :
+    Joined (Quot.mk (F.glueRel x) (Sum.inr (e, t)) : F.SubSpace x)
+      (Quot.mk (F.glueRel x) (Sum.inl ⟨(Quot.out (e.1.1 : Sym2 F.V)).1,
+        Q.Q.le_trans' (F.le e.1 _ (Sym2.out_fst_mem _)) e.2⟩)) := by
+  have hc : Continuous (fun t : unitInterval =>
+      (Quot.mk (F.glueRel x) (Sum.inr (e, t)) : F.SubSpace x)) := by
+    apply continuous_quot_mk.comp
+    exact continuous_inr.comp (continuous_const.prodMk continuous_id)
+  have h0 : (Quot.mk (F.glueRel x) (Sum.inr (e, (0 : unitInterval))) : F.SubSpace x) =
+      Quot.mk (F.glueRel x) (Sum.inl ⟨(Quot.out (e.1.1 : Sym2 F.V)).1,
+        Q.Q.le_trans' (F.le e.1 _ (Sym2.out_fst_mem _)) e.2⟩) :=
+    Quot.sound ⟨e, 0, _, rfl, rfl, Or.inl ⟨rfl, rfl⟩⟩
+  have hj := Joined.map (alg_I_joined t 0) hc
+  rw [h0] at hj
+  exact hj
+
+theorem alg_adj_edge {Q : RTree} (F : QFiltration Q) (ℓ : ℕ)
+    {a b : {v : F.V // ℓ ≤ Q.Q.level (F.hV v)}} (h : (F.upGraph ℓ).Adj a b) :
+    ∃ e : F.G.edgeSet, (e.1 : Sym2 F.V) = s(a.1, b.1) ∧ ℓ ≤ Q.Q.level (F.hE e) := by
+  simp only [QFiltration.upGraph, SimpleGraph.fromRel_adj] at h
+  obtain ⟨_, hr⟩ := h
+  rcases hr with ⟨hadj, hl⟩ | ⟨hadj, hl⟩
+  · exact ⟨⟨s(a.1, b.1), F.G.mem_edgeSet.2 hadj⟩, rfl, hl⟩
+  · have hab : F.G.Adj a.1 b.1 := hadj.symm
+    refine ⟨⟨s(a.1, b.1), F.G.mem_edgeSet.2 hab⟩, rfl, ?_⟩
+    have : (⟨s(a.1, b.1), F.G.mem_edgeSet.2 hab⟩ : F.G.edgeSet) =
+        ⟨s(b.1, a.1), F.G.mem_edgeSet.2 hadj⟩ := Subtype.ext Sym2.eq_swap
+    rw [this]; exact hl
+
+theorem alg_joined_step {Q : RTree} (F : QFiltration Q) (x : Q.Q.V) (ℓ : ℕ)
+    (hl : Q.Q.level x = ℓ) {a b : {v : F.V // ℓ ≤ Q.Q.level (F.hV v)}}
+    (h : (F.upGraph ℓ).Adj a b) (ha : Q.Q.Le (F.hV a.1) x) :
+    ∃ hb : Q.Q.Le (F.hV b.1) x,
+      Joined (Quot.mk (F.glueRel x) (Sum.inl ⟨a.1, ha⟩) : F.SubSpace x)
+        (Quot.mk (F.glueRel x) (Sum.inl ⟨b.1, hb⟩)) := by
+  obtain ⟨e, he, hle⟩ := alg_adj_edge F ℓ h
+  have hax : Q.anc (F.hV a.1) ℓ = x := by subst hl; exact alg_anc_le Q ha
+  have ha1 : a.1 ∈ (e.1 : Sym2 F.V) := by rw [he]; exact Sym2.mem_mk_left _ _
+  have hb1 : b.1 ∈ (e.1 : Sym2 F.V) := by rw [he]; exact Sym2.mem_mk_right _ _
+  have hex : Q.Q.Le (F.hE e) x := by
+    apply alg_le_of_anc Q
+    rw [hl, ← alg_anc_edge Q F ℓ e a.1 ha1 hle]; exact hax
+  have hb : Q.Q.Le (F.hV b.1) x := Q.Q.le_trans' (F.le e b.1 hb1) hex
+  refine ⟨hb, ?_⟩
+  have hj := alg_vtx_joined_edge F x (⟨e, hex⟩ : F.subE x)
+  have hq : s((Quot.out (e.1 : Sym2 F.V)).1, (Quot.out (e.1 : Sym2 F.V)).2) = s(a.1, b.1) :=
+    (Sym2.mk_fst_out_snd_out e.1).trans he
+  have key : ∀ (p q : F.V) (hp : Q.Q.Le (F.hV p) x) (hq : Q.Q.Le (F.hV q) x), p = a.1 → q = b.1 →
+      Joined (Quot.mk (F.glueRel x) (Sum.inl ⟨p, hp⟩) : F.SubSpace x)
+        (Quot.mk (F.glueRel x) (Sum.inl ⟨q, hq⟩)) →
+      Joined (Quot.mk (F.glueRel x) (Sum.inl ⟨a.1, ha⟩) : F.SubSpace x)
+        (Quot.mk (F.glueRel x) (Sum.inl ⟨b.1, hb⟩)) := by
+    rintro p q hp hq rfl rfl h
+    exact h
+  rcases Sym2.eq_iff.1 hq with ⟨h1, h2⟩ | ⟨h1, h2⟩
+  · exact key _ _ _ _ h1 h2 hj
+  · exact (key _ _ _ _ h2 h1 hj.symm)
+
+theorem alg_joined_reach {Q : RTree} (F : QFiltration Q) (x : Q.Q.V) (ℓ : ℕ)
+    (hl : Q.Q.level x = ℓ) {a b : {v : F.V // ℓ ≤ Q.Q.level (F.hV v)}}
+    (hab : (F.upGraph ℓ).Reachable a b) (ha : Q.Q.Le (F.hV a.1) x) :
+    ∃ hb : Q.Q.Le (F.hV b.1) x,
+      Joined (Quot.mk (F.glueRel x) (Sum.inl ⟨a.1, ha⟩) : F.SubSpace x)
+        (Quot.mk (F.glueRel x) (Sum.inl ⟨b.1, hb⟩)) := by
+  obtain ⟨p⟩ := hab
+  revert ha
+  induction p with
+  | nil => intro ha; exact ⟨ha, Joined.refl _⟩
+  | cons hadj p ih =>
+    intro ha
+    obtain ⟨hb, j1⟩ := alg_joined_step F x ℓ hl hadj ha
+    obtain ⟨hc, j2⟩ := ih hb
+    exact ⟨hc, j1.trans j2⟩
+
+theorem alg_heq_cc {Q : RTree} (F : QFiltration Q) (L n : ℕ) (hLn : L = n)
+    (a : {v : F.V // L ≤ Q.Q.level (F.hV v)}) (c : (F.upGraph n).ConnectedComponent)
+    (h : ∀ ha : n ≤ Q.Q.level (F.hV a.1), (F.upGraph n).connectedComponentMk ⟨a.1, ha⟩ = c) :
+    HEq ((F.upGraph L).connectedComponentMk a) c := by
+  subst hLn
+  exact heq_of_eq (h a.2)
+
+
+theorem alg_sink2 {Q : RTree} (F : QFiltration Q) (x : F.alg3Quiver.V) :
+    F.alg3Quiver.IsSink x ↔ (x.1 : ℕ) = 0 := by
+  constructor
+  · intro h
+    by_contra hne
+    obtain ⟨⟨v, hv⟩, c⟩ := x
+    cases v with
+    | zero => exact hne rfl
+    | succ i =>
+      exact h ⟨⟨i, by omega⟩, c⟩ rfl
+  · intro h e he
+    have h1 : ((F.alg3Quiver.src e).1 : ℕ) = e.1.val + 1 := rfl
+    rw [he] at h1
+    omega
+
+theorem alg_srcinj2 {Q : RTree} (F : QFiltration Q) (e e' : F.alg3Quiver.E)
+    (h : F.alg3Quiver.src e = F.alg3Quiver.src e') : e = e' := by
+  obtain ⟨ℓ, c⟩ := e
+  obtain ⟨ℓ', c'⟩ := e'
+  obtain ⟨h1, h2⟩ := Sigma.mk.inj h
+  have h3 : (ℓ : ℕ) + 1 = (ℓ' : ℕ) + 1 := congrArg Fin.val h1
+  have hl : ℓ = ℓ' := Fin.ext (by omega)
+  subst hl
+  have := eq_of_heq h2
+  subst this
+  rfl
+
+theorem alg_vroot2 {Q : RTree} (F : QFiltration Q) (v : F.alg3VType) :
+    F.alg3Vmap v = Q.root ↔ (v.1 : ℕ) = 0 := by
+  have hl : Q.Q.level (F.alg3Vmap v) = (v.1 : ℕ) :=
+    alg_level_anc Q (F.hV (Quot.out v.2).1) v.1 (Quot.out v.2).2
+  constructor
+  · intro h
+    rw [h, alg_level_root] at hl
+    exact hl.symm
+  · intro h
+    have h2 := (alg_level_spec Q (F.alg3Vmap v)).1
+    rw [hl, h] at h2
+    exact h2
+
+theorem alg_alg3_forest {Q : RTree} (F : QFiltration Q) : F.alg3Output.IsForest := by
+  intro v
+  constructor
+  · intro h e he
+    exact (alg_sink2 F v).2 ((alg_vroot2 F v).1 h) e he
+  · intro h
+    obtain ⟨⟨i, hi⟩, c⟩ := v
+    cases i with
+    | zero => exact absurd ((alg_vroot2 F _).2 rfl) h
+    | succ j =>
+      exact ⟨⟨⟨j, by omega⟩, c⟩, rfl, fun e' he' => alg_srcinj2 F e' _ he'⟩
+
+theorem alg_g_exists {Q : RTree} (F : QFiltration Q) (x : Q.Q.V) :
+    ∃ g : (TopCat.toSSet.obj (TopCat.of (F.SubSpace x))).π₀ →
+        (F.upGraph (Q.Q.level x)).ConnectedComponent,
+      ∀ (u : F.V) (hu : Q.Q.Le (F.hV u) x),
+        g (SSet.π₀.mk ((TopCat.toSSetObj₀Equiv (X := TopCat.of (F.SubSpace x))).symm
+          (Quot.mk (F.glueRel x) (Sum.inl ⟨u, hu⟩) : F.SubSpace x))) =
+          (F.upGraph (Q.Q.level x)).connectedComponentMk ⟨u, alg_le_level Q hu⟩ := by
+  letI : TopologicalSpace (F.upGraph (Q.Q.level x)).ConnectedComponent := ⊥
+  haveI : DiscreteTopology (F.upGraph (Q.Q.level x)).ConnectedComponent := ⟨rfl⟩
+  have lv : ∀ e : F.subE x, Q.Q.level x ≤ Q.Q.level (F.hV (Quot.out (e.1.1 : Sym2 F.V)).1) :=
+    fun e => alg_le_level Q (Q.Q.le_trans' (F.le e.1 _ (Sym2.out_fst_mem _)) e.2)
+  have lv2 : ∀ e : F.subE x, Q.Q.level x ≤ Q.Q.level (F.hV (Quot.out (e.1.1 : Sym2 F.V)).2) :=
+    fun e => alg_le_level Q (Q.Q.le_trans' (F.le e.1 _ (Sym2.out_snd_mem _)) e.2)
+  let fV : F.subV x → (F.upGraph (Q.Q.level x)).ConnectedComponent :=
+    fun u => (F.upGraph (Q.Q.level x)).connectedComponentMk ⟨u.1, alg_le_level Q u.2⟩
+  let fE : F.subE x → (F.upGraph (Q.Q.level x)).ConnectedComponent :=
+    fun e => (F.upGraph (Q.Q.level x)).connectedComponentMk ⟨_, lv e⟩
+  have hrel : ∀ a b, F.glueRel x a b → Sum.elim fV (fun p : F.subE x × unitInterval => fE p.1) a =
+      Sum.elim fV (fun p : F.subE x × unitInterval => fE p.1) b := by
+    rintro a b ⟨e, t, v, rfl, rfl, h | h⟩
+    · obtain ⟨_, h2⟩ := h
+      obtain ⟨v1, hv1⟩ := v
+      simp only at h2
+      subst h2
+      rfl
+    · obtain ⟨_, h2⟩ := h
+      obtain ⟨v1, hv1⟩ := v
+      simp only at h2
+      subst h2
+      exact SimpleGraph.ConnectedComponent.sound
+        (alg_edge_reach F _ e.1 (alg_le_level Q e.2) (lv e) (lv2 e))
+  let f : F.SubSpace x → (F.upGraph (Q.Q.level x)).ConnectedComponent :=
+    Quot.lift _ hrel
+  have hf : Continuous f := by
+    refine continuous_quot_lift _ ?_
+    refine continuous_sum_dom.2 ⟨continuous_bot, ?_⟩
+    exact (continuous_bot (f := fE)).comp continuous_fst
+  have hg : ∀ ⦃x₀ x₁ : (TopCat.toSSet.obj (TopCat.of (F.SubSpace x))).obj (Opposite.op (SimplexCategory.mk 0))⦄
+      (_ : (TopCat.toSSet.obj (TopCat.of (F.SubSpace x))).Edge x₀ x₁),
+      f (TopCat.toSSetObj₀Equiv x₀) = f (TopCat.toSSetObj₀Equiv x₁) := by
+    intro x0 x1 h
+    obtain ⟨a, rfl⟩ := (TopCat.toSSetObj₀Equiv (X := TopCat.of (F.SubSpace x))).symm.surjective x0
+    obtain ⟨b, rfl⟩ := (TopCat.toSSetObj₀Equiv (X := TopCat.of (F.SubSpace x))).symm.surjective x1
+    rw [Equiv.apply_symm_apply, Equiv.apply_symm_apply]
+    exact alg_joined_const f hf ⟨TopCat.pathEquiv (TopCat.toSSetObjEdgeEquiv h)⟩
+  refine ⟨SSet.π₀.lift (fun x0 => f (TopCat.toSSetObj₀Equiv x0)) hg, fun u hu => ?_⟩
+  rw [SSet.π₀.lift_mk]
+  erw [Equiv.apply_symm_apply]
+  rfl
+
+theorem alg_pi0_surj {Q : RTree} (F : QFiltration Q) (x : Q.Q.V)
+    (q : (TopCat.toSSet.obj (TopCat.of (F.SubSpace x))).π₀) :
+    ∃ (u : F.V) (hu : Q.Q.Le (F.hV u) x), q =
+      SSet.π₀.mk ((TopCat.toSSetObj₀Equiv (X := TopCat.of (F.SubSpace x))).symm
+        (Quot.mk (F.glueRel x) (Sum.inl ⟨u, hu⟩) : F.SubSpace x)) := by
+  obtain ⟨z, rfl⟩ := SSet.π₀.mk_surjective q
+  obtain ⟨p, rfl⟩ := (TopCat.toSSetObj₀Equiv (X := TopCat.of (F.SubSpace x))).symm.surjective z
+  obtain ⟨a, rfl⟩ : ∃ a, Quot.mk (F.glueRel x) a = p := Quot.exists_rep p
+  rcases a with v | ⟨e, t⟩
+  · exact ⟨v.1, v.2, rfl⟩
+  · refine ⟨_, Q.Q.le_trans' (F.le e.1 _ (Sym2.out_fst_mem _)) e.2, ?_⟩
+    exact alg_pi0_joined (TopCat.of (F.SubSpace x)) _ _ (alg_edge_joined F x e t)
+
+theorem alg_vle {Q : RTree} (F : QFiltration Q) (v : F.alg3VType) (x : Q.Q.V)
+    (h : F.alg3Vmap v = x) :
+    Q.Q.Le (F.hV (Quot.out v.2).1) x ∧ (v.1 : ℕ) = Q.Q.level x := by
+  have hl : Q.Q.level (F.alg3Vmap v) = (v.1 : ℕ) :=
+    alg_level_anc Q (F.hV (Quot.out v.2).1) v.1 (Quot.out v.2).2
+  subst h
+  refine ⟨alg_le_of_anc Q ?_, hl.symm⟩
+  rw [hl]
+  rfl
+
+theorem alg_fib_bij {Q : RTree} (F : QFiltration Q) (x : Q.Q.V) :
+    Function.Bijective (fun v : {v : F.alg3VType // F.alg3Vmap v = x} =>
+      (SSet.π₀.mk ((TopCat.toSSetObj₀Equiv (X := TopCat.of (F.SubSpace x))).symm
+        (Quot.mk (F.glueRel x)
+          (Sum.inl ⟨(Quot.out v.1.2).1, (alg_vle F v.1 x v.2).1⟩) : F.SubSpace x)) :
+        (TopCat.toSSet.obj (TopCat.of (F.SubSpace x))).π₀)) := by
+  obtain ⟨g, hg⟩ := alg_g_exists F x
+  constructor
+  · rintro ⟨⟨⟨ℓ, hℓ⟩, c⟩, hv⟩ ⟨⟨⟨ℓ', hℓ'⟩, c'⟩, hv'⟩ h
+    have e1 : ℓ = Q.Q.level x := (alg_vle F _ x hv).2
+    have e2 : ℓ' = Q.Q.level x := (alg_vle F _ x hv').2
+    subst e1
+    subst e2
+    have h2 := congrArg g h
+    simp only [hg] at h2
+    have hc : c = c' := (Quot.out_eq c).symm.trans (h2.trans (Quot.out_eq c'))
+    subst hc
+    rfl
+  · intro q
+    obtain ⟨u, hu, rfl⟩ := alg_pi0_surj F x q
+    have hlu : Q.Q.level x ≤ F.maxLevel :=
+      le_trans (alg_le_level Q hu)
+        (Finset.le_sup (f := fun v => Q.Q.level (F.hV v)) (Finset.mem_univ u))
+    have a : {v : F.V // Q.Q.level x ≤ Q.Q.level (F.hV v)} := ⟨u, alg_le_level Q hu⟩
+    have hr : (F.upGraph (Q.Q.level x)).Reachable
+        (Quot.out ((F.upGraph (Q.Q.level x)).connectedComponentMk ⟨u, alg_le_level Q hu⟩))
+        ⟨u, alg_le_level Q hu⟩ :=
+      SimpleGraph.ConnectedComponent.exact (Quot.out_eq _)
+    have hanc : Q.anc (F.hV (Quot.out
+        ((F.upGraph (Q.Q.level x)).connectedComponentMk ⟨u, alg_le_level Q hu⟩)).1)
+        (Q.Q.level x) = x := by
+      rw [alg_anc_reach Q F _ hr]
+      exact alg_anc_le Q hu
+    have hvm : F.alg3Vmap ⟨⟨Q.Q.level x, Nat.lt_succ_of_le hlu⟩,
+        (F.upGraph (Q.Q.level x)).connectedComponentMk ⟨u, alg_le_level Q hu⟩⟩ = x := hanc
+    refine ⟨⟨⟨⟨Q.Q.level x, Nat.lt_succ_of_le hlu⟩,
+      (F.upGraph (Q.Q.level x)).connectedComponentMk ⟨u, alg_le_level Q hu⟩⟩, hvm⟩, ?_⟩
+    obtain ⟨hb, hj⟩ := alg_joined_reach F x (Q.Q.level x) rfl hr (alg_vle F _ x hvm).1
+    exact alg_pi0_joined (TopCat.of (F.SubSpace x)) _ _ hj
+
+theorem alg_fib_step {Q : RTree} (F : QFiltration Q) (e0 : F.alg3Quiver.E) (x y : Q.Q.V)
+    (hx : F.alg3Vmap (F.alg3Quiver.src e0) = x) (hy : F.alg3Vmap (F.alg3Quiver.tgt e0) = y)
+    (hxy : Q.Q.Le x y) :
+    pi0.map (TopCat.ofHom ⟨F.subMapFun hxy, F.subMapFun_continuous hxy⟩)
+      (SSet.π₀.mk ((TopCat.toSSetObj₀Equiv (X := TopCat.of (F.SubSpace x))).symm
+        (Quot.mk (F.glueRel x) (Sum.inl ⟨(Quot.out (F.alg3Quiver.src e0).2).1,
+          (alg_vle F _ x hx).1⟩) : F.SubSpace x))) =
+    (SSet.π₀.mk ((TopCat.toSSetObj₀Equiv (X := TopCat.of (F.SubSpace y))).symm
+        (Quot.mk (F.glueRel y) (Sum.inl ⟨(Quot.out (F.alg3Quiver.tgt e0).2).1,
+          (alg_vle F _ y hy).1⟩) : F.SubSpace y)) :
+        (TopCat.toSSet.obj (TopCat.of (F.SubSpace y))).π₀) := by
+  obtain ⟨ℓ0, c0⟩ := e0
+  have hl : (ℓ0 : ℕ) = Q.Q.level y := (alg_vle F _ y hy).2
+  have hr : (F.upGraph ℓ0).Reachable (F.upIncl ℓ0 (Quot.out c0))
+      (Quot.out (c0.map (F.upIncl ℓ0))) := by
+    apply SimpleGraph.ConnectedComponent.exact
+    have e1 : (F.upGraph ℓ0).connectedComponentMk (Quot.out (c0.map (F.upIncl ℓ0))) =
+        c0.map (F.upIncl ℓ0) := Quot.out_eq _
+    have e2 : (F.upGraph ℓ0).connectedComponentMk (F.upIncl ℓ0 (Quot.out c0)) =
+        c0.map (F.upIncl ℓ0) :=
+      congrArg (SimpleGraph.ConnectedComponent.map (F.upIncl ℓ0)) (Quot.out_eq c0)
+    exact e2.trans e1.symm
+  have ha : Q.Q.Le (F.hV (F.upIncl ℓ0 (Quot.out c0)).1) y :=
+    Q.Q.le_trans' (alg_vle F _ x hx).1 hxy
+  obtain ⟨hb, hj⟩ := alg_joined_reach F y ℓ0 hl.symm hr ha
+  exact alg_pi0_joined (TopCat.of (F.SubSpace y)) _ _ hj
+
+
+theorem alg_fib_step2 {Q : RTree} (F : QFiltration Q) (e0 : F.alg3Quiver.E) (u : F.alg3VType)
+    (hu : F.alg3Quiver.src e0 = u) (x y : Q.Q.V)
+    (hx : F.alg3Vmap u = x) (hy : F.alg3Vmap (F.alg3Quiver.tgt e0) = y)
+    (hxy : Q.Q.Le x y) :
+    pi0.map (TopCat.ofHom ⟨F.subMapFun hxy, F.subMapFun_continuous hxy⟩)
+      (SSet.π₀.mk ((TopCat.toSSetObj₀Equiv (X := TopCat.of (F.SubSpace x))).symm
+        (Quot.mk (F.glueRel x) (Sum.inl ⟨(Quot.out u.2).1,
+          (alg_vle F u x hx).1⟩) : F.SubSpace x))) =
+    (SSet.π₀.mk ((TopCat.toSSetObj₀Equiv (X := TopCat.of (F.SubSpace y))).symm
+        (Quot.mk (F.glueRel y) (Sum.inl ⟨(Quot.out (F.alg3Quiver.tgt e0).2).1,
+          (alg_vle F _ y hy).1⟩) : F.SubSpace y)) :
+        (TopCat.toSSet.obj (TopCat.of (F.SubSpace y))).π₀) := by
+  subst hu
+  exact alg_fib_step F e0 x y hx hy hxy
+
+theorem alg_fib_iso {Q : RTree} (F : QFiltration Q) (hF : F.alg3Output.IsForest) :
+    Nonempty (fibObj (⟨F.alg3Output, hF⟩ : Forests Q) ⋙ FintypeCat.incl ≅
+      F.filtrationFunctor ⋙ pi0) := by
+  let T : Forests Q := ⟨F.alg3Output, hF⟩
+  let φ : ∀ x : Q.Q.V, {v : F.alg3VType // F.alg3Vmap v = x} →
+      (TopCat.toSSet.obj (TopCat.of (F.SubSpace x))).π₀ := fun x v =>
+    SSet.π₀.mk ((TopCat.toSSetObj₀Equiv (X := TopCat.of (F.SubSpace x))).symm
+      (Quot.mk (F.glueRel x) (Sum.inl ⟨(Quot.out v.1.2).1, (alg_vle F v.1 x v.2).1⟩) :
+        F.SubSpace x))
+  have hnat : ∀ {x y : Q.Q.V} (p : Quiver.Path x y) (v : fibSet T x),
+      φ y ((fibObj T).map p v) = pi0.map (F.filtrationFunctor.map p) (φ x v) := by
+    intro x y p
+    induction p with
+    | nil =>
+      intro v
+      have h1 : (fibObj T).map (𝟙 ((Paths.of Q.Q.V).obj x)) = 𝟙 _ := CategoryTheory.Functor.map_id _ _
+      have h2 : F.filtrationFunctor.map (𝟙 ((Paths.of Q.Q.V).obj x)) = 𝟙 _ := CategoryTheory.Functor.map_id _ _
+      erw [h1, h2]
+      rfl
+    | @cons a y p e ih =>
+      intro v
+      let u' : fibSet T a := (fibObj T).map p v
+      have hA : (fibObj T).map (p.cons e) v = (fibPrefunctor T).map e u' := by
+        erw [Paths.lift_cons]
+        rfl
+      have hB : pi0.map (F.filtrationFunctor.map (p.cons e)) (φ x v) =
+          pi0.map (TopCat.ofHom ⟨F.subMapFun ⟨e.toPath⟩, F.subMapFun_continuous _⟩)
+            (pi0.map (F.filtrationFunctor.map p) (φ x v)) := by
+        erw [Paths.lift_cons]
+        rfl
+      rw [hB, ← ih v, hA]
+      have hne := fib_ne_root T e u'
+      have hs : T.obj.T.src (outEdge T u'.1 hne) = u'.1 :=
+        ((T.property u'.1).2 hne).exists.choose_spec
+      exact (alg_fib_step2 F (outEdge T u'.1 hne) u'.1 hs a y u'.2 (fibStep_mem T e u') ⟨e.toPath⟩).symm
+  refine ⟨NatIso.ofComponents (fun x => (Equiv.ofBijective (φ x) (alg_fib_bij F x)).toIso) ?_⟩
+  intro x y p
+  ext v
+  exact hnat p v
+
 /-- Algorithm 3 (p. 16), output specification: `T` is an object of `rtrees/Q` and
 `k_T ≅ H₀(h)`. Source proof (in Proposition 5.2): Lemma 3.6 and `fib_T ≅ π₀(G, h)`. -/
 theorem alg3_correct :
     F.alg3Output.IsForest ∧
       Nonempty (lin k F.alg3Output.f ≅ F.filtrationFunctor ⋙ H0 k) := by
-  sorry
+  have hF : F.alg3Output.IsForest := alg_alg3_forest F
+  refine ⟨hF, ?_⟩
+  obtain ⟨i1⟩ := lemma3_6 Q k
+  obtain ⟨i2⟩ := alg_fib_iso F hF
+  obtain ⟨i3⟩ := lemma3_7 k
+  let T : Forests Q := ⟨F.alg3Output, hF⟩
+  have a1 : lin k F.alg3Output.f ≅ fibObj T ⋙ freeFin k := i1.app T
+  exact ⟨a1 ≪≫ Functor.isoWhiskerRight i2 (ModuleCat.free k) ≪≫
+    Functor.isoWhiskerLeft F.filtrationFunctor i3⟩
 
 /-- The cost of Algorithm 3, with cost `1` for each union-find operation: the outer loop, the
 vertices and edges of `G` (lines 6–9), and two passes over the vertices of `T` (lines 10–16). -/

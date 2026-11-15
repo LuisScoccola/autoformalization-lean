@@ -833,6 +833,642 @@ def IsRootedTreeModule {Q : FinQuiver} (V : QRep k Q) : Prop :=
   ∃ (ι : Q.V → Type) (_ : ∀ x, Fintype (ι x)) (_ : ∀ x, DecidableEq (ι x))
     (B : ∀ x, Module.Basis (ι x) k (V.at x)), (coeffQuiver k V ι B).IsRootedTree
 
+theorem lin_basis_ex {k : Type} [Field k] (J : Type) [Fintype J] [DecidableEq J] :
+    ∃ B : Module.Basis J k (⨁ fun _ : J => ModuleCat.of k k : ModuleCat.{0} k),
+      ∀ (x : (⨁ fun _ : J => ModuleCat.of k k : ModuleCat.{0} k)) (j : J),
+        B.repr x j = (biproduct.π (fun _ : J => ModuleCat.of k k) j).hom x := by
+  classical
+  let e := (ModuleCat.biproductIsoPi (fun _ : J => ModuleCat.of k k)).toLinearEquiv
+  refine ⟨Module.Basis.ofRepr (e ≪≫ₗ (Finsupp.linearEquivFunOnFinite k k J).symm), fun x j => ?_⟩
+  have h := ModuleCat.biproductIsoPi_inv_comp_π (fun _ : J => ModuleCat.of k k) j
+  have h2 : (ModuleCat.biproductIsoPi (fun _ : J => ModuleCat.of k k)).hom ≫
+      ModuleCat.ofHom (LinearMap.proj j : (∀ j : J, (ModuleCat.of k k)) →ₗ[k] _) =
+      biproduct.π (fun _ : J => ModuleCat.of k k) j := by
+    rw [← h, ← Category.assoc, Iso.hom_inv_id, Category.id_comp]
+  have h3 := congrArg (fun m => m.hom x) h2
+  exact h3.symm
+
+theorem lin_lin_basis {k : Type} [Field k] {T U : FinQuiver} (f : FinQuiver.Hom T U) (z : U.V) :
+    ∃ B : Module.Basis {t : T.V // f.v t = z} k ((lin k f).at z),
+      ∀ x t, B.repr x t = (biproduct.π (fun t : {t : T.V // f.v t = z} =>
+        (QRep.const k T).at t.1) t).hom x :=
+  lin_basis_ex (k := k) {t : T.V // f.v t = z}
+
+theorem lin_bp_basis {k : Type} [Field k] {J : Type} [Fintype J] [DecidableEq J]
+    (M : J → ModuleCat.{0} k) (κ : J → Type) [∀ j, Fintype (κ j)] [∀ j, DecidableEq (κ j)]
+    (b : ∀ j, Module.Basis (κ j) k (M j)) :
+    ∃ B : Module.Basis (Σ j, κ j) k (⨁ M : ModuleCat.{0} k),
+      ∀ x p, B.repr x p = (b p.1).repr ((biproduct.π M p.1).hom x) p.2 := by
+  classical
+  let e := (ModuleCat.biproductIsoPi M).toLinearEquiv
+  have he : ∀ x j, e x j = (biproduct.π M j).hom x := by
+    intro x j
+    have h := ModuleCat.biproductIsoPi_inv_comp_π M j
+    have h2 : (ModuleCat.biproductIsoPi M).hom ≫
+        ModuleCat.ofHom (LinearMap.proj j : (∀ j, M j) →ₗ[k] _) = biproduct.π M j := by
+      rw [← h, ← Category.assoc, Iso.hom_inv_id, Category.id_comp]
+    have h3 := congrArg (fun m => m.hom x) h2
+    exact h3
+  refine ⟨(Pi.basis b).map e.symm, fun x p => ?_⟩
+  show (Pi.basis b).repr (e x) p = _
+  rw [Pi.basis_repr, he]
+
+theorem lin_term {k : Type} [Field k] {T : FinQuiver} {y y' : T.V} (β : T.E) (h1 : T.src β = y)
+    (h2 : T.tgt β = y') :
+    (eqToHom (congrArg (QRep.const k T).at h1.symm) ≫ (QRep.const k T).map (T.edge β) ≫
+      eqToHom (congrArg (QRep.const k T).at h2) : ModuleCat.of k k ⟶ ModuleCat.of k k) =
+      𝟙 (ModuleCat.of k k) := by
+  rfl
+
+theorem lin_card_sigma {T U Q : FinQuiver} (f : FinQuiver.Hom T U) (g : FinQuiver.Hom U Q)
+    (α : Q.E) (z z' : U.V) (t t' : T.V) (hz : f.v t = z) (hz' : f.v t' = z') :
+    ∑ γ : {γ : U.E // U.src γ = z ∧ U.tgt γ = z' ∧ g.e γ = α},
+      Fintype.card {β : T.E // T.src β = t ∧ T.tgt β = t' ∧ f.e β = γ.1} =
+    Fintype.card {β : T.E // T.src β = t ∧ T.tgt β = t' ∧ g.e (f.e β) = α} := by
+  classical
+  rw [← Fintype.card_sigma]
+  refine Fintype.card_congr
+    { toFun := fun p => ⟨p.2.1, p.2.2.1, p.2.2.2.1, by rw [p.2.2.2.2]; exact p.1.2.2.2⟩
+      invFun := fun b => ⟨⟨f.e b.1, by rw [f.src_comm, b.2.1, hz]; exact ⟨rfl, by rw [f.tgt_comm, b.2.2.1, hz'], b.2.2.2⟩⟩,
+        ⟨b.1, b.2.1, b.2.2.1, rfl⟩⟩
+      left_inv := ?_
+      right_inv := fun b => rfl }
+  rintro ⟨⟨γ, hγ⟩, ⟨β, hβ⟩⟩
+  obtain ⟨h1, h2, h3⟩ := hβ
+  change f.e β = γ at h3
+  subst h3
+  rfl
+
+theorem lin_basis_ex2 {k : Type} [Field k] (J : Type) [Fintype J] [DecidableEq J] :
+    ∃ B : Module.Basis J k (⨁ fun _ : J => ModuleCat.of k k : ModuleCat.{0} k),
+      (∀ x j, B.repr x j = (biproduct.π (fun _ : J => ModuleCat.of k k) j).hom x) ∧
+      ∀ j, B j = (biproduct.ι (fun _ : J => ModuleCat.of k k) j).hom (1 : k) := by
+  classical
+  obtain ⟨B, hB⟩ := lin_basis_ex (k := k) J
+  refine ⟨B, hB, fun j => ?_⟩
+  rw [B.ext_elem_iff]
+  intro j'
+  rw [Module.Basis.repr_self, hB]
+  by_cases h : j = j'
+  · subst h
+    show _ = (biproduct.ι (fun _ : J => ModuleCat.of k k) j ≫
+      biproduct.π (fun _ : J => ModuleCat.of k k) j).hom 1
+    rw [biproduct.ι_π_self]
+    simp
+  · show _ = (biproduct.ι (fun _ : J => ModuleCat.of k k) j ≫
+      biproduct.π (fun _ : J => ModuleCat.of k k) j').hom 1
+    rw [biproduct.ι_π_ne _ h]
+    simp [Finsupp.single_apply, h]
+
+theorem lin_lin_basis2 {k : Type} [Field k] {T U : FinQuiver} (f : FinQuiver.Hom T U) (z : U.V) :
+    ∃ B : Module.Basis {t : T.V // f.v t = z} k ((lin k f).at z),
+      (∀ x t, B.repr x t = (biproduct.π (fun t : {t : T.V // f.v t = z} =>
+        (QRep.const k T).at t.1) t).hom x) ∧
+      ∀ t, B t = (biproduct.ι (fun t : {t : T.V // f.v t = z} =>
+        (QRep.const k T).at t.1) t).hom (1 : k) :=
+  lin_basis_ex2 (k := k) {t : T.V // f.v t = z}
+
+theorem lin_bp_basis2 {k : Type} [Field k] {J : Type} [Fintype J] [DecidableEq J]
+    (M : J → ModuleCat.{0} k) (κ : J → Type) [∀ j, Fintype (κ j)] [∀ j, DecidableEq (κ j)]
+    (b : ∀ j, Module.Basis (κ j) k (M j)) :
+    ∃ B : Module.Basis (Σ j, κ j) k (⨁ M : ModuleCat.{0} k),
+      (∀ x p, B.repr x p = (b p.1).repr ((biproduct.π M p.1).hom x) p.2) ∧
+      ∀ p, B p = (biproduct.ι M p.1).hom (b p.1 p.2) := by
+  classical
+  obtain ⟨B, hB⟩ := lin_bp_basis M κ b
+  refine ⟨B, hB, ?_⟩
+  rintro ⟨j, u⟩
+  rw [B.ext_elem_iff]
+  rintro ⟨j', u'⟩
+  rw [Module.Basis.repr_self, hB]
+  by_cases h : j = j'
+  · subst h
+    show _ = (b j).repr ((biproduct.ι M j ≫ biproduct.π M j).hom (b j u)) u'
+    rw [biproduct.ι_π_self]
+    simp [Finsupp.single_apply]
+  · show _ = (b j').repr ((biproduct.ι M j ≫ biproduct.π M j').hom (b j u)) u'
+    rw [biproduct.ι_π_ne _ h]
+    have : (⟨j, u⟩ : Σ j, κ j) ≠ ⟨j', u'⟩ := fun hh => h (Sigma.mk.inj_iff.1 hh).1
+    simp [Finsupp.single_apply, this]
+
+theorem lin_pf_basis {k : Type} [Field k] {T U Q : FinQuiver} (f : FinQuiver.Hom T U)
+    (g : FinQuiver.Hom U Q) (y : Q.V) :
+    ∃ C : Module.Basis (Σ z : {z : U.V // g.v z = y}, {t : T.V // f.v t = z.1}) k
+        ((pushforward g (lin k f)).at y),
+      (∀ x p, C.repr x p =
+        (biproduct.π (fun t : {t : T.V // f.v t = p.1.1} => (QRep.const k T).at t.1) p.2).hom
+          ((biproduct.π (fun z : {z : U.V // g.v z = y} => (lin k f).at z.1) p.1).hom x)) ∧
+      ∀ p, C p = (biproduct.ι (fun z : {z : U.V // g.v z = y} => (lin k f).at z.1) p.1).hom
+        ((biproduct.ι (fun t : {t : T.V // f.v t = p.1.1} => (QRep.const k T).at t.1) p.2).hom
+          (1 : k)) := by
+  classical
+  choose b hb1 hb2 using fun z : {z : U.V // g.v z = y} => lin_lin_basis2 (k := k) f z.1
+  obtain ⟨C, hC1, hC2⟩ := lin_bp_basis2 (k := k)
+    (fun z : {z : U.V // g.v z = y} => (lin k f).at z.1) (fun z => {t : T.V // f.v t = z.1}) b
+  refine ⟨C, fun x p => ?_, fun p => ?_⟩
+  · exact (hC1 x p).trans (by rw [hb1])
+  · exact (hC2 p).trans (by rw [hb2])
+
+theorem lin_pfe {k : Type} [Field k] {T U : FinQuiver} (f : FinQuiver.Hom T U) (z z' : U.V)
+    (γ : U.E) (h1 : U.src γ = z) (h2 : U.tgt γ = z') (t t' : T.V) (ht : f.v t = z)
+    (ht' : f.v t' = z') :
+    biproduct.ι (fun y : {y : T.V // f.v y = z} => (QRep.const k T).at y.1) ⟨t, ht⟩ ≫
+      (eqToHom (congrArg (lin k f).at h1.symm) ≫ (lin k f).map (U.edge γ) ≫
+        eqToHom (congrArg (lin k f).at h2)) ≫
+      biproduct.π (fun y : {y : T.V // f.v y = z'} => (QRep.const k T).at y.1) ⟨t', ht'⟩ =
+    (Fintype.card {β : T.E // T.src β = t ∧ T.tgt β = t' ∧ f.e β = γ} : ℕ) •
+      𝟙 (ModuleCat.of k k) := by
+  subst h1
+  subst h2
+  show biproduct.ι (fun y : {y : T.V // f.v y = U.src γ} => (QRep.const k T).at y.1) ⟨t, ht⟩ ≫
+    (lin k f).map (U.edge γ) ≫
+    biproduct.π (fun y : {y : T.V // f.v y = U.tgt γ} => (QRep.const k T).at y.1) ⟨t', ht'⟩ = _
+  unfold lin pushforward
+  erw [lin_mk_map, ← Category.assoc, biproduct.ι_matrix, biproduct.lift_π]
+  refine (Finset.sum_congr rfl (fun x _ => lin_term (k := k) x.1 x.2.1 x.2.2.1)).trans ?_
+  first
+    | (rw [Finset.sum_const, Finset.card_univ])
+    | exact (Finset.sum_const (𝟙 (ModuleCat.of k k))).trans (by rw [Finset.card_univ])
+    | (simp only [Finset.sum_const, Finset.card_univ])
+
+theorem lin_sum_nsmul {C : Type*} [Category C] [Preadditive C] {X Y : C} {ι : Type*}
+    (s : Finset ι) (c : ι → ℕ) (f : X ⟶ Y) :
+    ∑ i ∈ s, c i • f = (∑ i ∈ s, c i) • f := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp
+  | insert a s ha ih => rw [Finset.sum_insert ha, Finset.sum_insert ha, ih, add_nsmul]
+
+theorem lin_assoc5 {C : Type*} [Category C] {W0 W1 W2 W3 W4 W5 : C} (a : W0 ⟶ W1) (b : W1 ⟶ W2)
+    (m : W2 ⟶ W3) (c : W3 ⟶ W4) (d : W4 ⟶ W5) :
+    a ≫ b ≫ m ≫ c ≫ d = a ≫ (b ≫ m ≫ c) ≫ d := by simp
+
+theorem lin_pf_coord {k : Type} [Field k] {T U Q : FinQuiver} (f : FinQuiver.Hom T U)
+    (g : FinQuiver.Hom U Q) :
+    ∃ C : ∀ y : Q.V, Module.Basis (Σ z : {z : U.V // g.v z = y}, {t : T.V // f.v t = z.1}) k
+        ((pushforward g (lin k f)).at y),
+      ∀ (α : Q.E) (p : Σ z : {z : U.V // g.v z = Q.src α}, {t : T.V // f.v t = z.1})
+        (p' : Σ z : {z : U.V // g.v z = Q.tgt α}, {t : T.V // f.v t = z.1}),
+        (C (Q.tgt α)).repr ((pushforward g (lin k f)).map (Q.edge α) ((C (Q.src α)) p)) p' =
+          ((Fintype.card {β : T.E // T.src β = p.2.1 ∧ T.tgt β = p'.2.1 ∧ g.e (f.e β) = α} :
+            ℕ) : k) := by
+  classical
+  choose C hC1 hC2 using fun y => lin_pf_basis (k := k) f g y
+  refine ⟨C, fun α p p' => ?_⟩
+  obtain ⟨⟨z, hz⟩, ⟨t, ht⟩⟩ := p
+  obtain ⟨⟨z', hz'⟩, ⟨t', ht'⟩⟩ := p'
+  rw [hC1, hC2]
+  have hmap : (pushforward g (lin k f)).map (Q.edge α) = biproduct.matrix
+      (fun (a : {z : U.V // g.v z = Q.src α}) (a' : {z : U.V // g.v z = Q.tgt α}) =>
+        ∑ γ : {γ : U.E // U.src γ = a.1 ∧ U.tgt γ = a'.1 ∧ g.e γ = α},
+          eqToHom (congrArg (lin k f).at γ.2.1.symm) ≫ (lin k f).map (U.edge γ.1) ≫
+            eqToHom (congrArg (lin k f).at γ.2.2.1)) := by
+    unfold pushforward
+    exact lin_mk_map _ _ α
+  have e1 : biproduct.ι (fun z : {z : U.V // g.v z = Q.src α} => (lin k f).at z.1) ⟨z, hz⟩ ≫
+      (pushforward g (lin k f)).map (Q.edge α) ≫
+      biproduct.π (fun z : {z : U.V // g.v z = Q.tgt α} => (lin k f).at z.1) ⟨z', hz'⟩ =
+      ∑ γ : {γ : U.E // U.src γ = z ∧ U.tgt γ = z' ∧ g.e γ = α},
+        eqToHom (congrArg (lin k f).at γ.2.1.symm) ≫ (lin k f).map (U.edge γ.1) ≫
+          eqToHom (congrArg (lin k f).at γ.2.2.1) := by
+    erw [hmap, ← Category.assoc, biproduct.ι_matrix, biproduct.lift_π]
+  have key : biproduct.ι (fun y : {y : T.V // f.v y = z} => (QRep.const k T).at y.1) ⟨t, ht⟩ ≫
+      biproduct.ι (fun z : {z : U.V // g.v z = Q.src α} => (lin k f).at z.1) ⟨z, hz⟩ ≫
+      (pushforward g (lin k f)).map (Q.edge α) ≫
+      biproduct.π (fun z : {z : U.V // g.v z = Q.tgt α} => (lin k f).at z.1) ⟨z', hz'⟩ ≫
+      biproduct.π (fun y : {y : T.V // f.v y = z'} => (QRep.const k T).at y.1) ⟨t', ht'⟩ =
+      (Fintype.card {β : T.E // T.src β = t ∧ T.tgt β = t' ∧ g.e (f.e β) = α} : ℕ) •
+        𝟙 (ModuleCat.of k k) := by
+    erw [lin_assoc5, e1, Preadditive.sum_comp, Preadditive.comp_sum]
+    refine (Finset.sum_congr rfl
+      (fun γ _ => lin_pfe f z z' γ.1 γ.2.1 γ.2.2.1 t t' ht ht')).trans ?_
+    exact (lin_sum_nsmul _ _ _).trans (congrArg (· • 𝟙 (ModuleCat.of k k)) (lin_card_sigma f g α z z' t t' ht ht'))
+  have h2 := congrArg (fun m => m.hom (1 : k)) key
+  refine Eq.trans ?_ (h2.trans ?_)
+  · rfl
+  · show (ModuleCat.Hom.hom (Fintype.card {β : T.E // T.src β = t ∧ T.tgt β = t' ∧ g.e (f.e β) = α} • 𝟙 (ModuleCat.of k k))) (1 : k) = _
+    rw [ModuleCat.hom_nsmul, ModuleCat.hom_id]
+    simp
+
+theorem lin_rescale {k : Type} [Field k] (R : RTree) (d : R.Q.E → kˣ) :
+    ∃ l : R.Q.V → kˣ, ∀ e, l (R.Q.src e) = d e * l (R.Q.tgt e) := by
+  classical
+  obtain ⟨nxt, h1, h2, h3, h4, h5⟩ := basic_nxt R
+  have hinj := basic_src_inj R
+  obtain ⟨N, hN⟩ : ∃ N, ∀ u, nxt^[N] u = R.root := by
+    choose n hn using h5
+    refine ⟨Finset.univ.sup n, fun u => ?_⟩
+    have : Finset.univ.sup n = (Finset.univ.sup n - n u) + n u := by
+      have := Finset.le_sup (f := n) (Finset.mem_univ u); omega
+    rw [this, Function.iterate_add_apply, hn u]
+    exact Function.iterate_fixed h2 _
+  let d' : R.Q.V → kˣ := fun v => if h : ∃ e, R.Q.src e = v then d h.choose else 1
+  have hd' : ∀ e, d' (R.Q.src e) = d e := by
+    intro e
+    have h : ∃ e', R.Q.src e' = R.Q.src e := ⟨e, rfl⟩
+    simp only [d']
+    rw [dif_pos h]
+    exact congrArg d (hinj h.choose_spec)
+  have hd'r : d' R.root = 1 := by
+    simp only [d']
+    rw [dif_neg]
+    rintro ⟨e, he⟩
+    exact (R.root_spec R.root).2 rfl e he
+  refine ⟨fun v => ∏ i ∈ Finset.range N, d' (nxt^[i] v), fun e => ?_⟩
+  have hP := Finset.prod_range_succ (fun i => d' (nxt^[i] (R.Q.src e))) N
+  have hP' := Finset.prod_range_succ' (fun i => d' (nxt^[i] (R.Q.src e))) N
+  have hN' : nxt^[N] (R.Q.src e) = R.root := hN _
+  simp only [hN', hd'r, mul_one, Function.iterate_zero, id_eq, hd'] at hP hP'
+  show ∏ i ∈ Finset.range N, d' (nxt^[i] (R.Q.src e)) =
+    d e * ∏ i ∈ Finset.range N, d' (nxt^[i] (R.Q.tgt e))
+  rw [← hP, hP', mul_comm]
+  congr 1
+  refine Finset.prod_congr rfl fun i _ => ?_
+  rw [← h1 e, ← Function.iterate_succ_apply]
+
+theorem lin_iso_of_coeff {k : Type} [Field k] {Q : FinQuiver} (V W : QRep k Q)
+    (ι κ : Q.V → Type)
+    (B : ∀ y, Module.Basis (ι y) k (V.at y)) (C : ∀ y, Module.Basis (κ y) k (W.at y))
+    (e : ∀ y, ι y ≃ κ y)
+    (h : ∀ (α : Q.E) (b : ι (Q.src α)) (b' : ι (Q.tgt α)),
+      (B (Q.tgt α)).repr (V.map (Q.edge α) (B (Q.src α) b)) b' =
+      (C (Q.tgt α)).repr (W.map (Q.edge α) (C (Q.src α) (e _ b))) (e _ b')) :
+    Nonempty (V ≅ W) := by
+  have hE : ∀ y (x : V.at y) (i : ι y),
+      (C y).repr ((B y).equiv (C y) (e y) x) (e y i) = (B y).repr x i := by
+    intro y x i
+    have h1 : ((C y).reindex (e y).symm).repr ((B y).equiv (C y) (e y) x) = (B y).repr x :=
+      LinearEquiv.apply_symm_apply _ _
+    have h2 := congrArg (fun r => r i) h1
+    simpa [Module.Basis.repr_reindex_apply] using h2
+  have nat : ∀ α : Q.E, V.map (Q.edge α) ≫ (ModuleCat.ofHom ((B (Q.tgt α)).equiv (C (Q.tgt α)) (e _)).toLinearMap) =
+      (ModuleCat.ofHom ((B (Q.src α)).equiv (C (Q.src α)) (e _)).toLinearMap) ≫ W.map (Q.edge α) := by
+    intro α
+    refine ModuleCat.hom_ext (Module.Basis.ext (B (Q.src α)) fun b => ?_)
+    show ((B (Q.tgt α)).equiv (C (Q.tgt α)) (e _)) (V.map (Q.edge α) (B (Q.src α) b)) =
+      W.map (Q.edge α) (((B (Q.src α)).equiv (C (Q.src α)) (e _)) (B (Q.src α) b))
+    rw [Module.Basis.ext_elem_iff (C (Q.tgt α))]
+    intro q
+    obtain ⟨b', rfl⟩ := (e _).surjective q
+    rw [hE, Module.Basis.equiv_apply, h]
+  let hom : V ⟶ W := QRep.homMk
+    (fun y => ModuleCat.ofHom ((B y).equiv (C y) (e y)).toLinearMap) nat
+  have : IsIso hom := by
+    have : ∀ x, IsIso (hom.app x) := fun x =>
+      ((B x).equiv (C x) (e x)).toModuleIso.isIso_hom
+    exact NatIso.isIso_of_isIso_app hom
+  exact ⟨asIso hom⟩
+
+theorem lin_le_map {A B : FinQuiver} (f : FinQuiver.Hom A B) {x y : A.V} (h : A.Le x y) :
+    B.Le (f.v x) (f.v y) := by
+  obtain ⟨p⟩ := h
+  induction p with
+  | nil => exact ⟨Quiver.Path.nil⟩
+  | @cons b c p e ih =>
+    obtain ⟨e, he1, he2⟩ := e
+    obtain ⟨q⟩ := ih
+    subst he1
+    subst he2
+    exact ⟨q.cons ⟨f.e e, f.src_comm e, f.tgt_comm e⟩⟩
+
+theorem lin_edge_eq {k : Type} [Field k] {Q : FinQuiver} (hQ : Function.Injective Q.src)
+    (V : QRep k Q) (ι : Q.V → Type) [∀ x, Fintype (ι x)] [∀ x, DecidableEq (ι x)]
+    (B : ∀ x, Module.Basis (ι x) k (V.at x)) (ε : (coeffQuiver k V ι B).E) (α : Q.E)
+    (b : ι (Q.src α)) (b' : ι (Q.tgt α))
+    (hs : (coeffQuiver k V ι B).src ε = ⟨Q.src α, b⟩)
+    (ht : (coeffQuiver k V ι B).tgt ε = ⟨Q.tgt α, b'⟩) :
+    ε.1 = ⟨α, (b, b')⟩ := by
+  obtain ⟨⟨α', p, p'⟩, h⟩ := ε
+  have hs' : (⟨Q.src α', p⟩ : Σ x, ι x) = ⟨Q.src α, b⟩ := hs
+  have ht' : (⟨Q.tgt α', p'⟩ : Σ x, ι x) = ⟨Q.tgt α, b'⟩ := ht
+  obtain ⟨h1, h2⟩ := Sigma.mk.inj_iff.1 hs'
+  have h5 := hQ h1
+  subst h5
+  have h2' := eq_of_heq h2
+  subst h2'
+  obtain ⟨-, h4⟩ := Sigma.mk.inj_iff.1 ht'
+  have h4' := eq_of_heq h4
+  subst h4'
+  rfl
+
+theorem lin_rooted_transfer {A P : FinQuiver} (φ : FinQuiver.Hom A P) (ψ : FinQuiver.Hom P A)
+    (h1 : φ.comp ψ = FinQuiver.Hom.id _) (h2 : ψ.comp φ = FinQuiver.Hom.id _)
+    (hP : P.IsRootedTree) : A.IsRootedTree := by
+  have hψφ : ∀ v, ψ.v (φ.v v) = v := fun v => congrArg (fun q => q.v v) h1
+  have hφψ : ∀ t, φ.v (ψ.v t) = t := fun t => congrArg (fun q => q.v t) h2
+  have hψφe : ∀ ε, ψ.e (φ.e ε) = ε := fun ε => congrArg (fun q => q.e ε) h1
+  have hφψe : ∀ ε, φ.e (ψ.e ε) = ε := fun ε => congrArg (fun q => q.e ε) h2
+  obtain ⟨⟨hconn, hcard⟩, σ, hσ, huniq⟩ := hP
+  refine ⟨⟨?_, ?_⟩, ψ.v σ, ?_, ?_⟩
+  · obtain ⟨hhom, hhomv⟩ : ∃ h : (SimpleGraph.fromRel P.Adj) →g (SimpleGraph.fromRel A.Adj),
+        ∀ v, h v = ψ.v v := by
+      refine ⟨⟨ψ.v, fun {a b} hab => ?_⟩, fun _ => rfl⟩
+      rw [SimpleGraph.fromRel_adj] at hab ⊢
+      obtain ⟨hne, hr⟩ := hab
+      refine ⟨fun h => hne (by rw [← hφψ a, ← hφψ b, h]), ?_⟩
+      rcases hr with ⟨e, he1, he2⟩ | ⟨e, he1, he2⟩
+      · left; exact ⟨ψ.e e, by rw [ψ.src_comm, he1], by rw [ψ.tgt_comm, he2]⟩
+      · right; exact ⟨ψ.e e, by rw [ψ.src_comm, he1], by rw [ψ.tgt_comm, he2]⟩
+    exact hconn.map hhom (fun v => ⟨φ.v v, (hhomv _).trans (hψφ v)⟩)
+  · have hE := Fintype.card_congr (Equiv.mk φ.e ψ.e hψφe hφψe)
+    have hV := Fintype.card_congr (Equiv.mk φ.v ψ.v hψφ hφψ)
+    omega
+  · intro ε hε
+    exact hσ (φ.e ε) (by rw [φ.src_comm, hε, hφψ])
+  · intro σ' hσ'
+    have : φ.v σ' = σ := huniq _ (fun e he => hσ' (ψ.e e) (by rw [ψ.src_comm, he, hψφ]))
+    rw [← this, hψφ]
+
+theorem lin_exists_T {k : Type} [Field k] (Q : RTree) (V : QRep k Q.Q) (ι : Q.Q.V → Type)
+    [∀ x, Fintype (ι x)] [∀ x, DecidableEq (ι x)] (B : ∀ x, Module.Basis (ι x) k (V.at x))
+    (hΓ : (coeffQuiver k V ι B).IsRootedTree) :
+    ∃ (x : Q.Q.V) (T : RTreeOver (Q.below x)),
+      ∃ (φ : FinQuiver.Hom (coeffQuiver k V ι B) T.T.Q)
+        (ψ : FinQuiver.Hom T.T.Q (coeffQuiver k V ι B)),
+        φ.comp ψ = FinQuiver.Hom.id _ ∧ ψ.comp φ = FinQuiver.Hom.id _ ∧
+        ∀ v, (Q.belowι x).v (T.f.v (φ.v v)) = v.1 := by
+  obtain ⟨hTree, σ, hσ, huniq⟩ := hΓ
+  let R : RTree := ⟨coeffQuiver k V ι B, σ, hTree,
+    fun v => ⟨fun h => huniq v h, fun h => by subst h; exact hσ⟩⟩
+  obtain ⟨nxt, -, -, -, h4, h5⟩ := basic_nxt R
+  have hle : ∀ v : (coeffQuiver k V ι B).V, Q.Q.Le v.1 σ.1 := fun v =>
+    lin_le_map (⟨fun v => v.1, fun ε => ε.1.1, fun _ => rfl, fun _ => rfl⟩ :
+      FinQuiver.Hom (coeffQuiver k V ι B) Q.Q) ((h4 v σ).2 (h5 v))
+  let f : FinQuiver.Hom (coeffQuiver k V ι B) (Q.below σ.1).Q :=
+    ⟨fun v => ⟨v.1, hle v⟩,
+      fun ε => ⟨ε.1.1, hle ((coeffQuiver k V ι B).src ε), hle ((coeffQuiver k V ι B).tgt ε)⟩,
+      fun _ => rfl, fun _ => rfl⟩
+  refine ⟨σ.1, ⟨R, f, Subtype.ext rfl⟩, FinQuiver.Hom.id _, FinQuiver.Hom.id _, rfl, rfl,
+    fun v => rfl⟩
+
+theorem lin_card_ne {k : Type} [Field k] {T : FinQuiver} (hT : Function.Injective T.src)
+    (t t' : T.V) (S : T.E → Prop) [Fintype {β : T.E // T.src β = t ∧ T.tgt β = t' ∧ S β}] :
+    (((Fintype.card {β : T.E // T.src β = t ∧ T.tgt β = t' ∧ S β} : ℕ) : k) ≠ 0 ↔
+      ∃ β, T.src β = t ∧ T.tgt β = t' ∧ S β) ∧
+    (∀ β, T.src β = t → T.tgt β = t' → S β →
+      Fintype.card {β : T.E // T.src β = t ∧ T.tgt β = t' ∧ S β} = 1) := by
+  have hle : Fintype.card {β : T.E // T.src β = t ∧ T.tgt β = t' ∧ S β} ≤ 1 :=
+    Fintype.card_le_one_iff.2 fun a b => Subtype.ext (hT (a.2.1.trans b.2.1.symm))
+  have h1 : ∀ β, T.src β = t → T.tgt β = t' → S β →
+      Fintype.card {β : T.E // T.src β = t ∧ T.tgt β = t' ∧ S β} = 1 := by
+    intro β h1 h2 h3
+    have : 0 < Fintype.card {β : T.E // T.src β = t ∧ T.tgt β = t' ∧ S β} :=
+      Fintype.card_pos_iff.2 ⟨⟨β, h1, h2, h3⟩⟩
+    omega
+  refine ⟨⟨fun h => ?_, fun ⟨β, a, b, c⟩ => ?_⟩, h1⟩
+  · by_contra hn
+    push_neg at hn
+    have : IsEmpty {β : T.E // T.src β = t ∧ T.tgt β = t' ∧ S β} :=
+      ⟨fun b => hn b.1 b.2.1 b.2.2.1 b.2.2.2⟩
+    exact h (by rw [Fintype.card_eq_zero]; simp)
+  · rw [h1 β a b c]; simp
+
+theorem lin_sig_ext {T U Q : FinQuiver} (f : FinQuiver.Hom T U) (g : FinQuiver.Hom U Q)
+    {y y' : Q.V} {z z' : U.V} {t t' : T.V} {hz : g.v z = y} {hz' : g.v z' = y'}
+    {ht : f.v t = z} {ht' : f.v t' = z'} (h1 : y = y') (h2 : z = z') (h3 : t = t') :
+    (⟨y, ⟨⟨z, hz⟩, ⟨t, ht⟩⟩⟩ : Σ y : Q.V, Σ z : {z : U.V // g.v z = y}, {t : T.V // f.v t = z.1}) =
+      ⟨y', ⟨⟨z', hz'⟩, ⟨t', ht'⟩⟩⟩ := by
+  subst h1; subst h2; subst h3; rfl
+
+theorem lin_kappa_ext {T U Q : FinQuiver} (f : FinQuiver.Hom T U) (g : FinQuiver.Hom U Q)
+    {y : Q.V} {z' : U.V} {t t' : T.V} (hz : g.v (f.v t) = y) (hz' : g.v z' = y)
+    (ht' : f.v t' = z') (h : t = t') :
+    (⟨⟨f.v t, hz⟩, ⟨t, rfl⟩⟩ : Σ z : {z : U.V // g.v z = y}, {t : T.V // f.v t = z.1}) =
+      ⟨⟨z', hz'⟩, ⟨t', ht'⟩⟩ := by
+  subst h; subst ht'; rfl
+
+theorem lin_transport {k : Type} [Field k] {Q : FinQuiver} (V W : QRep k Q) (I : V ≅ W)
+    (ι : Q.V → Type) (C : ∀ y, Module.Basis (ι y) k (W.at y)) :
+    ∃ B : ∀ y, Module.Basis (ι y) k (V.at y), ∀ (α : Q.E) (b : ι (Q.src α)) (b' : ι (Q.tgt α)),
+      (B (Q.tgt α)).repr (V.map (Q.edge α) (B (Q.src α) b)) b' =
+        (C (Q.tgt α)).repr (W.map (Q.edge α) (C (Q.src α) b)) b' := by
+  refine ⟨fun y => (C y).map (I.app ((Paths.of Q.V).obj y)).symm.toLinearEquiv, fun α b b' => ?_⟩
+  have key : (I.app ((Paths.of Q.V).obj (Q.tgt α))).hom
+      (V.map (Q.edge α) ((I.app ((Paths.of Q.V).obj (Q.src α))).inv (C (Q.src α) b))) =
+      W.map (Q.edge α) (C (Q.src α) b) := by
+    have h := I.hom.naturality (Q.edge α)
+    have := congrArg (fun m => m.hom ((I.app ((Paths.of Q.V).obj (Q.src α))).inv (C (Q.src α) b))) h
+    simpa using this
+  exact congrArg (fun z => (C (Q.tgt α)).repr z b') key
+
+theorem lin_fwd {k : Type} [Field k] {T U Q : FinQuiver} (f : FinQuiver.Hom T U)
+    (g : FinQuiver.Hom U Q) (hT : Function.Injective T.src) (V : QRep k Q)
+    (B : ∀ y : Q.V, Module.Basis (Σ z : {z : U.V // g.v z = y}, {t : T.V // f.v t = z.1}) k (V.at y))
+    (hB : ∀ (α : Q.E) (p : Σ z : {z : U.V // g.v z = Q.src α}, {t : T.V // f.v t = z.1})
+        (p' : Σ z : {z : U.V // g.v z = Q.tgt α}, {t : T.V // f.v t = z.1}),
+        (B (Q.tgt α)).repr (V.map (Q.edge α) (B (Q.src α) p)) p' ≠ 0 ↔
+          ∃ β : T.E, T.src β = p.2.1 ∧ T.tgt β = p'.2.1 ∧ g.e (f.e β) = α) :
+    ∃ (φ : FinQuiver.Hom (coeffQuiver k V
+          (fun y : Q.V => Σ z : {z : U.V // g.v z = y}, {t : T.V // f.v t = z.1}) B) T)
+      (ψ : FinQuiver.Hom T (coeffQuiver k V
+          (fun y : Q.V => Σ z : {z : U.V // g.v z = y}, {t : T.V // f.v t = z.1}) B)),
+      φ.comp ψ = FinQuiver.Hom.id _ ∧ ψ.comp φ = FinQuiver.Hom.id _ ∧
+      ∀ v, g.v (f.v (φ.v v)) = v.1 := by
+  classical
+  have hex : ∀ ε : (coeffQuiver k V
+      (fun y : Q.V => Σ z : {z : U.V // g.v z = y}, {t : T.V // f.v t = z.1}) B).E,
+      ∃ β : T.E, T.src β = ε.1.2.1.2.1 ∧ T.tgt β = ε.1.2.2.2.1 ∧ g.e (f.e β) = ε.1.1 :=
+    fun ε => (hB ε.1.1 ε.1.2.1 ε.1.2.2).1 ε.2
+  choose β hβ using hex
+  have hs : ∀ b : T.E, g.v (f.v (T.src b)) = Q.src (g.e (f.e b)) := fun b => by
+    rw [g.src_comm, f.src_comm]
+  have ht : ∀ b : T.E, g.v (f.v (T.tgt b)) = Q.tgt (g.e (f.e b)) := fun b => by
+    rw [g.tgt_comm, f.tgt_comm]
+  let φ : FinQuiver.Hom (coeffQuiver k V
+      (fun y : Q.V => Σ z : {z : U.V // g.v z = y}, {t : T.V // f.v t = z.1}) B) T :=
+    ⟨fun v => v.2.2.1, β, fun ε => (hβ ε).1, fun ε => (hβ ε).2.1⟩
+  let ψ : FinQuiver.Hom T (coeffQuiver k V
+      (fun y : Q.V => Σ z : {z : U.V // g.v z = y}, {t : T.V // f.v t = z.1}) B) :=
+    ⟨fun t => ⟨g.v (f.v t), ⟨⟨f.v t, rfl⟩, ⟨t, rfl⟩⟩⟩,
+     fun b => ⟨⟨g.e (f.e b), (⟨⟨f.v (T.src b), hs b⟩, ⟨T.src b, rfl⟩⟩,
+        ⟨⟨f.v (T.tgt b), ht b⟩, ⟨T.tgt b, rfl⟩⟩)⟩,
+        (hB _ _ _).2 ⟨b, rfl, rfl, rfl⟩⟩,
+     fun b => lin_sig_ext f g (hs b).symm rfl rfl,
+     fun b => lin_sig_ext f g (ht b).symm rfl rfl⟩
+  refine ⟨φ, ψ, ?_, ?_, ?_⟩
+  · refine FinQuiver.Hom.ext (funext fun v => ?_) (funext fun ε => ?_)
+    · obtain ⟨y, ⟨⟨z, hz⟩, ⟨t, ht'⟩⟩⟩ := v
+      exact lin_sig_ext f g (by rw [ht']; exact hz) ht' rfl
+    · obtain ⟨⟨α, ⟨⟨⟨z, hz⟩, ⟨t, ht'⟩⟩, ⟨⟨z', hz'⟩, ⟨t', ht''⟩⟩⟩⟩, hne⟩ := ε
+      show ψ.e (β ⟨⟨α, (⟨⟨z, hz⟩, ⟨t, ht'⟩⟩, ⟨⟨z', hz'⟩, ⟨t', ht''⟩⟩)⟩, hne⟩) =
+        ⟨⟨α, (⟨⟨z, hz⟩, ⟨t, ht'⟩⟩, ⟨⟨z', hz'⟩, ⟨t', ht''⟩⟩)⟩, hne⟩
+      have hb := hβ ⟨⟨α, (⟨⟨z, hz⟩, ⟨t, ht'⟩⟩, ⟨⟨z', hz'⟩, ⟨t', ht''⟩⟩)⟩, hne⟩
+      generalize β ⟨⟨α, (⟨⟨z, hz⟩, ⟨t, ht'⟩⟩, ⟨⟨z', hz'⟩, ⟨t', ht''⟩⟩)⟩, hne⟩ = b at hb ⊢
+      have hb1' : T.src b = t := hb.1
+      have hb2' : T.tgt b = t' := hb.2.1
+      have hb3' : g.e (f.e b) = α := hb.2.2
+      clear hb
+      refine Subtype.ext ?_
+      show (ψ.e b).1 = (⟨α, (⟨⟨z, hz⟩, ⟨t, ht'⟩⟩, ⟨⟨z', hz'⟩, ⟨t', ht''⟩⟩)⟩ :
+        Σ (α : Q.E), (Σ z : {z : U.V // g.v z = Q.src α}, {t : T.V // f.v t = z.1}) ×
+          (Σ z : {z : U.V // g.v z = Q.tgt α}, {t : T.V // f.v t = z.1}))
+      clear hne
+      subst hb3'
+      subst hb1'
+      subst hb2'
+      have ht3 : f.v (T.src b) = z := ht'
+      have ht4 : f.v (T.tgt b) = z' := ht''
+      subst ht3
+      subst ht4
+      rfl
+  · exact FinQuiver.Hom.ext (funext fun t => rfl) (funext fun b => hT (hβ (ψ.e b)).1)
+  · intro v
+    obtain ⟨y, ⟨⟨z, hz⟩, ⟨t, ht'⟩⟩⟩ := v
+    show g.v (f.v t) = y
+    rw [ht']; exact hz
+
+theorem lin_rtree_rooted (R : RTree) : R.Q.IsRootedTree :=
+  ⟨R.isTree, R.root, (R.root_spec R.root).2 rfl, fun v hv => (R.root_spec v).1 hv⟩
+
+theorem lin_key {k : Type} [Field k] {Q : FinQuiver} (V : QRep k Q) (ι : Q.V → Type)
+    [∀ x, Fintype (ι x)] [∀ x, DecidableEq (ι x)] (B : ∀ x, Module.Basis (ι x) k (V.at x))
+    (l : (Σ x, ι x) → kˣ) (α : Q.E) (b : ι (Q.src α)) (b' : ι (Q.tgt α)) :
+    ((B (Q.tgt α)).unitsSMul (fun b => l ⟨Q.tgt α, b⟩)).repr
+      (V.map (Q.edge α) (((B (Q.src α)).unitsSMul (fun b => l ⟨Q.src α, b⟩)) b)) b' =
+      ((l ⟨Q.tgt α, b'⟩ : kˣ) : k)⁻¹ * (((l ⟨Q.src α, b⟩ : kˣ) : k) *
+        (B (Q.tgt α)).repr (V.map (Q.edge α) (B (Q.src α) b)) b') := by
+  rw [Module.Basis.repr_unitsSMul, Module.Basis.unitsSMul_apply]
+  have : V.map (Q.edge α) (l ⟨Q.src α, b⟩ • B (Q.src α) b) =
+      ((l ⟨Q.src α, b⟩ : kˣ) : k) • V.map (Q.edge α) (B (Q.src α) b) := by
+    rw [Units.smul_def]; exact map_smul (V.map (Q.edge α)).hom _ _
+  rw [this, map_smul]
+  simp [Units.smul_def, Units.val_inv_eq_inv_val]
+
+theorem lin_normalize {k : Type} [Field k] {Q : FinQuiver} (V : QRep k Q) (ι : Q.V → Type)
+    [∀ x, Fintype (ι x)] [∀ x, DecidableEq (ι x)] (B : ∀ x, Module.Basis (ι x) k (V.at x))
+    (hΓ : (coeffQuiver k V ι B).IsRootedTree) :
+    ∃ B' : ∀ x, Module.Basis (ι x) k (V.at x), ∀ (α : Q.E) (b : ι (Q.src α)) (b' : ι (Q.tgt α)),
+      ((B (Q.tgt α)).repr (V.map (Q.edge α) (B (Q.src α) b)) b' ≠ 0 →
+        (B' (Q.tgt α)).repr (V.map (Q.edge α) (B' (Q.src α) b)) b' = 1) ∧
+      ((B (Q.tgt α)).repr (V.map (Q.edge α) (B (Q.src α) b)) b' = 0 →
+        (B' (Q.tgt α)).repr (V.map (Q.edge α) (B' (Q.src α) b)) b' = 0) := by
+  classical
+  obtain ⟨hTree, σ, hσ, huniq⟩ := hΓ
+  let R : RTree := ⟨coeffQuiver k V ι B, σ, hTree,
+    fun v => ⟨fun h => huniq v h, fun h => by subst h; exact hσ⟩⟩
+  let d : (coeffQuiver k V ι B).E → kˣ := fun ε => (Units.mk0 _ ε.2)⁻¹
+  obtain ⟨l, hl⟩ := lin_rescale R d
+  refine ⟨fun x => (B x).unitsSMul (fun b => l ⟨x, b⟩), fun α b b' => ?_⟩
+  beta_reduce
+  have key := lin_key V ι B (fun p => l p) α b b'
+  by_cases hc : (B (Q.tgt α)).repr (V.map (Q.edge α) (B (Q.src α) b)) b' = 0
+  · refine ⟨fun h => absurd hc h, fun _ => ?_⟩
+    rw [key, hc]; simp
+  · refine ⟨fun _ => ?_, fun h => absurd h hc⟩
+    rw [key]
+    let ε : (coeffQuiver k V ι B).E := ⟨⟨α, (b, b')⟩, hc⟩
+    have h : l ⟨Q.src α, b⟩ = d ε * l ⟨Q.tgt α, b'⟩ := hl ε
+    have h' := congrArg Units.val h
+    simp only [d, ε, Units.val_mul, Units.val_inv_eq_inv_val, Units.val_mk0] at h'
+    have h2 : ((l ⟨Q.src α, b⟩ : kˣ) : k) * (B (Q.tgt α)).repr (V.map (Q.edge α)
+        (B (Q.src α) b)) b' = (l ⟨Q.tgt α, b'⟩ : kˣ) := by
+      rw [h']; field_simp
+    rw [h2]
+    exact inv_mul_cancel₀ (Units.ne_zero _)
+
+theorem lin_back {k : Type} [Field k] {T U Q : FinQuiver} (f : FinQuiver.Hom T U)
+    (g : FinQuiver.Hom U Q) (hQ : Function.Injective Q.src) (hT : Function.Injective T.src)
+    (hP : T.IsRootedTree) (V : QRep k Q) (ι : Q.V → Type) [∀ y, Fintype (ι y)]
+    [∀ y, DecidableEq (ι y)] (B : ∀ y, Module.Basis (ι y) k (V.at y))
+    (φ : FinQuiver.Hom (coeffQuiver k V ι B) T) (ψ : FinQuiver.Hom T (coeffQuiver k V ι B))
+    (h1 : φ.comp ψ = FinQuiver.Hom.id _) (h2 : ψ.comp φ = FinQuiver.Hom.id _)
+    (hv : ∀ v, g.v (f.v (φ.v v)) = v.1) : Nonempty (V ≅ pushforward g (lin k f)) := by
+  classical
+  have hψφ : ∀ v, ψ.v (φ.v v) = v := fun v => congrArg (fun q => q.v v) h1
+  have hφψ : ∀ t, φ.v (ψ.v t) = t := fun t => congrArg (fun q => q.v t) h2
+  have hΓ := lin_rooted_transfer φ ψ h1 h2 hP
+  obtain ⟨B', hB'⟩ := lin_normalize V ι B hΓ
+  obtain ⟨C, hC⟩ := lin_pf_coord (k := k) f g
+  have hy : ∀ (y : Q.V) (b : ι y), g.v (f.v (φ.v ⟨y, b⟩)) = y := fun y b => hv ⟨y, b⟩
+  have hbij : ∀ y : Q.V, Function.Bijective (fun b : ι y =>
+      (⟨⟨f.v (φ.v ⟨y, b⟩), hy y b⟩, ⟨φ.v ⟨y, b⟩, rfl⟩⟩ :
+        Σ z : {z : U.V // g.v z = y}, {t : T.V // f.v t = z.1})) := by
+    intro y
+    constructor
+    · intro b b' h
+      have h' : φ.v ⟨y, b⟩ = φ.v ⟨y, b'⟩ :=
+        congrArg (fun p : (Σ z : {z : U.V // g.v z = y}, {t : T.V // f.v t = z.1}) => p.2.1) h
+      have h'' : (⟨y, b⟩ : (coeffQuiver k V ι B).V) = ⟨y, b'⟩ :=
+        (hψφ ⟨y, b⟩).symm.trans ((congrArg ψ.v h').trans (hψφ ⟨y, b'⟩))
+      exact eq_of_heq (Sigma.mk.inj_iff.1 h'').2
+    · rintro ⟨⟨z, hz⟩, ⟨t, ht⟩⟩
+      obtain ⟨⟨y', b'⟩, hp⟩ : ∃ p : Σ y, ι y, ψ.v t = p := ⟨_, rfl⟩
+      have hpt : φ.v ⟨y', b'⟩ = t := by rw [← hp]; exact hφψ t
+      have hyy : y' = y := by
+        have := hv ⟨y', b'⟩
+        rw [hpt] at this
+        exact this.symm.trans ((congrArg g.v ht).trans hz)
+      subst hyy
+      exact ⟨b', lin_kappa_ext f g (hy _ b') hz ht hpt⟩
+  let e : ∀ y : Q.V, ι y ≃ (Σ z : {z : U.V // g.v z = y}, {t : T.V // f.v t = z.1}) :=
+    fun y => Equiv.ofBijective _ (hbij y)
+  have hedge : ∀ (α : Q.E) (b : ι (Q.src α)) (b' : ι (Q.tgt α)),
+      (B (Q.tgt α)).repr (V.map (Q.edge α) (B (Q.src α) b)) b' ≠ 0 ↔
+        ∃ β : T.E, T.src β = φ.v ⟨Q.src α, b⟩ ∧ T.tgt β = φ.v ⟨Q.tgt α, b'⟩ ∧
+          g.e (f.e β) = α := by
+    intro α b b'
+    constructor
+    · intro hc
+      let ε : (coeffQuiver k V ι B).E := ⟨⟨α, (b, b')⟩, hc⟩
+      refine ⟨φ.e ε, φ.src_comm ε, φ.tgt_comm ε, hQ ?_⟩
+      rw [g.src_comm, f.src_comm, φ.src_comm]
+      exact hv ((coeffQuiver k V ι B).src ε)
+    · rintro ⟨β, hs, ht, hge⟩
+      have hs' : (coeffQuiver k V ι B).src (ψ.e β) = ⟨Q.src α, b⟩ := by
+        rw [ψ.src_comm, hs]; exact hψφ _
+      have ht' : (coeffQuiver k V ι B).tgt (ψ.e β) = ⟨Q.tgt α, b'⟩ := by
+        rw [ψ.tgt_comm, ht]; exact hψφ _
+      have hε := lin_edge_eq hQ V ι B (ψ.e β) α b b' hs' ht'
+      have h2' : (fun p : (Σ (α : Q.E), ι (Q.src α) × ι (Q.tgt α)) =>
+          (B (Q.tgt p.1)).repr (V.map (Q.edge p.1) (B (Q.src p.1) p.2.1)) p.2.2 ≠ 0)
+          (ψ.e β).1 := (ψ.e β).2
+      rw [hε] at h2'
+      exact h2'
+  have hmatch : ∀ (α : Q.E) (b : ι (Q.src α)) (b' : ι (Q.tgt α)),
+      (B' (Q.tgt α)).repr (V.map (Q.edge α) (B' (Q.src α) b)) b' =
+        (C (Q.tgt α)).repr ((pushforward g (lin k f)).map (Q.edge α)
+          (C (Q.src α) (e _ b))) (e _ b') := by
+    intro α b b'
+    have hCe : (C (Q.tgt α)).repr ((pushforward g (lin k f)).map (Q.edge α)
+          (C (Q.src α) (e _ b))) (e _ b') =
+        ((Fintype.card {β : T.E // T.src β = φ.v ⟨Q.src α, b⟩ ∧
+          T.tgt β = φ.v ⟨Q.tgt α, b'⟩ ∧ g.e (f.e β) = α} : ℕ) : k) :=
+      hC α (e _ b) (e _ b')
+    rw [hCe]
+    have hcn := lin_card_ne (k := k) hT (φ.v ⟨Q.src α, b⟩) (φ.v ⟨Q.tgt α, b'⟩)
+      (fun β => g.e (f.e β) = α)
+    by_cases hc : (B (Q.tgt α)).repr (V.map (Q.edge α) (B (Q.src α) b)) b' = 0
+    · rw [(hB' α b b').2 hc]
+      by_contra hn
+      have hn' : ((Fintype.card {β : T.E // T.src β = φ.v ⟨Q.src α, b⟩ ∧
+          T.tgt β = φ.v ⟨Q.tgt α, b'⟩ ∧ g.e (f.e β) = α} : ℕ) : k) ≠ 0 := fun h => hn h.symm
+      exact (hedge α b b').2 (hcn.1.1 hn') hc
+    · rw [(hB' α b b').1 hc]
+      obtain ⟨β, hs, ht, hge⟩ := (hedge α b b').1 hc
+      rw [hcn.2 β hs ht hge]
+      simp
+  exact ⟨(lin_iso_of_coeff V (pushforward g (lin k f)) ι
+    (fun y => Σ z : {z : U.V // g.v z = y}, {t : T.V // f.v t = z.1}) B' C e hmatch).some⟩
+
+theorem lin_fwd_full {k : Type} [Field k] {T U Q : FinQuiver} (f : FinQuiver.Hom T U)
+    (g : FinQuiver.Hom U Q) (hT : Function.Injective T.src) (V : QRep k Q)
+    (I : V ≅ pushforward g (lin k f)) :
+    ∃ (ι : Q.V → Type) (_ : ∀ y, Fintype (ι y)) (_ : ∀ y, DecidableEq (ι y))
+      (B : ∀ y, Module.Basis (ι y) k (V.at y)),
+      ∃ (φ : FinQuiver.Hom (coeffQuiver k V ι B) T) (ψ : FinQuiver.Hom T (coeffQuiver k V ι B)),
+        φ.comp ψ = FinQuiver.Hom.id _ ∧ ψ.comp φ = FinQuiver.Hom.id _ ∧
+        ∀ v, g.v (f.v (φ.v v)) = v.1 := by
+  classical
+  obtain ⟨C, hC⟩ := lin_pf_coord (k := k) f g
+  obtain ⟨B, hB⟩ := lin_transport V (pushforward g (lin k f)) I
+    (fun y => Σ z : {z : U.V // g.v z = y}, {t : T.V // f.v t = z.1}) C
+  refine ⟨fun y => Σ z : {z : U.V // g.v z = y}, {t : T.V // f.v t = z.1},
+    fun y => inferInstance, fun y => inferInstance, B, ?_⟩
+  refine lin_fwd f g hT V B ?_
+  intro α p p'
+  rw [hB, hC]
+  exact (lin_card_ne (k := k) hT _ _ (fun β => g.e (f.e β) = α)).1
+
 /-- Lemma 2.24 (p. 10). Over a rooted tree quiver `Q`, `V` is a rooted tree module exactly when
 `V ≅ ι_*(k_T)` for a vertex `x` and a rooted tree quiver `T` over `Q_{≤x}`. Proof uses Lemma 2.3
 and [Ringel, *Exceptional modules are tree modules*, Proposition 2]. -/
@@ -840,7 +1476,16 @@ theorem lemma2_24 (Q : RTree) (V : QRep k Q.Q) :
     IsRootedTreeModule k V ↔
       ∃ (x : Q.Q.V) (T : RTreeOver (Q.below x)),
         Nonempty (V ≅ pushforward (Q.belowι x) (lin k T.f)) := by
-  sorry
+  classical
+  constructor
+  · rintro ⟨ι, i1, i2, B, hΓ⟩
+    obtain ⟨x, T, φ, ψ, h1, h2, hv⟩ := lin_exists_T Q V ι B hΓ
+    exact ⟨x, T, lin_back T.f (Q.belowι x) (basic_src_inj Q) (basic_src_inj T.T)
+      (lin_rtree_rooted T.T) V ι B φ ψ h1 h2 hv⟩
+  · rintro ⟨x, T, ⟨I⟩⟩
+    obtain ⟨ι, i1, i2, B, φ, ψ, h1, h2, hv⟩ :=
+      lin_fwd_full T.f (Q.belowι x) (basic_src_inj T.T) V I
+    exact ⟨ι, i1, i2, B, lin_rooted_transfer φ ψ h1 h2 (lin_rtree_rooted T.T)⟩
 
 /-- Definition 2.25 (p. 10). `V` is a reduced rooted tree module: `V ≅ ι_*(k_T)` for a vertex `x`
 and a reduced rooted tree quiver `T` over `Q_{≤x}`. -/
@@ -860,6 +1505,14 @@ theorem def2_25_equiv (Q : RTree) (V : QRep k Q.Q) :
             (ψ : FinQuiver.Hom T.T.Q (coeffQuiver k V ι B)),
             φ.comp ψ = FinQuiver.Hom.id _ ∧ ψ.comp φ = FinQuiver.Hom.id _ ∧
             ∀ v, (Q.belowι x).v (T.f.v (φ.v v)) = v.1 := by
-  sorry
+  classical
+  constructor
+  · rintro ⟨x, T, hT, ⟨I⟩⟩
+    obtain ⟨ι, i1, i2, B, φ, ψ, h1, h2, hv⟩ :=
+      lin_fwd_full T.f (Q.belowι x) (basic_src_inj T.T) V I
+    exact ⟨x, T, hT, ι, i1, i2, B, φ, ψ, h1, h2, hv⟩
+  · rintro ⟨x, T, hT, ι, i1, i2, B, φ, ψ, h1, h2, hv⟩
+    exact ⟨x, T, hT, lin_back T.f (Q.belowι x) (basic_src_inj Q) (basic_src_inj T.T)
+      (lin_rtree_rooted T.T) V ι B φ ψ h1 h2 hv⟩
 
 end P2411_19319
