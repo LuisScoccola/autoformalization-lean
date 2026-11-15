@@ -817,6 +817,265 @@ theorem inductive_hom_finite {s : Shape} (S T : OShape s) : Finite (S.realize �
   apply RTreeOver.Hom.ext
   exact inductive_hom_ext _ _ h
 
+theorem inductive_sub {V : Type} (p : V → V) (c : V) :
+    ∃ q : {v : V // ∃ n, p^[n] v = c} → {v : V // ∃ n, p^[n] v = c},
+      q ⟨c, 0, rfl⟩ = ⟨c, 0, rfl⟩ ∧ (∀ v, v.1 ≠ c → (q v).1 = p v.1) ∧
+      ∀ v, ∃ m, q^[m] v = ⟨c, 0, rfl⟩ := by
+  classical
+  have hstep : ∀ (v : V), (∃ j, p^[j] v = c) → v ≠ c → ∃ j, p^[j] (p v) = c := by
+    intro v ⟨j, hj⟩ hv
+    cases j with
+    | zero => exact absurd hj hv
+    | succ j => exact ⟨j, by rwa [Function.iterate_succ_apply] at hj⟩
+  let q : {v : V // ∃ n, p^[n] v = c} → {v : V // ∃ n, p^[n] v = c} :=
+    fun v => if hv : v.1 = c then ⟨c, 0, rfl⟩ else ⟨p v.1, hstep v.1 v.2 hv⟩
+  have key : ∀ (j : ℕ) (v : V) (h : p^[j] v = c), ∃ m, q^[m] ⟨v, j, h⟩ = ⟨c, 0, rfl⟩ := by
+    intro j
+    induction j with
+    | zero =>
+      intro v h
+      have h : v = c := h
+      subst h
+      exact ⟨0, rfl⟩
+    | succ j ih =>
+      intro v h
+      by_cases hv : v = c
+      · subst hv; exact ⟨0, rfl⟩
+      · have hj : p^[j] (p v) = c := by rwa [Function.iterate_succ_apply] at h
+        obtain ⟨m, hm⟩ := ih (p v) hj
+        refine ⟨m + 1, ?_⟩
+        rw [Function.iterate_succ_apply]
+        have hq : q ⟨v, j + 1, h⟩ = ⟨p v, j, hj⟩ := dif_neg hv
+        rw [hq]
+        exact hm
+  refine ⟨q, dif_pos rfl, fun v hv => ?_, ?_⟩
+  · have hq : q v = ⟨p v.1, hstep v.1 v.2 hv⟩ := dif_neg hv
+    rw [hq]
+  · rintro ⟨v, j, h⟩
+    exact key j v h
+
+theorem inductive_bij {V : Type} (r : V) (p : V → V) (hr : p r = r)
+    (hreach : ∀ v, ∃ m, p^[m] v = r) {ι : Type} (c : ι → V) (hc_ne : ∀ a, c a ≠ r)
+    (hc_p : ∀ a, p (c a) = r) (hc_inj : Function.Injective c)
+    (hc_surj : ∀ x, x ≠ r → p x = r → ∃ a, c a = x) :
+    ∃ W : Option (Σ a, {v : V // ∃ n, p^[n] v = c a}) ≃ V,
+      W none = r ∧ ∀ a v, W (some ⟨a, v⟩) = v.1 := by
+  classical
+  let toV : Option (Σ a, {v : V // ∃ n, p^[n] v = c a}) → V := fun w =>
+    match w with
+    | none => r
+    | some ⟨_, v⟩ => v.1
+  have hinj : Function.Injective toV := by
+    rintro (_ | ⟨i, ⟨v, j, hj⟩⟩) (_ | ⟨i', ⟨v', j', hj'⟩⟩) h
+    · rfl
+    · exfalso
+      have h : r = v' := h
+      subst h
+      rw [Function.iterate_fixed hr] at hj'
+      exact hc_ne i' hj'.symm
+    · exfalso
+      have h : v = r := h
+      subst h
+      rw [Function.iterate_fixed hr] at hj
+      exact hc_ne i hj.symm
+    · have h : v = v' := h
+      subst h
+      have h3 := inductive_anc_unique p r hr (hc_p i) (hc_p i') (hc_ne i) (hc_ne i') hj hj'
+      have h4 := hc_inj h3
+      subst h4
+      rfl
+  have hsurj : Function.Surjective toV := by
+    intro v
+    by_cases hv : v = r
+    · exact ⟨none, hv.symm⟩
+    · have hex := hreach v
+      obtain ⟨m, hm, hmin⟩ : ∃ m, p^[m] v = r ∧ ∀ m' < m, p^[m'] v ≠ r :=
+        ⟨Nat.find hex, Nat.find_spec hex, fun m' h => Nat.find_min hex h⟩
+      cases m with
+      | zero => exact absurd hm hv
+      | succ m =>
+        have hp : p (p^[m] v) = r := by rwa [Function.iterate_succ_apply'] at hm
+        have hne : p^[m] v ≠ r := hmin m (Nat.lt_succ_self m)
+        obtain ⟨i, hi⟩ := hc_surj _ hne hp
+        exact ⟨some ⟨i, ⟨v, m, hi.symm⟩⟩, rfl⟩
+  exact ⟨Equiv.ofBijective toV ⟨hinj, hsurj⟩, rfl, fun a v => rfl⟩
+
+theorem inductive_group (A : Type) [Fintype A] (k : ℕ) (b : A → Fin k) :
+    ∃ (ℓ : Fin k → ℕ) (κ : A ≃ Σ i, Fin (ℓ i)), ∀ x, (κ x).1 = b x := by
+  classical
+  exact ⟨fun i => Fintype.card {x // b x = i},
+    (Equiv.sigmaFiberEquiv b).symm.trans (Equiv.sigmaCongrRight fun i => Fintype.equivFin _),
+    fun x => rfl⟩
+
+theorem inductive_edge_exists (Q : RTree) {v : Q.Q.V} (hv : v ≠ Q.root) :
+    ∃ e, Q.Q.src e = v := by
+  by_contra h
+  exact hv ((Q.root_spec v).1 fun e he => h ⟨e, he⟩)
+
+theorem inductive_oshape_exists : ∀ (s : Shape) (V : Type) [Fintype V] [DecidableEq V] (r : V)
+    (p : V → V) (φ : V → s.Vtx), p r = r → (∀ v, ∃ m, p^[m] v = r) → φ r = s.root →
+    (∀ v, φ (p v) = s.parent (φ v)) → (∀ v, v ≠ r → φ v ≠ s.root) →
+    ∃ (t : OShape s) (ε : V ≃ t.Vtx), ε r = t.root ∧ (∀ v, ε (p v) = t.parent (ε v)) ∧
+      ∀ v, t.vmap (ε v) = φ v := by
+  intro s
+  induction s with
+  | node k cs ih =>
+  intro V _ _ r p φ hr hreach hφr hφp hφne
+  classical
+  have hpr : ∀ s : Shape, s.parent s.root = s.root := by intro s; cases s; rfl
+  have hbr : ∀ c : V, c ≠ r → p c = r → ∃ i, φ c = Shape.child cs i (cs i).root := by
+    intro c hc hpc
+    have h1 := hφp c
+    rw [hpc, hφr] at h1
+    have h2 := hφne c hc
+    obtain ⟨w, hw⟩ : ∃ w, φ c = w := ⟨_, rfl⟩
+    rw [hw] at h1 h2
+    rcases w with _ | ⟨i, x⟩
+    · exact absurd rfl h2
+    · by_cases hx : x = (cs i).root
+      · subst hx; exact ⟨i, hw⟩
+      · exfalso
+        have h1' : (Shape.node k cs).root = (Shape.node k cs).parent (Shape.child cs i x) := h1
+        rw [Shape.parent_child cs i x hx] at h1'
+        exact absurd h1' (by simp [Shape.child, Shape.root])
+  obtain ⟨b, hb⟩ : ∃ b : {c : V // c ≠ r ∧ p c = r} → Fin k,
+      ∀ x, φ x.1 = Shape.child cs (b x) (cs (b x)).root := by
+    choose b hb using fun x : {c : V // c ≠ r ∧ p c = r} => hbr x.1 x.2.1 x.2.2
+    exact ⟨b, hb⟩
+  obtain ⟨ℓ, κ, hκ⟩ := inductive_group {c : V // c ≠ r ∧ p c = r} k b
+  obtain ⟨c, hc_ne, hc_p, hc_inj, hc_surj, hc_br⟩ : ∃ c : (Σ i, Fin (ℓ i)) → V,
+      (∀ a, c a ≠ r) ∧ (∀ a, p (c a) = r) ∧ Function.Injective c ∧
+      (∀ x, x ≠ r → p x = r → ∃ a, c a = x) ∧
+      ∀ a, φ (c a) = Shape.child cs a.1 (cs a.1).root := by
+    refine ⟨fun a => (κ.symm a).1, fun a => (κ.symm a).2.1, fun a => (κ.symm a).2.2, ?_, ?_, ?_⟩
+    · intro a a' h
+      exact κ.symm.injective (Subtype.ext h)
+    · intro x hx hpx
+      exact ⟨κ ⟨x, hx, hpx⟩, by simp⟩
+    · intro a
+      have h1 := hb (κ.symm a)
+      have h2 : b (κ.symm a) = a.1 := by rw [← hκ]; simp
+      rw [h2] at h1
+      exact h1
+  have hbl : ∀ (a : Σ i, Fin (ℓ i)) (n : ℕ) (v : V), p^[n] v = c a →
+      ∃ w : (cs a.1).Vtx, φ v = Shape.child cs a.1 w ∧ (v ≠ c a → w ≠ (cs a.1).root) := by
+    intro a n
+    induction n with
+    | zero =>
+      intro v hv
+      have hv : v = c a := hv
+      subst hv
+      exact ⟨_, hc_br a, fun h => (h rfl).elim⟩
+    | succ n ihn =>
+      intro v hv
+      by_cases hvc : v = c a
+      · subst hvc
+        exact ⟨_, hc_br a, fun h => (h rfl).elim⟩
+      · obtain ⟨w', hw', _⟩ := ihn (p v) (by rwa [Function.iterate_succ_apply] at hv)
+        have hpar := hφp v
+        rw [hw'] at hpar
+        have hvr : v ≠ r := by
+          rintro rfl
+          rw [Function.iterate_fixed hr] at hv
+          exact hc_ne a hv.symm
+        have hne := hφne v hvr
+        generalize hu : φ v = u at hpar hne ⊢
+        rcases u with _ | ⟨i', x⟩
+        · exact absurd rfl hne
+        · by_cases hx : x = (cs i').root
+          · exfalso
+            subst hx
+            have hpar' : Shape.child cs a.1 w' =
+                (Shape.node k cs).parent (Shape.child cs i' (cs i').root) := hpar
+            rw [Shape.parent_child_root] at hpar'
+            exact absurd hpar' (by simp [Shape.child, Shape.root])
+          · have hpar' : Shape.child cs a.1 w' =
+                (Shape.node k cs).parent (Shape.child cs i' x) := hpar
+            rw [Shape.parent_child cs i' x hx] at hpar'
+            obtain ⟨hi, _⟩ := inductive_shape_child_inj cs hpar'
+            subst hi
+            exact ⟨x, rfl, fun _ => hx⟩
+  have hsub : ∀ a : Σ i, Fin (ℓ i), ∃ q : {v : V // ∃ n, p^[n] v = c a} →
+      {v : V // ∃ n, p^[n] v = c a}, q ⟨c a, 0, rfl⟩ = ⟨c a, 0, rfl⟩ ∧
+      (∀ v, v.1 ≠ c a → (q v).1 = p v.1) ∧ ∀ v, ∃ m, q^[m] v = ⟨c a, 0, rfl⟩ :=
+    fun a => inductive_sub p (c a)
+  choose q hq0 hqp hqr using hsub
+  have hφex : ∀ (a : Σ i, Fin (ℓ i)) (v : {v : V // ∃ n, p^[n] v = c a}),
+      ∃ w : (cs a.1).Vtx, φ v.1 = Shape.child cs a.1 w ∧ (v.1 ≠ c a → w ≠ (cs a.1).root) := by
+    rintro a ⟨v, n, hn⟩
+    exact hbl a n v hn
+  choose φ' hφ'1 hφ'2 using hφex
+  have F1 : ∀ a, φ' a ⟨c a, 0, rfl⟩ = (cs a.1).root := by
+    intro a
+    have h := (hφ'1 a ⟨c a, 0, rfl⟩).symm.trans (hc_br a)
+    exact eq_of_heq (inductive_shape_child_inj cs h).2
+  have F2 : ∀ a v, φ' a (q a v) = (cs a.1).parent (φ' a v) := by
+    intro a v
+    by_cases hv : v.1 = c a
+    · have hv' : v = ⟨c a, 0, rfl⟩ := Subtype.ext hv
+      rw [hv', hq0 a, F1 a, hpr]
+    · have h2 := hφp v.1
+      rw [← hqp a v hv, hφ'1 a (q a v), hφ'1 a v,
+        Shape.parent_child cs a.1 _ (hφ'2 a v hv)] at h2
+      exact eq_of_heq (inductive_shape_child_inj cs h2).2
+  have F3 : ∀ a v, v ≠ (⟨c a, 0, rfl⟩ : {v : V // ∃ n, p^[n] v = c a}) → φ' a v ≠ (cs a.1).root :=
+    fun a v hv => hφ'2 a v (fun h => hv (Subtype.ext h))
+  choose ts εc hε1 hε2 hε3 using fun (i : Fin k) (j : Fin (ℓ i)) =>
+    ih i {v : V // ∃ n, p^[n] v = c ⟨i, j⟩} ⟨c ⟨i, j⟩, 0, rfl⟩ (q ⟨i, j⟩) (φ' ⟨i, j⟩)
+      (hq0 ⟨i, j⟩) (hqr ⟨i, j⟩) (F1 ⟨i, j⟩) (F2 ⟨i, j⟩) (F3 ⟨i, j⟩)
+  obtain ⟨W, hW0, hWs⟩ := inductive_bij r p hr hreach c hc_ne hc_p hc_inj hc_surj
+  have hWs0 : W.symm r = none := W.symm_apply_eq.2 hW0.symm
+  let E : Option (Σ a : (Σ i, Fin (ℓ i)), {v : V // ∃ n, p^[n] v = c a}) ≃
+      (OShape.node ℓ ts).Vtx :=
+    Equiv.optionCongr ((Equiv.sigmaCongrRight (fun a : (Σ i, Fin (ℓ i)) => εc a.1 a.2)).trans
+      (Equiv.sigmaAssoc (fun i j => (ts i j).Vtx)))
+  refine ⟨OShape.node ℓ ts, W.symm.trans E, ?_, ?_, ?_⟩
+  · show E (W.symm r) = _
+    rw [hWs0]
+    rfl
+  · intro v
+    obtain ⟨w, rfl⟩ := W.surjective v
+    show E (W.symm (p (W w))) = (OShape.node ℓ ts).parent (E (W.symm (W w)))
+    rw [W.symm_apply_apply]
+    rcases w with _ | ⟨⟨i, j⟩, ⟨v, hv⟩⟩
+    · have h0 : p (W none) = W none := by rw [hW0]; exact hr
+      rw [h0, W.symm_apply_apply]
+      rfl
+    · have hWv : W (some ⟨⟨i, j⟩, ⟨v, hv⟩⟩) = v := hWs _ _
+      rw [hWv]
+      by_cases hvc : v = c ⟨i, j⟩
+      · subst hvc
+        rw [hc_p ⟨i, j⟩, hWs0]
+        have hE : E (some ⟨⟨i, j⟩, ⟨c ⟨i, j⟩, hv⟩⟩) =
+            OShape.child ts i j (εc i j ⟨c ⟨i, j⟩, hv⟩) := rfl
+        have hε : εc i j ⟨c ⟨i, j⟩, hv⟩ = (ts i j).root := hε1 i j
+        rw [hE, hε]
+        exact (inductive_parent_child_root ts i j).symm
+      · have hq := hqp ⟨i, j⟩ ⟨v, hv⟩ hvc
+        have h1 : W.symm (p v) = some ⟨⟨i, j⟩, q ⟨i, j⟩ ⟨v, hv⟩⟩ :=
+          W.symm_apply_eq.2 ((hWs _ _).trans hq).symm
+        rw [h1]
+        have hne : εc i j ⟨v, hv⟩ ≠ (ts i j).root := by
+          intro h
+          rw [← hε1 i j] at h
+          exact hvc (congrArg Subtype.val ((εc i j).injective h))
+        have hE1 : E (some ⟨⟨i, j⟩, q ⟨i, j⟩ ⟨v, hv⟩⟩) =
+            OShape.child ts i j (εc i j (q ⟨i, j⟩ ⟨v, hv⟩)) := rfl
+        have hE2 : E (some ⟨⟨i, j⟩, ⟨v, hv⟩⟩) = OShape.child ts i j (εc i j ⟨v, hv⟩) := rfl
+        rw [hE1, hE2, hε2, inductive_parent_child ts i j _ hne]
+  · intro v
+    obtain ⟨w, rfl⟩ := W.surjective v
+    show (OShape.node ℓ ts).vmap (E (W.symm (W w))) = φ (W w)
+    rw [W.symm_apply_apply]
+    rcases w with _ | ⟨⟨i, j⟩, ⟨v, hv⟩⟩
+    · rw [hW0, hφr]
+      rfl
+    · have hWv : W (some ⟨⟨i, j⟩, ⟨v, hv⟩⟩) = v := hWs _ _
+      rw [hWv]
+      show Shape.child cs i ((ts i j).vmap (εc i j ⟨v, hv⟩)) = φ v
+      rw [hε3 i j ⟨v, hv⟩]
+      exact (hφ'1 ⟨i, j⟩ ⟨v, hv⟩).symm
+
 
 end OShape
 
@@ -824,7 +1083,70 @@ end OShape
 isomorphic to an inductive one. -/
 theorem lemma2_12 (s : Shape) (T : RTreeOver s.realize) :
     ∃ t : OShape s, Nonempty (T ≅ t.realize) := by
-  sorry
+  classical
+  have hpr : ∀ s' : Shape, s'.parent s'.root = s'.root := by intro s'; cases s'; rfl
+  obtain ⟨p, hroot, htgt, hreach⟩ := inductive_parent_exists T.T
+  have h0 : T.f.v T.T.root = s.root := T.root
+  have hφp : ∀ v, T.f.v (p v) = s.parent (T.f.v v) := by
+    intro v
+    by_cases hv : v = T.T.root
+    · subst hv
+      rw [hroot, h0]
+      exact (hpr s).symm
+    · obtain ⟨e, he⟩ := OShape.inductive_edge_exists T.T hv
+      have h1 := T.f.tgt_comm e
+      have h2 := T.f.src_comm e
+      rw [he] at h2
+      rw [htgt, he] at h1
+      exact h1.symm.trans (congrArg s.parent h2)
+  have hφne : ∀ v, v ≠ T.T.root → T.f.v v ≠ s.root := by
+    intro v hv h
+    obtain ⟨e, he⟩ := OShape.inductive_edge_exists T.T hv
+    have h2 := T.f.src_comm e
+    rw [he] at h2
+    exact (T.f.e e).2 (h2.trans h)
+  obtain ⟨t, ε, h1, h2, h3⟩ := OShape.inductive_oshape_exists s T.T.Q.V T.T.root p T.f.v hroot
+    hreach h0 hφp hφne
+  refine ⟨t, ?_⟩
+  have hne : ∀ e : T.T.Q.E, ε (T.T.Q.src e) ≠ t.root := by
+    intro e h
+    exact (T.T.root_spec T.T.root).2 rfl e (ε.injective (h.trans h1.symm))
+  have hex : ∀ w : {w : t.Vtx // w ≠ t.root}, ∃ e : T.T.Q.E, T.T.Q.src e = ε.symm w.1 := by
+    intro w
+    refine OShape.inductive_edge_exists T.T (fun h => w.2 ?_)
+    rw [← ε.apply_symm_apply w.1, h, h1]
+  choose g hg using hex
+  let F : T ⟶ t.realize :=
+    ⟨⟨ε, fun e => ⟨ε (T.T.Q.src e), hne e⟩, fun _ => rfl, fun e => by
+      show t.parent (ε (T.T.Q.src e)) = ε (T.T.Q.tgt e)
+      rw [htgt e, h2]⟩, FinQuiver.Hom.ext (funext fun x => h3 x)
+      (funext fun e => Subtype.ext ((h3 _).trans (T.f.src_comm e).symm))⟩
+  let G : t.realize ⟶ T :=
+    ⟨⟨ε.symm, fun w => g w, fun w => hg w, fun w => by
+      show T.T.Q.tgt (g w) = ε.symm (t.parent w.1)
+      rw [htgt, hg w]
+      apply ε.injective
+      simp only [h2, Equiv.apply_symm_apply]⟩, by
+      apply OShape.inductive_hom_ext
+      funext x
+      exact (h3 (ε.symm (x : t.Vtx))).symm.trans
+        (congrArg t.vmap (ε.apply_symm_apply (x : t.Vtx)))⟩
+  refine ⟨⟨F, G, ?_, ?_⟩⟩
+  · apply RTreeOver.Hom.ext
+    apply FinQuiver.Hom.ext
+    · funext x
+      exact ε.symm_apply_apply x
+    · funext e
+      exact inductive_src_inj T.T ((hg _).trans (ε.symm_apply_apply _))
+  · apply RTreeOver.Hom.ext
+    apply FinQuiver.Hom.ext
+    · funext x
+      exact ε.apply_symm_apply x
+    · funext w
+      apply Subtype.ext
+      show ε (T.T.Q.src (g w)) = w.1
+      rw [hg w]
+      exact ε.apply_symm_apply _
 
 /-- Lemma 2.13(1) (p. 7). If `T = ∗` and `S ≠ ∗`, there is no morphism `S ⟶ T`. -/
 theorem lemma2_13_1 {s : Shape} (S T : OShape s) (hT : T.IsStar) (hS : ¬ S.IsStar) :

@@ -40,6 +40,198 @@ theorem RTree.src_injective (Q : RTree) {e e' : Q.Q.E} (h : Q.Q.src e = Q.Q.src 
   have hi : Function.Injective f := ((Fintype.bijective_iff_surjective_and_card f).2 ⟨hs, hc⟩).1
   exact hi (Subtype.ext h)
 
+private theorem forests_adj_comp (T : FinQuiver) (e : T.E) :
+    (SimpleGraph.fromRel T.Adj).connectedComponentMk (T.tgt e) =
+      (SimpleGraph.fromRel T.Adj).connectedComponentMk (T.src e) := by
+  by_cases h : T.src e = T.tgt e
+  · rw [h]
+  · refine SimpleGraph.ConnectedComponent.eq.2 (SimpleGraph.Adj.reachable ?_)
+    rw [SimpleGraph.fromRel_adj]
+    exact ⟨fun h' => h h'.symm, Or.inr ⟨e, rfl, rfl⟩⟩
+
+private theorem forests_out_unique {Q : RTree} {T : QuivOver Q.Q} (hT : T.IsForest)
+    {e e' : T.T.E} (h : T.T.src e = T.T.src e') : e = e' := by
+  by_cases hr : T.f.v (T.T.src e) = Q.root
+  · exact absurd rfl ((hT _).1 hr e)
+  · exact ((hT _).2 hr).unique rfl h.symm
+
+private theorem forests_sink_iff {Q : RTree} {T : QuivOver Q.Q} (hT : T.IsForest) (v : T.T.V) :
+    (∀ e, T.T.src e ≠ v) ↔ T.f.v v = Q.root := by
+  constructor
+  · intro hs
+    by_contra hr
+    obtain ⟨e, he, -⟩ := (hT v).2 hr
+    exact hs e he
+  · exact (hT v).1
+
+private theorem forests_nxt {Q : RTree} {T : QuivOver Q.Q} (hT : T.IsForest) :
+    ∃ nxt : T.T.V → T.T.V, (∀ e, nxt (T.T.src e) = T.T.tgt e) ∧
+      (∀ v, (∀ e, T.T.src e ≠ v) → nxt v = v) ∧ ∀ v, ∃ n, ∀ e, T.T.src e ≠ nxt^[n] v := by
+  classical
+  obtain ⟨qn, hq1, hq2, -, -, hq5⟩ := basic_nxt Q
+  let nxt : T.T.V → T.T.V := fun v => if h : ∃ e, T.T.src e = v then T.T.tgt h.choose else v
+  have h1 : ∀ e, nxt (T.T.src e) = T.T.tgt e := by
+    intro e
+    have h : ∃ e', T.T.src e' = T.T.src e := ⟨e, rfl⟩
+    exact (dif_pos h).trans (congrArg T.T.tgt (forests_out_unique hT h.choose_spec))
+  have h2 : ∀ v, (∀ e, T.T.src e ≠ v) → nxt v = v := by
+    intro v hv
+    have h : ¬ ∃ e, T.T.src e = v := fun ⟨e, he⟩ => hv e he
+    exact dif_neg h
+  refine ⟨nxt, h1, h2, ?_⟩
+  have hsc : Function.Semiconj T.f.v nxt qn := by
+    intro v
+    by_cases h : ∃ e, T.T.src e = v
+    · obtain ⟨e, rfl⟩ := h
+      rw [h1, ← T.f.tgt_comm, ← hq1, T.f.src_comm]
+    · have hs : ∀ e, T.T.src e ≠ v := fun e he => h ⟨e, he⟩
+      rw [h2 v hs, (forests_sink_iff hT v).1 hs, hq2]
+  intro v
+  obtain ⟨n, hn⟩ := hq5 (T.f.v v)
+  refine ⟨n, (forests_sink_iff hT _).2 ?_⟩
+  rw [Function.Semiconj.iterate_right hsc n v]
+  exact hn
+
+private theorem forests_src_inj {T : FinQuiver} (S : T.V → Prop)
+    (h : (T.induced S).IsRootedTree) {e e' : T.E} (he : T.src e = T.src e')
+    (h1 : S (T.src e)) (h2 : S (T.tgt e)) (h1' : S (T.src e')) (h2' : S (T.tgt e')) :
+    e = e' := by
+  obtain ⟨hTree, σ, hσ, hu⟩ := h
+  let R : RTree := ⟨T.induced S, σ, hTree, fun w => ⟨fun hw => hu w hw, fun hw => by subst hw; exact hσ⟩⟩
+  have := RTree.src_injective R (e := Subtype.mk e ⟨h1, h2⟩) (e' := Subtype.mk e' ⟨h1', h2'⟩)
+    (Subtype.ext he)
+  exact congrArg Subtype.val this
+
+private theorem forests_rooted {Q : RTree} {T : QuivOver Q.Q} (hT : T.IsForest)
+    (S : T.T.V → Prop) (hcl : ∀ e, S (T.T.src e) → S (T.T.tgt e))
+    (hreach : ∀ v w, S v → S w → (SimpleGraph.fromRel T.T.Adj).Reachable v w)
+    (hne : ∃ v, S v) : (T.T.induced S).IsRootedTree := by
+  classical
+  obtain ⟨nxt, h1, h2, h3⟩ := forests_nxt hT
+  have F1 : ∀ v, S v → S (nxt v) := by
+    intro v hv
+    by_cases h : ∃ e, T.T.src e = v
+    · obtain ⟨e, rfl⟩ := h
+      rw [h1]; exact hcl e hv
+    · rw [h2 v (fun e he => h ⟨e, he⟩)]; exact hv
+  have F2 : ∀ n v, S v → S (nxt^[n] v) := by
+    intro n
+    induction n with
+    | zero => intro v hv; exact hv
+    | succ n ih => intro v hv; exact ih _ (F1 v hv)
+  have inv : ∀ s, (∀ e, T.T.src e ≠ s) → ∀ v w,
+      (SimpleGraph.fromRel T.T.Adj).Reachable v w →
+      (∃ n, nxt^[n] v = s) → ∃ n, nxt^[n] w = s := by
+    intro s hs v w hvw
+    have hs' : nxt s = s := h2 s hs
+    have key : ∀ a b, nxt a = b → ((∃ n, nxt^[n] a = s) ↔ ∃ n, nxt^[n] b = s) := by
+      intro a b hab
+      subst hab
+      constructor
+      · rintro ⟨n, hn⟩
+        cases n with
+        | zero =>
+          refine ⟨0, ?_⟩
+          have : a = s := hn
+          show nxt a = s
+          rw [this, hs']
+        | succ m => exact ⟨m, hn⟩
+      · rintro ⟨n, hn⟩
+        exact ⟨n + 1, hn⟩
+    rw [SimpleGraph.reachable_iff_reflTransGen] at hvw
+    induction hvw with
+    | refl => exact fun h => h
+    | tail _ hadj ih =>
+      intro hv
+      have hb := ih hv
+      rw [SimpleGraph.fromRel_adj] at hadj
+      obtain ⟨-, ⟨e, he1, he2⟩ | ⟨e, he1, he2⟩⟩ := hadj
+      · have := h1 e
+        rw [he1, he2] at this
+        exact (key _ _ this).1 hb
+      · have := h1 e
+        rw [he1, he2] at this
+        exact (key _ _ this).2 hb
+  have sinkUniq : ∀ s s', (∀ e, T.T.src e ≠ s) → S s → (∀ e, T.T.src e ≠ s') → S s' → s = s' := by
+    intro s s' hs hSs hs' hSs'
+    obtain ⟨n, hn⟩ := inv s hs s s' (hreach s s' hSs hSs') ⟨0, rfl⟩
+    have : nxt^[n] s' = s' := Function.iterate_fixed (h2 s' hs') n
+    exact (this.symm.trans hn).symm
+  obtain ⟨v0, hv0⟩ := hne
+  obtain ⟨n0, hn0⟩ := h3 v0
+  have hσS : S (nxt^[n0] v0) := F2 n0 v0 hv0
+  generalize nxt^[n0] v0 = σ at hn0 hσS
+  have reachEdge : ∀ (x y : (T.T.induced S).V),
+      (x.1 = y.1 ∨ ∃ e, T.T.src e = x.1 ∧ T.T.tgt e = y.1) →
+      (SimpleGraph.fromRel (T.T.induced S).Adj).Reachable x y := by
+    intro x y h
+    by_cases hxy : x = y
+    · rw [hxy]
+    · refine SimpleGraph.Adj.reachable ?_
+      rw [SimpleGraph.fromRel_adj]
+      refine ⟨hxy, Or.inl ?_⟩
+      rcases h with h | ⟨e, he1, he2⟩
+      · exact absurd (Subtype.ext h) hxy
+      · exact ⟨Subtype.mk e ⟨by rw [he1]; exact x.2, by rw [he2]; exact y.2⟩,
+          Subtype.ext he1, Subtype.ext he2⟩
+  have F3 : ∀ n (v : T.T.V) (hv : S v), ∃ hn : S (nxt^[n] v),
+      (SimpleGraph.fromRel (T.T.induced S).Adj).Reachable (Subtype.mk v hv)
+        (Subtype.mk (nxt^[n] v) hn) := by
+    intro n
+    induction n with
+    | zero => intro v hv; exact ⟨hv, SimpleGraph.Reachable.refl _⟩
+    | succ n ih =>
+      intro v hv
+      obtain ⟨hn, hr⟩ := ih (nxt v) (F1 v hv)
+      refine ⟨hn, SimpleGraph.Reachable.trans ?_ hr⟩
+      apply reachEdge
+      by_cases h : ∃ e, T.T.src e = v
+      · obtain ⟨e, he⟩ := h
+        right
+        exact ⟨e, he, by rw [← h1 e, he]⟩
+      · left
+        exact h2 v (fun e he => h ⟨e, he⟩) |>.symm
+  have reachσ : ∀ u : (T.T.induced S).V,
+      (SimpleGraph.fromRel (T.T.induced S).Adj).Reachable u (Subtype.mk σ hσS) := by
+    intro u
+    obtain ⟨u0, hu0⟩ := u
+    obtain ⟨n, hn⟩ := h3 u0
+    obtain ⟨hSn, hr⟩ := F3 n u0 hu0
+    have : nxt^[n] u0 = σ := sinkUniq _ _ hn (F2 n u0 hu0) hn0 hσS
+    subst this
+    exact hr
+  have hPe : ∀ e : (T.T.induced S).E, (T.T.induced S).src e ≠ Subtype.mk σ hσS := by
+    intro e h
+    exact hn0 e.1 (congrArg Subtype.val h)
+  refine ⟨⟨?_, ?_⟩, ?_⟩
+  · exact (SimpleGraph.connected_iff _).2 ⟨fun u w => (reachσ u).trans (reachσ w).symm, ⟨⟨σ, hσS⟩⟩⟩
+  · have hbij : Function.Bijective (fun e : (T.T.induced S).E =>
+        (⟨(T.T.induced S).src e, hPe e⟩ :
+          {v : (T.T.induced S).V // v ≠ Subtype.mk σ hσS})) := by
+      constructor
+      · intro e e' h
+        have h' : T.T.src e.1 = T.T.src e'.1 := congrArg (fun x => x.1.1) h
+        exact Subtype.ext (forests_out_unique hT h')
+      · rintro ⟨u, hu⟩
+        obtain ⟨u0, hu0⟩ := u
+        by_cases hex : ∃ e, T.T.src e = u0
+        · obtain ⟨e, he⟩ := hex
+          refine ⟨Subtype.mk e ⟨by rw [he]; exact hu0, hcl e (by rw [he]; exact hu0)⟩, ?_⟩
+          exact Subtype.ext (Subtype.ext he)
+        · exfalso
+          apply hu
+          have := sinkUniq u0 σ (fun e he => hex ⟨e, he⟩) hu0 hn0 hσS
+          exact Subtype.ext this
+    rw [Fintype.card_of_bijective hbij]
+    convert basic_card_ne (T.T.induced S).V (Subtype.mk σ hσS)
+  · refine ⟨Subtype.mk σ hσS, hPe, ?_⟩
+    intro y hy
+    obtain ⟨y0, hy0⟩ := y
+    refine Subtype.ext (sinkUniq y0 σ ?_ hy0 hn0 hσS)
+    intro e he
+    exact hy (Subtype.mk e ⟨by rw [he]; exact hy0, hcl e (by rw [he]; exact hy0)⟩)
+      (Subtype.ext he)
+
 /-- Definition 3.2 (p. 10). `T` is a forest over `Q` exactly when `T` is a disjoint union of
 rooted tree quivers and `f_T` sends the root of each to the root of `Q`: each connected component
 of `T` spans a rooted tree quiver, and its vertices of out-degree zero lie over the root. -/
@@ -48,7 +240,29 @@ theorem QuivOver.isForest_iff {Q : RTree} (T : QuivOver Q.Q) :
       (T.T.induced fun v => (SimpleGraph.fromRel T.T.Adj).connectedComponentMk v = c).IsRootedTree ∧
       ∀ v, (SimpleGraph.fromRel T.T.Adj).connectedComponentMk v = c →
         (∀ e, T.T.src e ≠ v) → T.f.v v = Q.root := by
-  sorry
+  constructor
+  · intro hT c
+    obtain ⟨v0, hv0⟩ := Quot.exists_rep c
+    refine ⟨forests_rooted hT _ ?_ ?_ ⟨v0, hv0⟩, fun v _ hs => (forests_sink_iff hT v).1 hs⟩
+    · intro e he
+      exact (forests_adj_comp T.T e).trans he
+    · intro v w hv hw
+      exact SimpleGraph.ConnectedComponent.eq.1 (hv.trans hw.symm)
+  · intro H v
+    obtain ⟨hP, hroot⟩ := H ((SimpleGraph.fromRel T.T.Adj).connectedComponentMk v)
+    constructor
+    · intro hr e he
+      exact (Q.root_spec Q.root).2 rfl (T.f.e e) (by rw [T.f.src_comm, he, hr])
+    · intro hr
+      have hex : ∃ e, T.T.src e = v := by
+        by_contra hne
+        exact hr (hroot v rfl (fun e he => hne ⟨e, he⟩))
+      obtain ⟨e, he⟩ := hex
+      refine ⟨e, he, fun e' he' => ?_⟩
+      exact forests_src_inj (fun w => (SimpleGraph.fromRel T.T.Adj).connectedComponentMk w =
+        (SimpleGraph.fromRel T.T.Adj).connectedComponentMk v) hP (he'.trans he.symm)
+        (congrArg _ he') ((forests_adj_comp T.T e').trans (congrArg _ he'))
+        (congrArg _ he) ((forests_adj_comp T.T e).trans (congrArg _ he))
 
 variable {Q : RTree}
 
@@ -428,11 +642,159 @@ def forestL : Forests Q ⥤ QRep k Q.Q := linFunctor k Q
 /-- Section 3 (p. 11). The free vector space functor `free : set ⥤ vec`. -/
 def freeFin : FintypeCat.{0} ⥤ ModuleCat.{0} k := FintypeCat.incl ⋙ ModuleCat.free k
 
+private theorem forests_fib_edge (T : Forests Q) (e : Q.Q.E) (y : fibSet T (Q.Q.src e)) :
+    ((fibObj T).map (Q.Q.edge e) y).1 =
+      T.obj.T.tgt (outEdge T y.1 (fib_ne_root T (show Q.Q.src e ⟶ Q.Q.tgt e from ⟨e, rfl, rfl⟩) y)) := by
+  erw [Paths.lift_toPath]
+  rfl
+
+private theorem forests_lift_single (k : Type) [Field k] (M : ModuleCat.{0} k) (X : Type)
+    (f : X → M) (y : X) : (Finsupp.lift M k X f) (Finsupp.single y (1 : k)) = f y := by
+  simp
+
+private theorem forests_free_map (k : Type) [Field k] (X Y : FintypeCat.{0}) (f : X ⟶ Y) (y : X) :
+    ModuleCat.ofHom (Finsupp.lsingle (R := k) y) ≫ (freeFin k).map f =
+      ModuleCat.ofHom (Finsupp.lsingle (R := k) (f y)) := by
+  apply ModuleCat.hom_ext
+  apply LinearMap.ext_ring
+  show (ModuleCat.free k).map (FintypeCat.incl.map f) (ModuleCat.freeMk y) = ModuleCat.freeMk (f y)
+  exact ModuleCat.free_map_apply (FintypeCat.incl.map f) y
+
+private theorem forests_sum_single {ι : Type} (inst : Fintype ι) {M : Type*} [AddCommMonoid M]
+    (f : ι → M) (a : ι) (h : ∀ b, b ≠ a → f b = 0) :
+    @Finset.sum ι M _ (@Finset.univ ι inst) f = f a := by
+  letI := inst
+  exact Finset.sum_eq_single a (fun b _ hb => h b hb) (fun h' => absurd (Finset.mem_univ _) h')
+
 variable (Q) in
 /-- Lemma 3.6 (p. 11). `L ≅ free_* ∘ fib : rtrees/Q ⥤ rep(Q)`. The source omits the naturality
 proof. -/
 theorem lemma3_6 :
     Nonempty (forestL Q k ≅ fibFunctor Q ⋙ (Functor.whiskeringRight _ _ _).obj (freeFin k)) := by
-  sorry
+  classical
+  let A : ∀ (T : Forests Q) (x : Q.Q.V),
+      (lin k T.obj.f).at x ⟶ (freeFin k).obj (fibSet T x) :=
+    fun T x => biproduct.desc fun y : {y : T.obj.T.V // T.obj.f.v y = x} =>
+      ModuleCat.ofHom (Finsupp.lsingle (R := k) y)
+  let B : ∀ (T : Forests Q) (x : Q.Q.V),
+      (freeFin k).obj (fibSet T x) ⟶ (lin k T.obj.f).at x :=
+    fun T x => ModuleCat.ofHom (Finsupp.lift ((lin k T.obj.f).at x) k
+      {y : T.obj.T.V // T.obj.f.v y = x}
+      (fun y => (biproduct.ι (fun y : {y : T.obj.T.V // T.obj.f.v y = x} =>
+        (QRep.const k T.obj.T).at y.1) y).hom (1 : k)))
+  have hA : ∀ T x (y : {y : T.obj.T.V // T.obj.f.v y = x}),
+      biproduct.ι (fun y : {y : T.obj.T.V // T.obj.f.v y = x} =>
+        (QRep.const k T.obj.T).at y.1) y ≫ A T x = ModuleCat.ofHom (Finsupp.lsingle (R := k) y) :=
+    fun T x y => biproduct.ι_desc _ _
+  have hAF : ∀ T x (y : {y : T.obj.T.V // T.obj.f.v y = x}) {Z : ModuleCat.{0} k}
+      (F : (freeFin k).obj (fibSet T x) ⟶ Z),
+      biproduct.ι (fun y : {y : T.obj.T.V // T.obj.f.v y = x} =>
+        (QRep.const k T.obj.T).at y.1) y ≫ A T x ≫ F =
+        ModuleCat.ofHom (Finsupp.lsingle (R := k) y) ≫ F := by
+    intro T x y Z F
+    exact (Category.assoc _ _ _).symm.trans (congrArg (· ≫ F) (hA T x y))
+  have hBs : ∀ T x (y : {y : T.obj.T.V // T.obj.f.v y = x}),
+      (B T x).hom (Finsupp.single y (1 : k)) =
+        (biproduct.ι (fun y : {y : T.obj.T.V // T.obj.f.v y = x} =>
+          (QRep.const k T.obj.T).at y.1) y).hom (1 : k) := by
+    intro T x y
+    exact forests_lift_single k _ _ _ y
+  have hB : ∀ T x (y : {y : T.obj.T.V // T.obj.f.v y = x}),
+      ModuleCat.ofHom (Finsupp.lsingle (R := k) y) ≫ B T x =
+        biproduct.ι (fun y : {y : T.obj.T.V // T.obj.f.v y = x} =>
+          (QRep.const k T.obj.T).at y.1) y := by
+    intro T x y
+    apply ModuleCat.hom_ext
+    apply LinearMap.ext_ring
+    exact hBs T x y
+  have hAB : ∀ T x, A T x ≫ B T x = 𝟙 _ := by
+    intro T x
+    apply biproduct.hom_ext'
+    intro y
+    erw [← Category.assoc, hA, hB, Category.comp_id]
+  have hBA : ∀ T x, B T x ≫ A T x = 𝟙 _ := by
+    intro T x
+    refine ModuleCat.free_hom_ext (X := {y : T.obj.T.V // T.obj.f.v y = x}) ?_
+    intro y
+    show (A T x).hom ((B T x).hom (ModuleCat.freeMk y)) = ModuleCat.freeMk y
+    exact (congrArg (A T x).hom (hBs T x y)).trans
+      (LinearMap.congr_fun (congrArg ModuleCat.Hom.hom (hA T x y)) (1 : k))
+  have nat : ∀ T (e : Q.Q.E), (lin k T.obj.f).map (Q.Q.edge e) ≫ A T (Q.Q.tgt e) =
+      A T (Q.Q.src e) ≫ (freeFin k).map ((fibObj T).map (Q.Q.edge e)) := by
+    intro T e
+    have hne : Q.Q.src e ≠ Q.root := fun h => (Q.root_spec _).2 h e rfl
+    unfold lin pushforward
+    rw [lin_mk_map]
+    apply biproduct.hom_ext'
+    intro y
+    have hyr : T.obj.f.v y.1 ≠ Q.root := fun h => hne (y.2.symm.trans h)
+    obtain ⟨β0, hs0, hu0⟩ := (T.property y.1).2 hyr
+    have hβe : T.obj.f.e β0 = e := RTree.src_injective Q (by
+      rw [T.obj.f.src_comm, hs0]; exact y.2)
+    have htgt : T.obj.f.v (T.obj.T.tgt β0) = Q.Q.tgt e := by
+      rw [← T.obj.f.tgt_comm, hβe]
+    have hfy : ((fibObj T).map (Q.Q.edge e) y : fibSet T (Q.Q.tgt e)) =
+        ⟨T.obj.T.tgt β0, htgt⟩ := by
+      apply Subtype.ext
+      exact (forests_fib_edge T e y).trans
+        (congrArg T.obj.T.tgt (forests_out_eq T β0 y.1 _ hs0.symm))
+    erw [hAF T (Q.Q.src e) y, forests_free_map k _ _ ((fibObj T).map (Q.Q.edge e)) y]
+    erw [← Category.assoc, biproduct.ι_matrix, biproduct.lift_desc]
+    simp only [lin_entry T.obj.f e y.1 _ β0 hs0 hu0]
+    refine Eq.trans (Finset.sum_eq_single
+      (⟨T.obj.T.tgt β0, htgt⟩ : {y : T.obj.T.V // T.obj.f.v y = Q.Q.tgt e}) ?_ ?_) ?_
+    · intro b _ hb
+      have : ¬ (T.obj.T.tgt β0 = b.1 ∧ T.obj.f.e β0 = e) := fun h =>
+        hb (Subtype.ext h.1.symm)
+      erw [if_neg this, zero_comp]
+    · intro h; exact absurd (Finset.mem_univ _) h
+    · erw [if_pos ⟨rfl, hβe⟩, Category.id_comp]
+      exact congrArg (fun z => ModuleCat.ofHom (Finsupp.lsingle (R := k) z)) hfy.symm
+  have natB : ∀ T (e : Q.Q.E),
+      (freeFin k).map ((fibObj T).map (Q.Q.edge e)) ≫ B T (Q.Q.tgt e) =
+        B T (Q.Q.src e) ≫ (lin k T.obj.f).map (Q.Q.edge e) := by
+    intro T e
+    have h := nat T e
+    have h3 : B T (Q.Q.src e) ≫ (lin k T.obj.f).map (Q.Q.edge e) ≫ A T (Q.Q.tgt e) =
+        (freeFin k).map ((fibObj T).map (Q.Q.edge e)) := by
+      rw [h]
+      exact (Category.assoc _ _ _).symm.trans
+        ((congrArg (· ≫ _) (hBA T (Q.Q.src e))).trans (Category.id_comp _))
+    have h4 : (freeFin k).map ((fibObj T).map (Q.Q.edge e)) ≫ B T (Q.Q.tgt e) =
+        (B T (Q.Q.src e) ≫ (lin k T.obj.f).map (Q.Q.edge e) ≫ A T (Q.Q.tgt e)) ≫
+          B T (Q.Q.tgt e) := (congrArg (· ≫ B T (Q.Q.tgt e)) h3).symm
+    rw [h4, Category.assoc, Category.assoc, hAB, Category.comp_id]
+  have natT : ∀ {T T' : Forests Q} (g : T ⟶ T') (x : Q.Q.V),
+      (linMap (k := k) g).app x ≫ A T' x =
+        A T x ≫ (freeFin k).map (fibMapApp g x) := by
+    intro T T' g x
+    have hm : (linMap (k := k) g).app x =
+        (biproduct.matrix (linMapEntry g x) : (lin k T.obj.f).at x ⟶ (lin k T'.obj.f).at x) := rfl
+    erw [hm]
+    apply biproduct.hom_ext'
+    intro y
+    erw [hAF T x y, forests_free_map k _ _ (fibMapApp g x) y]
+    erw [← Category.assoc, biproduct.ι_matrix, biproduct.lift_desc]
+    have hgy : T'.obj.f.v (g.hom.g.v y.1) = x := fibMap_mem g y
+    refine Eq.trans (forests_sum_single _ _
+      (⟨g.hom.g.v y.1, hgy⟩ : {y : T'.obj.T.V // T'.obj.f.v y = x}) ?_) ?_
+    · intro b hb
+      have : ¬ g.hom.g.v y.1 = b.1 := fun h => hb (Subtype.ext h.symm)
+      erw [lin_lme_neg g x y b this, zero_comp]
+    · erw [lin_lme_pos g x y ⟨g.hom.g.v y.1, hgy⟩ rfl, Category.id_comp]
+      rfl
+  let isoT : ∀ T : Forests Q, (forestL Q k).obj T ≅
+      (fibFunctor Q ⋙ (Functor.whiskeringRight _ _ _).obj (freeFin k)).obj T := fun T =>
+    { hom := QRep.homMk (A T) (nat T)
+      inv := QRep.homMk (B T) (natB T)
+      hom_inv_id := by
+        refine NatTrans.ext (funext fun (x : Q.Q.V) => ?_)
+        exact hAB T x
+      inv_hom_id := by
+        refine NatTrans.ext (funext fun (x : Q.Q.V) => ?_)
+        exact hBA T x }
+  exact ⟨NatIso.ofComponents isoT (fun {T T'} g => by
+    refine NatTrans.ext (funext fun (x : Q.Q.V) => ?_)
+    exact natT g x)⟩
 
 end P2411_19319

@@ -110,6 +110,180 @@ private theorem dec_end_equiv {n : ℕ} {cs : Fin n → Shape} (ℓ : Fin n → 
     (fun v => he (𝟙 _) i j v)).symm
 
 
+private theorem dec_biprod_zero {C : Type*} [Category C] [Preadditive C] [HasFiniteBiproducts C]
+    {J K : Type} [Fintype J] [Fintype K] {f : J → C} {g : K → C} (φ : ⨁ f ⟶ ⨁ g)
+    (h : ∀ j k, biproduct.ι f j ≫ φ ≫ biproduct.π g k = 0) : φ = 0 := by
+  apply biproduct.hom_ext'
+  intro j
+  apply biproduct.hom_ext
+  intro k
+  simp only [comp_zero, zero_comp, Category.assoc]
+  exact h j k
+
+private theorem dec_sum_zero {C : Type*} [Category C] [Preadditive C] [HasFiniteBiproducts C]
+    {K : Type} [Fintype K] {B : K → C} {X Z : C} (u : X ⟶ ⨁ B) (v : ⨁ B ⟶ Z)
+    (h : ∀ k, u ≫ biproduct.π B k = 0 ∨ biproduct.ι B k ≫ v = 0) : u ≫ v = 0 := by
+  have h1 : u = biproduct.lift (fun k => u ≫ biproduct.π B k) := by
+    apply biproduct.hom_ext
+    intro k
+    simp
+  have h2 : v = biproduct.desc (fun k => biproduct.ι B k ≫ v) := by
+    apply biproduct.hom_ext'
+    intro k
+    simp
+  rw [h1, h2, biproduct.lift_desc]
+  apply Finset.sum_eq_zero
+  intro k _
+  rcases h k with h | h
+  · simp only [h, zero_comp]
+  · simp only [h, comp_zero]
+
+private theorem dec_rel_preceq : ∀ {s : Shape} (S T : OShape s) (R : S.Vtx → T.Vtx → Prop),
+    R S.root T.root → (∀ v w, R v w → T.vmap w = S.vmap v) →
+    (∀ v, v ≠ S.root → ∀ wp, R (S.parent v) wp → ∃ w, T.parent w = wp ∧ R v w) → S.Preceq T
+  | _, .node ℓS Ss, .node ℓT Ts, R, h0, hv, hs => by
+    show ∀ i j, ∃ n, (Ss i j).Preceq (Ts i n)
+    intro i j
+    have hc : OShape.child Ss i j (Ss i j).root ≠ (OShape.node ℓS Ss).root := by
+      intro h; cases h
+    obtain ⟨w, hw1, hw2⟩ := hs _ hc (OShape.node ℓT Ts).root
+      (by rw [OShape.inductive_parent_child_root]; exact h0)
+    rcases w with _ | ⟨i', n, u⟩
+    · exfalso
+      have := hv _ _ hw2
+      exact Shape.child_ne_root _ _ _ this.symm
+    · have hvm := hv _ _ hw2
+      obtain ⟨hii, hh⟩ := OShape.inductive_shape_child_inj _ hvm
+      have hii' := hii.symm
+      subst hii'
+      have hu : u = (Ts i n).root := by
+        by_contra hne
+        have h2 := OShape.inductive_parent_child Ts i n u hne
+        have h3 := h2.symm.trans hw1
+        cases h3
+      subst hu
+      refine ⟨n, ?_⟩
+      refine dec_rel_preceq (Ss i j) (Ts i n)
+        (fun v u => R (OShape.child Ss i j v) (OShape.child Ts i n u)) hw2 ?_ ?_
+      · intro v u h
+        have := hv _ _ h
+        exact eq_of_heq (OShape.inductive_shape_child_inj _ this).2
+      · intro v hv' wp' h
+        have hpc := OShape.inductive_parent_child Ss i j v hv'
+        have hne : OShape.child Ss i j v ≠ (OShape.node ℓS Ss).root := by
+          intro h; cases h
+        obtain ⟨w, hw1', hw2'⟩ := hs _ hne (OShape.child Ts i n wp') (by rw [hpc]; exact h)
+        rcases w with _ | ⟨i2, n2, u2⟩
+        · exfalso
+          cases hw1'
+        · by_cases hu2 : u2 = (Ts i2 n2).root
+          · subst hu2
+            have := OShape.inductive_parent_child_root Ts i2 n2
+            have h5 := this.symm.trans hw1'
+            cases h5
+          · have h3 := OShape.inductive_parent_child Ts i2 n2 u2 hu2
+            have h4 := h3.symm.trans hw1'
+            obtain ⟨hi2, hn2, hp⟩ := OShape.inductive_child_inj Ts h4
+            subst hi2
+            have hn2' := eq_of_heq hn2
+            subst hn2'
+            exact ⟨u2, eq_of_heq hp, hw2'⟩
+
+
+private theorem dec_abs {C : Type*} [Category C] {A X1 X2 Y1 Y2 Z : C} (iS : A ⟶ X1)
+    (iS' : A ⟶ X2) (m : X1 ⟶ X2) (ph1 : X1 ⟶ Y1) (ph2 : X2 ⟶ Y2) (m' : Y1 ⟶ Y2) (p : Y2 ⟶ Z)
+    (nat : m ≫ ph2 = ph1 ≫ m') (h1 : iS ≫ m = iS') :
+    iS' ≫ ph2 ≫ p = (iS ≫ ph1) ≫ (m' ≫ p) := by
+  rw [← h1]
+  simp only [Category.assoc]
+  rw [← Category.assoc m ph2 p, nat, Category.assoc]
+
+private theorem dec_abs2 {C : Type*} [Category C] [Preadditive C] {A X1 X2 Z : C} {iT : A ⟶ X1} {m : X1 ⟶ X2}
+    {iT' : A ⟶ X2} (p : X2 ⟶ Z) (h1 : iT ≫ m = iT') (h : iT' ≫ p = 0) : iT ≫ m ≫ p = 0 := by
+  rw [← Category.assoc, h1]
+  exact h
+
+private theorem dec_step {s : Shape} (S T : OShape s) (φ : lin k S.hom ⟶ lin k T.hom)
+    (ent : ∀ x : s.quiver.V, {y : S.quiver.V // S.hom.v y = x} →
+      {y : T.quiver.V // T.hom.v y = x} → (ModuleCat.of k k ⟶ ModuleCat.of k k))
+    (hent : ∀ x y y', ent x y y' =
+      biproduct.ι (fun z : {y : S.quiver.V // S.hom.v y = x} => (QRep.const k S.quiver).at z.1) y ≫
+        φ.app ((Paths.of s.quiver.V).obj x) ≫
+        biproduct.π (fun z : {y : T.quiver.V // T.hom.v y = x} => (QRep.const k T.quiver).at z.1) y')
+    (e : s.quiver.E) (v : S.quiver.V) (hv : S.hom.v v = s.quiver.src e)
+    (x2 : s.quiver.V) (hx2 : x2 = s.quiver.tgt e) (y2 : {y : S.quiver.V // S.hom.v y = x2})
+    (hy2 : y2.1 = S.parent v) (wp : {y : T.quiver.V // T.hom.v y = x2})
+    (hne : ent x2 y2 wp ≠ 0) :
+    ∃ w : {y : T.quiver.V // T.hom.v y = s.quiver.src e},
+      T.parent w.1 = wp.1 ∧ ent (s.quiver.src e) ⟨v, hv⟩ w ≠ 0 := by
+  classical
+  subst hx2
+  by_contra hcon
+  have hcon' : ∀ w : {y : T.quiver.V // T.hom.v y = s.quiver.src e}, T.parent w.1 = wp.1 →
+      ent (s.quiver.src e) ⟨v, hv⟩ w = 0 := fun w hw => by
+    by_contra h
+    exact hcon ⟨w, hw, h⟩
+  apply hne
+  rw [hent]
+  have nat := φ.naturality (s.quiver.edge e)
+  have h1 := lin_iota_map (k := k) S e ⟨v, hv⟩ y2 hy2
+  refine (dec_abs _ _ _ _ _ _ _ nat h1).trans ?_
+  refine dec_sum_zero (B := fun z : {y : T.quiver.V // T.hom.v y = s.quiver.src e} =>
+    (QRep.const k T.quiver).at z.1) _ _ ?_
+  intro w
+  by_cases hw : T.parent w.1 = wp.1
+  · left
+    exact (Category.assoc _ _ _).trans ((hent _ _ _).symm.trans (hcon' w hw))
+  · right
+    have hpar : T.hom.v (T.parent w.1) = s.quiver.tgt e :=
+      (T.vmap_parent w.1).trans (congrArg s.parent w.2)
+    exact dec_abs2 _ (lin_iota_map (k := k) T e w ⟨T.parent w.1, hpar⟩ rfl)
+      (biproduct.ι_π_ne _ (fun h => hw (congrArg Subtype.val h)))
+
+private theorem dec_lin_support {s : Shape} (S T : OShape s) (φ : lin k S.hom ⟶ lin k T.hom)
+    (hφ : φ.app ((Paths.of s.quiver.V).obj s.root) ≠ 0) : S.Preceq T := by
+  classical
+  obtain ⟨ent, hent⟩ : ∃ ent : ∀ x : s.quiver.V, {y : S.quiver.V // S.hom.v y = x} →
+      {y : T.quiver.V // T.hom.v y = x} → (ModuleCat.of k k ⟶ ModuleCat.of k k),
+      ∀ x y y', ent x y y' =
+      biproduct.ι (fun z : {y : S.quiver.V // S.hom.v y = x} => (QRep.const k S.quiver).at z.1) y ≫
+        φ.app ((Paths.of s.quiver.V).obj x) ≫
+        biproduct.π (fun z : {y : T.quiver.V // T.hom.v y = x} => (QRep.const k T.quiver).at z.1) y' :=
+    ⟨fun x y y' => biproduct.ι (fun z : {y : S.quiver.V // S.hom.v y = x} =>
+        (QRep.const k S.quiver).at z.1) y ≫
+        φ.app ((Paths.of s.quiver.V).obj x) ≫
+        biproduct.π (fun z : {y : T.quiver.V // T.hom.v y = x} => (QRep.const k T.quiver).at z.1) y',
+      fun _ _ _ => rfl⟩
+  refine dec_rel_preceq S T
+    (fun v w => ∃ h : T.hom.v w = S.hom.v v, ent (S.hom.v v) ⟨v, rfl⟩ ⟨w, h⟩ ≠ 0) ?_ ?_ ?_
+  · have hroot : T.hom.v T.root = S.hom.v S.root := T.vmap_root.trans S.vmap_root.symm
+    refine ⟨hroot, fun h0 => hφ ?_⟩
+    have hz : ∀ x : s.quiver.V, x = S.hom.v S.root →
+        φ.app ((Paths.of s.quiver.V).obj x) = 0 := by
+      intro x hx
+      subst hx
+      refine dec_biprod_zero (f := fun z : {y : S.quiver.V // S.hom.v y = S.hom.v S.root} =>
+        (QRep.const k S.quiver).at z.1) (g := fun z : {y : T.quiver.V // T.hom.v y = S.hom.v S.root} =>
+        (QRep.const k T.quiver).at z.1) _ (fun j k' => ?_)
+      refine (hent _ j k').symm.trans ?_
+      have hj : j = ⟨S.root, rfl⟩ := Subtype.ext (by
+        by_contra h
+        exact S.vmap_ne_root j.1 h (j.2.trans S.vmap_root))
+      have hk : k' = ⟨T.root, hroot⟩ := Subtype.ext (by
+        by_contra h
+        exact T.vmap_ne_root k'.1 h (k'.2.trans S.vmap_root))
+      subst hj
+      subst hk
+      exact h0
+    exact hz s.root S.vmap_root.symm
+  · rintro v w ⟨h, _⟩
+    exact h
+  · rintro v hv wp ⟨h, hne⟩
+    have hvne : S.vmap v ≠ s.root := S.vmap_ne_root v hv
+    obtain ⟨w, hw1, hw2⟩ := dec_step k S T φ ent hent ⟨S.hom.v v, hvne⟩ v rfl
+      (S.hom.v (S.parent v)) (S.vmap_parent v) ⟨S.parent v, rfl⟩ rfl ⟨wp, h⟩ hne
+    exact ⟨w.1, hw1, w.2, hw2⟩
+
 /-- Proposition 4.1 (p. 11). For rooted tree quivers `S, T` over `Q` with root `σ`, these are
 equivalent: (1) `S ⪯_Q T`; (2) there is a morphism `S ⟶ T` over `Q`; (3) there is a morphism
 `φ : k_S ⟶ k_T` with `φ_σ ≠ 0`. Proof uses Lemma 2.13. -/
@@ -118,7 +292,7 @@ theorem prop4_1 {s : Shape} (S T : OShape s) :
       ∃ φ : lin k S.hom ⟶ lin k T.hom, φ.app ((Paths.of s.quiver.V).obj s.root) ≠ 0] := by
   tfae_have 1 → 2 := fun h => dec_preceq_hom _ _ h
   tfae_have 2 → 3 := fun ⟨g⟩ => dec_hom_lin k S T g
-  tfae_have 3 → 1 := sorry
+  tfae_have 3 → 1 := fun ⟨φ, hφ⟩ => dec_lin_support k S T φ hφ
   tfae_finish
 
 /-- Proposition 4.2 (p. 12), after [Kinser, Duke 2010]. `T = G(T₁•, …, T_n•)` is reduced exactly
