@@ -23,7 +23,13 @@ def FinQuiver.ofParent (V : Type) [Fintype V] [DecidableEq V] (r : V) (p : V →
 /-- Proof obligation: in `ofParent`, a vertex has out-degree zero exactly when it is `r`. -/
 theorem FinQuiver.ofParent_root_spec (V : Type) [Fintype V] [DecidableEq V] (r : V) (p : V → V) :
     ∀ v, (∀ e, (FinQuiver.ofParent V r p).src e ≠ v) ↔ v = r := by
-  sorry
+  intro v
+  constructor
+  · intro h
+    by_contra hv
+    exact h ⟨v, hv⟩ rfl
+  · intro h e he
+    exact e.2 (he.trans h)
 
 /-- Definition 2.9 (p. 6). An inductive rooted tree quiver. `node k cs` is the gluing
 `G(Q₁, …, Q_k)` with `Qᵢ = cs i`. The base case `∗` is `node 0 _`. -/
@@ -74,17 +80,19 @@ def parent : (s : Shape) → s.Vtx → s.Vtx
 /-- Proof obligation of `childι`. -/
 theorem child_ne_root {k : ℕ} (cs : Fin k → Shape) (i : Fin k) (v : (cs i).Vtx) :
     child cs i v ≠ (node k cs).root := by
-  sorry
+  intro h
+  simp [child, root] at h
 
 /-- Proof obligation of `childι`. -/
 theorem parent_child {k : ℕ} (cs : Fin k → Shape) (i : Fin k) (v : (cs i).Vtx)
     (hv : v ≠ (cs i).root) : (node k cs).parent (child cs i v) = child cs i ((cs i).parent v) := by
-  sorry
+  simp only [child, parent]
+  exact if_neg hv
 
 /-- The parent of the root of a glued tree is the new root. -/
 theorem parent_child_root {k : ℕ} (cs : Fin k → Shape) (i : Fin k) :
     (node k cs).parent (child cs i (cs i).root) = (node k cs).root := by
-  sorry
+  exact if_pos rfl
 
 /-- The quiver of a shape. -/
 def quiver (s : Shape) : FinQuiver := FinQuiver.ofParent s.Vtx s.root s.parent
@@ -178,15 +186,35 @@ def vmap : {s : Shape} → (t : OShape s) → t.Vtx → s.Vtx
 
 /-- Proof obligation of `hom`. -/
 theorem vmap_root (t : OShape s) : t.vmap t.root = s.root := by
-  sorry
+  cases t
+  rfl
 
 /-- Proof obligation of `hom`. -/
 theorem vmap_ne_root (t : OShape s) (v : t.Vtx) (hv : v ≠ t.root) : t.vmap v ≠ s.root := by
-  sorry
+  cases t with
+  | node ℓ ts =>
+    rcases v with _ | ⟨i, j, w⟩
+    · exact absurd rfl hv
+    · exact Shape.child_ne_root _ _ _
 
 /-- Proof obligation of `hom`. -/
 theorem vmap_parent (t : OShape s) (v : t.Vtx) : t.vmap (t.parent v) = s.parent (t.vmap v) := by
-  sorry
+  induction t with
+  | node ℓ ts ih =>
+    rcases v with _ | ⟨i, j, w⟩
+    · rfl
+    · by_cases hw : w = (ts i j).root
+      · subst hw
+        have h1 : parent (node ℓ ts) (some ⟨i, j, (ts i j).root⟩) = none := if_pos rfl
+        rw [h1]
+        have h2 : (ts i j).vmap (ts i j).root = (_ : Shape).root := vmap_root _
+        show Shape.root _ = Shape.parent _ (Shape.child _ i ((ts i j).vmap (ts i j).root))
+        rw [h2]
+        exact (Shape.parent_child_root _ i).symm
+      · have h1 : parent (node ℓ ts) (some ⟨i, j, w⟩) = some ⟨i, j, (ts i j).parent w⟩ := if_neg hw
+        rw [h1]
+        show Shape.child _ i ((ts i j).vmap ((ts i j).parent w)) = Shape.parent _ (Shape.child _ i ((ts i j).vmap w))
+        rw [ih i j w, Shape.parent_child _ i _ (vmap_ne_root _ _ hw)]
 
 /-- The quiver of `T`. -/
 def quiver (t : OShape s) : FinQuiver := FinQuiver.ofParent t.Vtx t.root t.parent
@@ -232,12 +260,65 @@ theorem lemma2_12 (s : Shape) (T : RTreeOver s.realize) :
 /-- Lemma 2.13(1) (p. 7). If `T = ∗` and `S ≠ ∗`, there is no morphism `S ⟶ T`. -/
 theorem lemma2_13_1 {s : Shape} (S T : OShape s) (hT : T.IsStar) (hS : ¬ S.IsStar) :
     IsEmpty (S.realize ⟶ T.realize) := by
-  sorry
+  refine ⟨fun g => ?_⟩
+  cases S with
+  | node ℓS Ss =>
+  cases T with
+  | node ℓT Ts =>
+  have hS' : ∃ i, ℓS i ≠ 0 := by
+    by_contra h
+    push_neg at h
+    exact hS h
+  obtain ⟨i, hi⟩ := hS'
+  let c : (OShape.node ℓS Ss).Vtx := some ⟨i, ⟨0, Nat.pos_of_ne_zero hi⟩, (Ss i ⟨0, Nat.pos_of_ne_zero hi⟩).root⟩
+  let ec : (OShape.node ℓS Ss).quiver.E := ⟨c, nofun⟩
+  have h1 := g.g.src_comm ec
+  have h2 := (g.g.e ec).2
+  have h3 : g.g.v c ≠ none := by
+    intro h
+    apply h2
+    exact h1.trans h
+  revert h3
+  generalize g.g.v c = w
+  rcases w with _ | ⟨i', j', _⟩
+  · intro h; exact h rfl
+  · intro _
+    have h := hT i'
+    have := j'.2
+    omega
 
 /-- Lemma 2.13(2) (p. 7). If `S = ∗`, there is exactly one morphism `S ⟶ T`. -/
 theorem lemma2_13_2 {s : Shape} (S T : OShape s) (hS : S.IsStar) :
     Nonempty (Unique (S.realize ⟶ T.realize)) := by
-  sorry
+  cases S with
+  | node ℓS Ss =>
+  cases T with
+  | node ℓT Ts =>
+  have hv : ∀ w : (OShape.node ℓS Ss).Vtx, w = none := by
+    intro w
+    rcases w with _ | ⟨i, j, _⟩
+    · rfl
+    · exact absurd (hS i) (by have := j.2; omega)
+  have hE : ∀ e : (OShape.node ℓS Ss).quiver.E, False := by
+    intro e
+    exact e.2 (hv e.1)
+  refine ⟨⟨⟨⟨⟨fun _ => OShape.root _, fun e => (hE e).elim, fun e => (hE e).elim,
+    fun e => (hE e).elim⟩, ?_⟩⟩, ?_⟩⟩
+  · apply FinQuiver.Hom.ext
+    · funext w
+      show (OShape.node ℓT Ts).vmap (OShape.node ℓT Ts).root = (OShape.node ℓS Ss).vmap w
+      rw [hv w]
+      exact (OShape.vmap_root _).trans (OShape.vmap_root _).symm
+    · funext e
+      exact (hE e).elim
+  · intro g
+    apply RTreeOver.Hom.ext
+    apply FinQuiver.Hom.ext
+    · funext w
+      rw [hv w]
+      exact RTreeOver.Hom.map_root g
+    · funext e
+      exact (hE e).elim
 
 /-- Lemma 2.13(3) (pp. 7–8). Morphisms `S ⟶ T` correspond to pairs `(ν, g)`: for each `i, j`, an
 index `ν(i, j)` and a morphism `gᵢⱼ : Sᵢʲ ⟶ Tᵢ^{ν(i,j)}`. The bijection restricts a morphism to

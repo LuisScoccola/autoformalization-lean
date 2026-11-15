@@ -95,7 +95,10 @@ def starQuiver : FinQuiver := ⟨Unit, Empty, Empty.elim, Empty.elim⟩
 
 /-- Proof obligation of `RTree.star`. -/
 theorem starQuiver_isTree : starQuiver.IsTree := by
-  sorry
+  refine ⟨?_, by show Fintype.card Empty + 1 = Fintype.card Unit; simp⟩
+  exact { preconnected := fun u v => by
+            cases u; cases v; exact SimpleGraph.Reachable.refl _
+          nonempty := ⟨()⟩ }
 
 /-- Section 2.1 (p. 4). The rooted tree quiver `∗` with one vertex and no edges. -/
 def RTree.star : RTree where
@@ -140,7 +143,15 @@ instance (Q : RTree) : Category (RTreeOver Q) where
 `quiv/Q`. The source states this without proof. -/
 theorem RTreeOver.Hom.map_root {Q : RTree} {S T : RTreeOver Q} (g : S ⟶ T) :
     g.g.v S.T.root = T.T.root := by
-  sorry
+  have h1 : T.f.v (g.g.v S.T.root) = Q.root := by
+    have := congrArg (fun h => h.v S.T.root) g.comm
+    simp only [FinQuiver.Hom.comp] at this
+    rw [this]; exact S.root
+  rw [← T.T.root_spec]
+  intro e he
+  have h2 := (Q.root_spec Q.root).2 rfl (T.f.e e)
+  apply h2
+  rw [T.f.src_comm, he, h1]
 
 namespace RTree
 
@@ -283,7 +294,13 @@ def QRep.mk {Q : FinQuiver} (obj : Q.V → ModuleCat.{0} k)
 theorem QRep.homMk_naturality {Q : FinQuiver} {V W : QRep k Q} (app : ∀ x, V.at x ⟶ W.at x)
     (nat : ∀ e, V.map (Q.edge e) ≫ app (Q.tgt e) = app (Q.src e) ≫ W.map (Q.edge e))
     {x y : Paths Q.V} (p : x ⟶ y) : V.map p ≫ app y = app x ≫ W.map p := by
-  sorry
+  refine Paths.induction (fun {a b} p => V.map p ≫ app b = app a ≫ W.map p) ?_ ?_ p
+  · intro v
+    erw [V.map_id, W.map_id]
+    exact (Category.id_comp _).trans (Category.comp_id _).symm
+  · intro u v w p q ih
+    obtain ⟨e, rfl, rfl⟩ := q
+    erw [V.map_comp, W.map_comp, Category.assoc, nat e, ← Category.assoc, ih, Category.assoc]
 
 /-- A morphism of representations from its components `φ_x`, natural on edges. -/
 def QRep.homMk {Q : FinQuiver} {V W : QRep k Q} (app : ∀ x, V.at x ⟶ W.at x)
