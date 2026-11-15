@@ -1,0 +1,266 @@
+import P2411_19319.Basic
+
+/-!
+# 2411.19319, Sections 2.5–2.7: inductive rooted tree quivers, reduced trees, the preorder
+
+Source: arXiv:2411.19319v2, pages 6–8.
+-/
+
+open CategoryTheory
+
+noncomputable section
+
+namespace P2411_19319
+
+/-- A finite quiver from a root `r` and a parent map `p`: one edge `v ⟶ p v` for each `v ≠ r`. -/
+def FinQuiver.ofParent (V : Type) [Fintype V] [DecidableEq V] (r : V) (p : V → V) :
+    FinQuiver where
+  V := V
+  E := {v : V // v ≠ r}
+  src e := e.1
+  tgt e := p e.1
+
+/-- Proof obligation: in `ofParent`, a vertex has out-degree zero exactly when it is `r`. -/
+theorem FinQuiver.ofParent_root_spec (V : Type) [Fintype V] [DecidableEq V] (r : V) (p : V → V) :
+    ∀ v, (∀ e, (FinQuiver.ofParent V r p).src e ≠ v) ↔ v = r := by
+  sorry
+
+/-- Definition 2.9 (p. 6). An inductive rooted tree quiver. `node k cs` is the gluing
+`G(Q₁, …, Q_k)` with `Qᵢ = cs i`. The base case `∗` is `node 0 _`. -/
+inductive Shape : Type
+  | node (k : ℕ) (cs : Fin k → Shape)
+
+namespace Shape
+
+/-- Definition 2.9 (p. 6). The base case `∗`. -/
+def star : Shape := node 0 Fin.elim0
+
+/-- The vertices of the realization of a shape: the new root `none`, or a vertex of the `i`-th
+glued tree. -/
+def Vtx : Shape → Type
+  | node _ cs => Option (Σ i, Vtx (cs i))
+
+/-- The finite type of vertices. -/
+def vtxFintype : (s : Shape) → Fintype s.Vtx
+  | node _ cs =>
+    letI := fun i => vtxFintype (cs i)
+    inferInstanceAs (Fintype (Option (Σ i, Vtx (cs i))))
+
+instance (s : Shape) : Fintype s.Vtx := vtxFintype s
+
+/-- Decidable equality of vertices. -/
+def vtxDecEq : (s : Shape) → DecidableEq s.Vtx
+  | node _ cs =>
+    letI := fun i => vtxDecEq (cs i)
+    inferInstanceAs (DecidableEq (Option (Σ i, Vtx (cs i))))
+
+instance (s : Shape) : DecidableEq s.Vtx := vtxDecEq s
+
+/-- The root of the realization. -/
+def root : (s : Shape) → s.Vtx
+  | node _ _ => (none : Option _)
+
+/-- The vertex `v` of the `i`-th glued tree, as a vertex of `G(Q₁, …, Q_k)`. -/
+def child {k : ℕ} (cs : Fin k → Shape) (i : Fin k) (v : (cs i).Vtx) : (node k cs).Vtx :=
+  (some ⟨i, v⟩ : Option _)
+
+/-- The parent map: the root of each glued tree goes to the new root. The root is its own
+parent. -/
+def parent : (s : Shape) → s.Vtx → s.Vtx
+  | node _ _, none => (none : Option _)
+  | node _ cs, some ⟨i, v⟩ =>
+    if v = (cs i).root then (none : Option _) else (some ⟨i, (cs i).parent v⟩ : Option _)
+
+/-- Proof obligation of `childι`. -/
+theorem child_ne_root {k : ℕ} (cs : Fin k → Shape) (i : Fin k) (v : (cs i).Vtx) :
+    child cs i v ≠ (node k cs).root := by
+  sorry
+
+/-- Proof obligation of `childι`. -/
+theorem parent_child {k : ℕ} (cs : Fin k → Shape) (i : Fin k) (v : (cs i).Vtx)
+    (hv : v ≠ (cs i).root) : (node k cs).parent (child cs i v) = child cs i ((cs i).parent v) := by
+  sorry
+
+/-- The parent of the root of a glued tree is the new root. -/
+theorem parent_child_root {k : ℕ} (cs : Fin k → Shape) (i : Fin k) :
+    (node k cs).parent (child cs i (cs i).root) = (node k cs).root := by
+  sorry
+
+/-- The quiver of a shape. -/
+def quiver (s : Shape) : FinQuiver := FinQuiver.ofParent s.Vtx s.root s.parent
+
+/-- Proof obligation of `realize`. -/
+theorem quiver_isTree (s : Shape) : s.quiver.IsTree := by
+  sorry
+
+/-- Definition 2.9 (p. 6). The rooted tree quiver of an inductive rooted tree quiver. -/
+def realize (s : Shape) : RTree where
+  Q := s.quiver
+  root := s.root
+  isTree := s.quiver_isTree
+  root_spec := FinQuiver.ofParent_root_spec _ _ _
+
+/-- The inclusion `ι : Qᵢ ⟶ G(Q₁, …, Q_k)`. -/
+def childι {k : ℕ} (cs : Fin k → Shape) (i : Fin k) :
+    FinQuiver.Hom (cs i).quiver (node k cs).quiver where
+  v v := child cs i v
+  e e := ⟨child cs i e.1, child_ne_root cs i e.1⟩
+  src_comm _ := rfl
+  tgt_comm e := parent_child cs i e.1 e.2
+
+end Shape
+
+/-- Lemma 2.10 (p. 7). Every rooted tree quiver is isomorphic to an inductive one. -/
+theorem lemma2_10 (Q : RTree) : ∃ s : Shape, Nonempty (Q ≅ s.realize) := by
+  sorry
+
+/-- Definition 2.11 (p. 7). An inductive rooted tree quiver over `node k cs`: a gluing
+`G(T₁•, …, T_k•)`, where `Tᵢ• = (ts i 0, …, ts i (ℓ i - 1))` is a list of trees over `cs i`.
+The source keeps `∗` as a separate base case and asks that not all lists be empty. Here `∗` is the
+gluing of empty lists, so each tree over `Q` has exactly one form. -/
+inductive OShape : Shape → Type
+  | node {k : ℕ} {cs : Fin k → Shape} (ℓ : Fin k → ℕ)
+      (ts : (i : Fin k) → Fin (ℓ i) → OShape (cs i)) : OShape (.node k cs)
+
+namespace OShape
+
+variable {s : Shape}
+
+/-- Definition 2.11 (p. 7). The base case `T = ∗`: all lists are empty. -/
+def IsStar : OShape s → Prop
+  | .node ℓ _ => ∀ i, ℓ i = 0
+
+/-- The vertices of the realization. -/
+def Vtx : {s : Shape} → OShape s → Type
+  | _, .node ℓ ts => Option (Σ i, Σ j : Fin (ℓ i), (ts i j).Vtx)
+
+/-- The finite type of vertices. -/
+def vtxFintype : {s : Shape} → (t : OShape s) → Fintype t.Vtx
+  | _, .node ℓ ts =>
+    letI := fun i j => vtxFintype (ts i j)
+    inferInstanceAs (Fintype (Option (Σ i, Σ j : Fin (ℓ i), (ts i j).Vtx)))
+
+instance (t : OShape s) : Fintype t.Vtx := vtxFintype t
+
+/-- Decidable equality of vertices. -/
+def vtxDecEq : {s : Shape} → (t : OShape s) → DecidableEq t.Vtx
+  | _, .node ℓ ts =>
+    letI := fun i j => vtxDecEq (ts i j)
+    inferInstanceAs (DecidableEq (Option (Σ i, Σ j : Fin (ℓ i), (ts i j).Vtx)))
+
+instance (t : OShape s) : DecidableEq t.Vtx := vtxDecEq t
+
+/-- The root. -/
+def root : {s : Shape} → (t : OShape s) → t.Vtx
+  | _, .node _ _ => (none : Option _)
+
+/-- The vertex `v` of the tree `ts i j`, as a vertex of the gluing. -/
+def child {k : ℕ} {cs : Fin k → Shape} {ℓ : Fin k → ℕ}
+    (ts : (i : Fin k) → Fin (ℓ i) → OShape (cs i)) (i : Fin k) (j : Fin (ℓ i))
+    (v : (ts i j).Vtx) : (node ℓ ts).Vtx :=
+  (some ⟨i, j, v⟩ : Option _)
+
+/-- The parent map. -/
+def parent : {s : Shape} → (t : OShape s) → t.Vtx → t.Vtx
+  | _, .node ℓ ts, w =>
+    match (w : Option (Σ i, Σ j : Fin (ℓ i), (ts i j).Vtx)) with
+    | none => (none : Option _)
+    | some ⟨i, j, v⟩ =>
+      if v = (ts i j).root then (none : Option _)
+      else (some ⟨i, j, (ts i j).parent v⟩ : Option _)
+
+/-- The vertex map of `f_T : T ⟶ Q`. -/
+def vmap : {s : Shape} → (t : OShape s) → t.Vtx → s.Vtx
+  | .node _ cs, .node ℓ ts, w =>
+    match (w : Option (Σ i, Σ j : Fin (ℓ i), (ts i j).Vtx)) with
+    | none => Shape.root _
+    | some ⟨i, j, v⟩ => Shape.child cs i ((ts i j).vmap v)
+
+/-- Proof obligation of `hom`. -/
+theorem vmap_root (t : OShape s) : t.vmap t.root = s.root := by
+  sorry
+
+/-- Proof obligation of `hom`. -/
+theorem vmap_ne_root (t : OShape s) (v : t.Vtx) (hv : v ≠ t.root) : t.vmap v ≠ s.root := by
+  sorry
+
+/-- Proof obligation of `hom`. -/
+theorem vmap_parent (t : OShape s) (v : t.Vtx) : t.vmap (t.parent v) = s.parent (t.vmap v) := by
+  sorry
+
+/-- The quiver of `T`. -/
+def quiver (t : OShape s) : FinQuiver := FinQuiver.ofParent t.Vtx t.root t.parent
+
+/-- Proof obligation of `realizeTree`. -/
+theorem quiver_isTree (t : OShape s) : t.quiver.IsTree := by
+  sorry
+
+/-- The rooted tree quiver `T`. -/
+def realizeTree (t : OShape s) : RTree where
+  Q := t.quiver
+  root := t.root
+  isTree := t.quiver_isTree
+  root_spec := FinQuiver.ofParent_root_spec _ _ _
+
+/-- The quiver morphism `f_T : T ⟶ Q`. -/
+def hom (t : OShape s) : FinQuiver.Hom t.quiver s.quiver where
+  v := t.vmap
+  e e := ⟨t.vmap e.1, t.vmap_ne_root e.1 e.2⟩
+  src_comm _ := rfl
+  tgt_comm e := (t.vmap_parent e.1).symm
+
+/-- Definition 2.11 (p. 7). The rooted tree quiver `(T, f_T)` over `Q`. -/
+def realize (t : OShape s) : RTreeOver s.realize where
+  T := t.realizeTree
+  f := t.hom
+  root := t.vmap_root
+
+/-- Definition 2.15 (p. 8). The preorder `S ⪯_Q T`. Base case: `S = ∗`. Inductive case: for all
+`i` and `j`, there is `n` with `Sᵢʲ ⪯_{Qᵢ} Tᵢⁿ`. For `S = ∗` the inductive condition is
+vacuous, so one clause covers both cases. -/
+def Preceq : {s : Shape} → OShape s → OShape s → Prop
+  | _, .node _ Ss, .node _ Ts => ∀ i j, ∃ n, Preceq (Ss i j) (Ts i n)
+
+end OShape
+
+/-- Lemma 2.12 (p. 7). Every rooted tree quiver over an inductive rooted tree quiver `Q` is
+isomorphic to an inductive one. -/
+theorem lemma2_12 (s : Shape) (T : RTreeOver s.realize) :
+    ∃ t : OShape s, Nonempty (T ≅ t.realize) := by
+  sorry
+
+/-- Lemma 2.13(1) (p. 7). If `T = ∗` and `S ≠ ∗`, there is no morphism `S ⟶ T`. -/
+theorem lemma2_13_1 {s : Shape} (S T : OShape s) (hT : T.IsStar) (hS : ¬ S.IsStar) :
+    IsEmpty (S.realize ⟶ T.realize) := by
+  sorry
+
+/-- Lemma 2.13(2) (p. 7). If `S = ∗`, there is exactly one morphism `S ⟶ T`. -/
+theorem lemma2_13_2 {s : Shape} (S T : OShape s) (hS : S.IsStar) :
+    Nonempty (Unique (S.realize ⟶ T.realize)) := by
+  sorry
+
+/-- Lemma 2.13(3) (pp. 7–8). Morphisms `S ⟶ T` correspond to pairs `(ν, g)`: for each `i, j`, an
+index `ν(i, j)` and a morphism `gᵢⱼ : Sᵢʲ ⟶ Tᵢ^{ν(i,j)}`. The bijection restricts a morphism to
+each branch. -/
+theorem lemma2_13_3 {k : ℕ} {cs : Fin k → Shape} {ℓS ℓT : Fin k → ℕ}
+    (Ss : (i : Fin k) → Fin (ℓS i) → OShape (cs i))
+    (Ts : (i : Fin k) → Fin (ℓT i) → OShape (cs i)) :
+    ∃ e : ((OShape.node ℓS Ss).realize ⟶ (OShape.node ℓT Ts).realize) ≃
+        ((i : Fin k) → (j : Fin (ℓS i)) → Σ n : Fin (ℓT i), ((Ss i j).realize ⟶ (Ts i n).realize)),
+      ∀ g i j v, g.g.v (OShape.child Ss i j v) =
+        OShape.child Ts i (e g i j).1 ((e g i j).2.g.v v) := by
+  sorry
+
+/-- Lemma 2.13 (p. 8). The counting formula
+`|hom(S, T)| = ∏ᵢ ∏ⱼ ∑ₙ |hom(Sᵢʲ, Tᵢⁿ)|`. -/
+theorem lemma2_13_card {k : ℕ} {cs : Fin k → Shape} {ℓS ℓT : Fin k → ℕ}
+    (Ss : (i : Fin k) → Fin (ℓS i) → OShape (cs i))
+    (Ts : (i : Fin k) → Fin (ℓT i) → OShape (cs i)) :
+    Nat.card ((OShape.node ℓS Ss).realize ⟶ (OShape.node ℓT Ts).realize) =
+      ∏ i, ∏ j, ∑ n, Nat.card ((Ss i j).realize ⟶ (Ts i n).realize) := by
+  sorry
+
+/-- Definition 2.14 (p. 8). `T` is reduced: its only endomorphism over `Q` is the identity. -/
+def RTreeOver.IsReduced {Q : RTree} (T : RTreeOver Q) : Prop := ∀ g : T ⟶ T, g = 𝟙 T
+
+end P2411_19319
