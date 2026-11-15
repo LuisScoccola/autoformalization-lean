@@ -335,6 +335,259 @@ theorem prop4_2 {n : ℕ} {cs : Fin n → Shape} (ℓ : Fin n → ℕ)
     rw [H1 i m φ]
 
 
+theorem dec_E_zero {n : ℕ} (cs : Fin n → Shape) (i : Fin n) (V : QRep k (cs i).quiver)
+    (w : (Shape.node n cs).quiver.V) (h : ∀ z : (cs i).Vtx, Shape.child cs i z ≠ w) :
+    IsZero ((pushforward (Shape.childι cs i) V).at w) := by
+  have : IsZero (⨁ fun z : {z : (cs i).quiver.V // (Shape.childι cs i).v z = w} => V.at z.1) := by
+    rw [IsZero.iff_id_eq_zero]
+    apply biproduct.hom_ext'
+    intro j
+    exact absurd j.2 (h j.1)
+  exact this
+
+theorem dec_E_uniq {n : ℕ} (cs : Fin n → Shape) (i : Fin n) (v : (cs i).Vtx)
+    (z : {z : (cs i).quiver.V // (Shape.childι cs i).v z = Shape.child cs i v}) :
+    z = ⟨v, rfl⟩ := by
+  obtain ⟨z0, hz⟩ := z
+  obtain ⟨-, h⟩ := OShape.inductive_shape_child_inj cs hz
+  have := eq_of_heq h
+  subst this
+  rfl
+
+theorem dec_lift_unique {C : Type*} [Category C] [Preadditive C] [HasFiniteBiproducts C]
+    {J : Type} [Fintype J] [DecidableEq J] {Y : C} {B : J → C} (j0 : J) (h : ∀ j, j = j0)
+    (f : ∀ j, Y ⟶ B j) : biproduct.lift f = f j0 ≫ biproduct.ι B j0 := by
+  apply biproduct.hom_ext
+  intro j
+  have := h j
+  subst this
+  simp
+
+theorem dec_E_edge {n : ℕ} (cs : Fin n → Shape) (i : Fin n) (V : QRep k (cs i).quiver)
+    (v : (cs i).Vtx) (hv : v ≠ (cs i).root) :
+    biproduct.ι (fun z : {z : (cs i).quiver.V //
+        (Shape.childι cs i).v z = Shape.child cs i v} => V.at z.1) ⟨v, rfl⟩ ≫
+      (pushforward (Shape.childι cs i) V).map ((Shape.node n cs).quiver.edge
+        ⟨Shape.child cs i v, Shape.child_ne_root cs i v⟩) =
+    V.map ((cs i).quiver.edge ⟨v, hv⟩) ≫
+      biproduct.ι (fun z : {z : (cs i).quiver.V // (Shape.childι cs i).v z =
+        (Shape.node n cs).quiver.tgt ⟨Shape.child cs i v, Shape.child_ne_root cs i v⟩} => V.at z.1)
+        ⟨(cs i).parent v, (Shape.parent_child cs i v hv).symm⟩ := by
+  unfold pushforward
+  erw [lin_mk_map]
+  apply biproduct.hom_ext
+  intro z'
+  erw [biproduct.ι_matrix, biproduct.lift_π]
+  erw [Category.assoc, biproduct.ι_π]
+  obtain ⟨z0, hz0⟩ := z'
+  have hz : z0 = (cs i).parent v := by
+    have h1 : Shape.child cs i z0 = Shape.child cs i ((cs i).parent v) := by
+      rw [← Shape.parent_child cs i v hv]; exact hz0
+    obtain ⟨-, h⟩ := OShape.inductive_shape_child_inj cs h1
+    exact eq_of_heq h
+  subst hz
+  erw [dif_pos (Subtype.ext rfl)]
+  let β0 : {β : (cs i).quiver.E // (cs i).quiver.src β = v ∧ (cs i).quiver.tgt β = (cs i).parent v ∧
+      (Shape.childι cs i).e β = ⟨Shape.child cs i v, Shape.child_ne_root cs i v⟩} :=
+    ⟨⟨v, hv⟩, rfl, rfl, rfl⟩
+  refine (Finset.sum_eq_single β0 ?_ ?_).trans ?_
+  · intro x _ hx
+    exfalso
+    apply hx
+    obtain ⟨⟨x1, hx1⟩, h1, h2, h3⟩ := x
+    have h4 : Shape.child cs i x1 = Shape.child cs i v := congrArg Subtype.val h3
+    obtain ⟨-, h5⟩ := OShape.inductive_shape_child_inj cs h4
+    have := eq_of_heq h5
+    subst this
+    rfl
+  · intro h
+    exfalso
+    apply h
+    simp
+  · erw [eqToHom_refl, eqToHom_refl, Category.id_comp, Category.comp_id]
+
+theorem dec_desc_unique {C : Type*} [Category C] [Preadditive C] [HasFiniteBiproducts C]
+    {J : Type} [Fintype J] [DecidableEq J] {Y : C} {B : J → C} (j0 : J) (h : ∀ j, j = j0)
+    (f : ∀ j, B j ⟶ Y) : biproduct.desc f = biproduct.π B j0 ≫ f j0 := by
+  apply biproduct.hom_ext'
+  intro j
+  have := h j
+  subst this
+  simp
+
+theorem dec_E_total {n : ℕ} (cs : Fin n → Shape) (i : Fin n) (V : QRep k (cs i).quiver)
+    (v : (cs i).Vtx) :
+    biproduct.π (fun z : {z : (cs i).quiver.V // (Shape.childι cs i).v z = Shape.child cs i v} =>
+      V.at z.1) ⟨v, rfl⟩ ≫
+    biproduct.ι (fun z : {z : (cs i).quiver.V // (Shape.childι cs i).v z = Shape.child cs i v} =>
+      V.at z.1) ⟨v, rfl⟩ = 𝟙 _ := by
+  apply biproduct.hom_ext
+  intro j
+  have := dec_E_uniq cs i v j
+  subst this
+  simp
+
+theorem dec_E_uniq_tgt {n : ℕ} (cs : Fin n → Shape) (i : Fin n) (v : (cs i).Vtx)
+    (hv : v ≠ (cs i).root)
+    (z : {z : (cs i).quiver.V // (Shape.childι cs i).v z =
+      (Shape.node n cs).quiver.tgt ⟨Shape.child cs i v, Shape.child_ne_root cs i v⟩}) :
+    z.1 = (cs i).parent v := by
+  obtain ⟨z0, hz0⟩ := z
+  have h1 : Shape.child cs i z0 = Shape.child cs i ((cs i).parent v) :=
+    hz0.trans (Shape.parent_child cs i v hv)
+  exact eq_of_heq (OShape.inductive_shape_child_inj cs h1).2
+
+theorem dec_E_edge_pi {n : ℕ} (cs : Fin n → Shape) (i : Fin n) (V : QRep k (cs i).quiver)
+    (v : (cs i).Vtx) (hv : v ≠ (cs i).root) :
+    (pushforward (Shape.childι cs i) V).map ((Shape.node n cs).quiver.edge
+        ⟨Shape.child cs i v, Shape.child_ne_root cs i v⟩) ≫
+      biproduct.π (fun z : {z : (cs i).quiver.V // (Shape.childι cs i).v z =
+        (Shape.node n cs).quiver.tgt ⟨Shape.child cs i v, Shape.child_ne_root cs i v⟩} => V.at z.1)
+        ⟨(cs i).parent v, (Shape.parent_child cs i v hv).symm⟩ =
+    biproduct.π (fun z : {z : (cs i).quiver.V // (Shape.childι cs i).v z =
+        Shape.child cs i v} => V.at z.1) ⟨v, rfl⟩ ≫ V.map ((cs i).quiver.edge ⟨v, hv⟩) := by
+  have h1 := dec_E_edge k cs i V v hv
+  have h2 := dec_E_total k cs i V v
+  have h3 := ((Category.id_comp ((pushforward (Shape.childι cs i) V).map ((Shape.node n cs).quiver.edge
+        ⟨Shape.child cs i v, Shape.child_ne_root cs i v⟩))).symm.trans
+      (congrArg (fun f => f ≫ (pushforward (Shape.childι cs i) V).map ((Shape.node n cs).quiver.edge
+        ⟨Shape.child cs i v, Shape.child_ne_root cs i v⟩)) h2.symm)).trans
+      ((Category.assoc _ _ _).trans (congrArg (fun f => _ ≫ f) h1))
+  rw [h3]
+  erw [Category.assoc, Category.assoc, biproduct.ι_π_self, Category.comp_id]
+  rfl
+
+theorem dec_E_tgt_zero {n : ℕ} (cs : Fin n → Shape) (i : Fin n) (V : QRep k (cs i).quiver)
+    (i' : Fin n) (v' : (cs i').Vtx)
+    (hw : (some ⟨i', v'⟩ : Option (Σ i, (cs i).Vtx)) ≠ (Shape.node n cs).root)
+    (hcase : i' ≠ i ∨ v' = (cs i').root) :
+    IsZero ((pushforward (Shape.childι cs i) V).at
+      ((Shape.node n cs).quiver.tgt ⟨some ⟨i', v'⟩, hw⟩)) := by
+  by_cases hv : v' = (cs i').root
+  · subst hv
+    apply dec_E_zero
+    intro z h
+    exact Shape.child_ne_root cs i z (h.trans (Shape.parent_child_root cs i'))
+  · have hi : i' ≠ i := hcase.resolve_right hv
+    apply dec_E_zero
+    intro z h
+    have h1 : Shape.child cs i z = Shape.child cs i' ((cs i').parent v') :=
+      h.trans (Shape.parent_child cs i' v' hv)
+    exact hi (OShape.inductive_shape_child_inj cs h1).1.symm
+
+theorem dec_PF {n : ℕ} (cs : Fin n → Shape) (i : Fin n) (X : QRep k (cs i).quiver)
+    (A : QRep k (Shape.node n cs).quiver)
+    (pd : ∀ v : (cs i).Vtx, A.at (Shape.child cs i v) ⟶ X.at v)
+    (hp : ∀ (v : (cs i).Vtx) (hv : v ≠ (cs i).root),
+      A.map ((Shape.node n cs).quiver.edge ⟨Shape.child cs i v, Shape.child_ne_root cs i v⟩) ≫
+        eqToHom (congrArg A.at (Shape.parent_child cs i v hv)) ≫ pd ((cs i).parent v) =
+      pd v ≫ X.map ((cs i).quiver.edge ⟨v, hv⟩)) :
+    ∃ P : A ⟶ pushforward (Shape.childι cs i) X, ∀ v : (cs i).Vtx,
+      P.app ((Paths.of _).obj (Shape.child cs i v)) ≫
+        biproduct.π (fun z : {z : (cs i).quiver.V //
+          (Shape.childι cs i).v z = Shape.child cs i v} => X.at z.1) ⟨v, rfl⟩ = pd v := by
+  let Pa : ∀ x : (Shape.node n cs).quiver.V, A.at x ⟶ (pushforward (Shape.childι cs i) X).at x :=
+    fun x => biproduct.lift fun z : {z : (cs i).quiver.V // (Shape.childι cs i).v z = x} =>
+      eqToHom (congrArg A.at z.2.symm) ≫ pd z.1
+  have key : ∀ (x : (Shape.node n cs).quiver.V)
+      (z : {z : (cs i).quiver.V // (Shape.childι cs i).v z = x}),
+      Pa x ≫ biproduct.π (fun z : {z : (cs i).quiver.V // (Shape.childι cs i).v z = x} =>
+        X.at z.1) z = eqToHom (congrArg A.at z.2.symm) ≫ pd z.1 :=
+    fun x z => biproduct.lift_π _ _
+  refine ⟨QRep.homMk Pa ?_, ?_⟩
+  · intro e
+    obtain ⟨w, hw⟩ := e
+    rcases w with _ | ⟨i', v'⟩
+    · exact absurd rfl hw
+    · by_cases hcase : i' ≠ i ∨ v' = (cs i').root
+      · exact (dec_E_tgt_zero k cs i X i' v' hw hcase).eq_of_tgt _ _
+      · obtain ⟨hi, hv⟩ := not_or.mp hcase
+        have hi := not_not.mp hi
+        subst hi
+        apply biproduct.hom_ext
+        intro z
+        obtain ⟨z0, hz0⟩ := z
+        have hz : z0 = (cs i').parent v' := dec_E_uniq_tgt cs i' v' hv ⟨z0, hz0⟩
+        subst hz
+        have L : (A.map ((Shape.node n cs).quiver.edge ⟨some ⟨i', v'⟩, hw⟩) ≫ Pa _) ≫
+            biproduct.π (fun z : {z : (cs i').quiver.V // (Shape.childι cs i').v z =
+              (Shape.node n cs).quiver.tgt ⟨some ⟨i', v'⟩, hw⟩} => X.at z.1)
+              ⟨(cs i').parent v', hz0⟩ =
+            A.map ((Shape.node n cs).quiver.edge ⟨some ⟨i', v'⟩, hw⟩) ≫
+              eqToHom (congrArg A.at (Shape.parent_child cs i' v' hv)) ≫
+                pd ((cs i').parent v') := by
+          erw [Category.assoc, key]
+          rfl
+        have R : (Pa _ ≫ (pushforward (Shape.childι cs i') X).map
+              ((Shape.node n cs).quiver.edge ⟨some ⟨i', v'⟩, hw⟩)) ≫
+            biproduct.π (fun z : {z : (cs i').quiver.V // (Shape.childι cs i').v z =
+              (Shape.node n cs).quiver.tgt ⟨some ⟨i', v'⟩, hw⟩} => X.at z.1)
+              ⟨(cs i').parent v', hz0⟩ =
+            pd v' ≫ X.map ((cs i').quiver.edge ⟨v', hv⟩) := by
+          erw [Category.assoc, dec_E_edge_pi k cs i' X v' hv, ← Category.assoc, key]
+          erw [eqToHom_refl, Category.id_comp]
+          rfl
+        exact L.trans ((hp v' hv).trans R.symm)
+  · intro v
+    show Pa _ ≫ _ = _
+    erw [key]
+    erw [eqToHom_refl, Category.id_comp]
+
+theorem dec_QF {n : ℕ} (cs : Fin n → Shape) (i : Fin n) (X : QRep k (cs i).quiver)
+    (A : QRep k (Shape.node n cs).quiver)
+    (qd : ∀ v : (cs i).Vtx, X.at v ⟶ A.at (Shape.child cs i v))
+    (hq : ∀ (v : (cs i).Vtx) (hv : v ≠ (cs i).root),
+      X.map ((cs i).quiver.edge ⟨v, hv⟩) ≫ qd ((cs i).parent v) ≫
+        eqToHom (congrArg A.at (Shape.parent_child cs i v hv).symm) =
+      qd v ≫ A.map ((Shape.node n cs).quiver.edge ⟨Shape.child cs i v, Shape.child_ne_root cs i v⟩))
+    (hr : qd (cs i).root ≫ A.map ((Shape.node n cs).quiver.edge
+        ⟨Shape.child cs i (cs i).root, Shape.child_ne_root cs i (cs i).root⟩) = 0) :
+    ∃ Q : pushforward (Shape.childι cs i) X ⟶ A, ∀ v : (cs i).Vtx,
+      biproduct.ι (fun z : {z : (cs i).quiver.V //
+          (Shape.childι cs i).v z = Shape.child cs i v} => X.at z.1) ⟨v, rfl⟩ ≫
+        Q.app ((Paths.of _).obj (Shape.child cs i v)) = qd v := by
+  let Qa : ∀ x : (Shape.node n cs).quiver.V, (pushforward (Shape.childι cs i) X).at x ⟶ A.at x :=
+    fun x => biproduct.desc fun z : {z : (cs i).quiver.V // (Shape.childι cs i).v z = x} =>
+      qd z.1 ≫ eqToHom (congrArg A.at z.2)
+  have key : ∀ (x : (Shape.node n cs).quiver.V)
+      (z : {z : (cs i).quiver.V // (Shape.childι cs i).v z = x}),
+      biproduct.ι (fun z : {z : (cs i).quiver.V // (Shape.childι cs i).v z = x} => X.at z.1) z ≫
+        Qa x = qd z.1 ≫ eqToHom (congrArg A.at z.2) :=
+    fun x z => biproduct.ι_desc _ _
+  refine ⟨QRep.homMk Qa ?_, ?_⟩
+  · intro e
+    obtain ⟨w, hw⟩ := e
+    rcases w with _ | ⟨i', v'⟩
+    · exact absurd rfl hw
+    · by_cases hi : i' = i
+      · subst hi
+        by_cases hv : v' = (cs i').root
+        · subst hv
+          have h0 := dec_E_tgt_zero k cs i' X i' (cs i').root hw (Or.inr rfl)
+          have hm : (pushforward (Shape.childι cs i') X).map
+              ((Shape.node n cs).quiver.edge ⟨some ⟨i', (cs i').root⟩, hw⟩) = 0 :=
+            h0.eq_of_tgt _ _
+          rw [hm, zero_comp]
+          apply biproduct.hom_ext'
+          intro z
+          have hz := dec_E_uniq cs i' (cs i').root z
+          subst hz
+          erw [comp_zero, ← Category.assoc, key]
+          erw [eqToHom_refl, Category.comp_id]
+          exact hr.symm
+        · apply biproduct.hom_ext'
+          intro z
+          have hz := dec_E_uniq cs i' v' z
+          subst hz
+          erw [← Category.assoc, dec_E_edge k cs i' X v' hv, Category.assoc, key]
+          erw [← Category.assoc (biproduct.ι _ _) (Qa _) (A.map _), key, eqToHom_refl, Category.comp_id]
+          exact hq v' hv
+      · exact (dec_E_zero k cs i X _ (fun z h => hi (OShape.inductive_shape_child_inj cs h).1.symm)).eq_of_src _ _
+  · intro v
+    show _ ≫ Qa _ = _
+    erw [key]
+    erw [eqToHom_refl, Category.comp_id]
+
 /-- Proposition 4.3 (p. 12), elder rule. If a branch `u` over `Qᵢ` satisfies `u ⪯_{Qᵢ} Tᵢʲ` for
 another branch `Tᵢʲ`, then `k_T ≅ k_S ⊕ ι_*(k_u)`, where `S` is `T` without `u` and
 `ι : Qᵢ ⟶ Q` is the inclusion. The source removes the branch at any position of the list. Here it

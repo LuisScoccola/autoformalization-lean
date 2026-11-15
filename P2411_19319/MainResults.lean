@@ -362,6 +362,238 @@ theorem main_theoremB (Q : RTree) (V : QRep k Q.Q) (hV : IsRootedTreeModule k V)
   exact ⟨n, fun i => pushforward (Q.belowι x) (N i),
     fun i => main_red_push k Q x (N i) (hN i), ⟨e ≪≫ e2 ≪≫ e3⟩⟩
 
+theorem main_pf_diag {T Q : FinQuiver} (f : FinQuiver.Hom T Q) (hv : Function.Injective f.v)
+    (V : QRep k T) (g : pushforward f V ⟶ pushforward f V) :
+    ∃ φ : ∀ y : T.V, V.at y ⟶ V.at y, ∀ x : Q.V, g.app ((Paths.of Q.V).obj x) =
+      (biproduct.map (f := fun z : {z : T.V // f.v z = x} => V.at z.1)
+        (g := fun z : {z : T.V // f.v z = x} => V.at z.1) (fun z => φ z.1) :
+        (pushforward f V).at x ⟶ (pushforward f V).at x) := by
+  refine ⟨fun y => biproduct.ι (fun z : {z : T.V // f.v z = f.v y} => V.at z.1) ⟨y, rfl⟩ ≫
+      g.app ((Paths.of Q.V).obj (f.v y)) ≫
+      biproduct.π (fun z : {z : T.V // f.v z = f.v y} => V.at z.1) ⟨y, rfl⟩, ?_⟩
+  intro x
+  refine biproduct.hom_ext' _ _ fun y => biproduct.hom_ext _ _ fun y' => ?_
+  obtain ⟨y, hy⟩ := y
+  obtain ⟨y', hy'⟩ := y'
+  have h : y' = y := hv (hy'.trans hy.symm)
+  subst h
+  have hx : f.v y' = x := hy
+  subst hx
+  have h2 := biproduct.ι_map (f := fun z : {z : T.V // f.v z = f.v y'} => V.at z.1)
+    (g := fun z : {z : T.V // f.v z = f.v y'} => V.at z.1)
+    (fun w => biproduct.ι (fun u : {u : T.V // f.v u = f.v w.1} => V.at u.1) ⟨w.1, rfl⟩ ≫
+      g.app ((Paths.of Q.V).obj (f.v w.1)) ≫
+      biproduct.π (fun u : {u : T.V // f.v u = f.v w.1} => V.at u.1) ⟨w.1, rfl⟩) ⟨y', rfl⟩
+  have h3 : biproduct.ι (fun z : {z : T.V // f.v z = f.v y'} => V.at z.1) ⟨y', rfl⟩ ≫
+      biproduct.π (fun z : {z : T.V // f.v z = f.v y'} => V.at z.1) ⟨y', rfl⟩ = 𝟙 _ :=
+    biproduct.ι_π_self _ _
+  change (biproduct.ι (fun z : {z : T.V // f.v z = f.v y'} => V.at z.1) ⟨y', rfl⟩ ≫
+      g.app ((Paths.of Q.V).obj (f.v y'))) ≫
+      biproduct.π (fun z : {z : T.V // f.v z = f.v y'} => V.at z.1) ⟨y', rfl⟩ =
+    (biproduct.ι (fun z : {z : T.V // f.v z = f.v y'} => V.at z.1) ⟨y', rfl⟩ ≫
+      biproduct.map (f := fun z : {z : T.V // f.v z = f.v y'} => V.at z.1)
+        (g := fun z : {z : T.V // f.v z = f.v y'} => V.at z.1) (fun w =>
+      biproduct.ι (fun u : {u : T.V // f.v u = f.v w.1} => V.at u.1) ⟨w.1, rfl⟩ ≫
+      g.app ((Paths.of Q.V).obj (f.v w.1)) ≫
+      biproduct.π (fun u : {u : T.V // f.v u = f.v w.1} => V.at u.1) ⟨w.1, rfl⟩)) ≫
+      biproduct.π (fun z : {z : T.V // f.v z = f.v y'} => V.at z.1) ⟨y', rfl⟩
+  rw [h2]
+  simp only [Category.assoc]
+  rw [h3, Category.comp_id]
+  exact Category.assoc _ _ _
+
+theorem main_pf_map_edge {T Q : FinQuiver} (f : FinQuiver.Hom T Q) (V : QRep k T) (α : Q.E) :
+    (pushforward f V).map (Q.edge α) = biproduct.matrix (fun (y : {y : T.V // f.v y = Q.src α})
+      (y' : {y : T.V // f.v y = Q.tgt α}) =>
+      ∑ β : {β : T.E // T.src β = y.1 ∧ T.tgt β = y'.1 ∧ f.e β = α},
+        eqToHom (congrArg V.at β.2.1.symm) ≫ V.map (T.edge β.1) ≫
+          eqToHom (congrArg V.at β.2.2.1)) := by
+  unfold pushforward
+  exact lin_mk_map _ _ _
+
+theorem main_pf_entry {T Q : FinQuiver} (f : FinQuiver.Hom T Q) (he : Function.Injective f.e)
+    (V : QRep k T) (e : T.E) :
+    biproduct.ι (fun y : {y : T.V // f.v y = Q.src (f.e e)} => V.at y.1)
+        ⟨T.src e, (f.src_comm e).symm⟩ ≫ (pushforward f V).map (Q.edge (f.e e)) ≫
+      biproduct.π (fun y : {y : T.V // f.v y = Q.tgt (f.e e)} => V.at y.1)
+        ⟨T.tgt e, (f.tgt_comm e).symm⟩ = V.map (T.edge e) := by
+  have hsum : ∀ (a b : T.V) (h1 : T.src e = a) (h2 : T.tgt e = b),
+      (∑ β : {β : T.E // T.src β = a ∧ T.tgt β = b ∧ f.e β = f.e e},
+        eqToHom (congrArg V.at β.2.1.symm) ≫ V.map (T.edge β.1) ≫
+          eqToHom (congrArg V.at β.2.2.1)) =
+      eqToHom (congrArg V.at h1.symm) ≫ V.map (T.edge e) ≫ eqToHom (congrArg V.at h2) := by
+    intro a b h1 h2
+    subst h1; subst h2
+    rw [Finset.sum_eq_single ⟨e, rfl, rfl, rfl⟩]
+    · intro b _ hb
+      exact absurd (Subtype.ext (he b.2.2.2)) hb
+    · intro h; exact absurd (Finset.mem_univ _) h
+  erw [main_pf_map_edge, ← Category.assoc, biproduct.ι_matrix, biproduct.lift_π]
+  refine (hsum (T.src e) (T.tgt e) rfl rfl).trans ?_
+  simp
+
+theorem main_cat_aux {C : Type*} [Category C] {A B X Y : C} (ι : A ⟶ X) (π : Y ⟶ B)
+    (Mp : X ⟶ Y) (ms : X ⟶ X) (mt : Y ⟶ Y) (a : A ⟶ A) (b : B ⟶ B) (hn : Mp ≫ mt = ms ≫ Mp)
+    (hπ : mt ≫ π = π ≫ b) (hι : ι ≫ ms = a ≫ ι) :
+    (ι ≫ Mp ≫ π) ≫ b = a ≫ ι ≫ Mp ≫ π := by
+  calc (ι ≫ Mp ≫ π) ≫ b = ι ≫ Mp ≫ (π ≫ b) := by simp only [Category.assoc]
+    _ = ι ≫ Mp ≫ (mt ≫ π) := by rw [hπ]
+    _ = ι ≫ (Mp ≫ mt) ≫ π := by simp only [Category.assoc]
+    _ = ι ≫ (ms ≫ Mp) ≫ π := by rw [hn]
+    _ = (ι ≫ ms) ≫ Mp ≫ π := by simp only [Category.assoc]
+    _ = (a ≫ ι) ≫ Mp ≫ π := by rw [hι]
+    _ = a ≫ ι ≫ Mp ≫ π := by simp only [Category.assoc]
+
+theorem main_pf_nat {T Q : FinQuiver} (f : FinQuiver.Hom T Q) (he : Function.Injective f.e)
+    (V : QRep k T) (g : pushforward f V ⟶ pushforward f V)
+    (φ0 : ∀ y : T.V, V.at y ⟶ V.at y)
+    (hφ : ∀ x : Q.V, g.app ((Paths.of Q.V).obj x) =
+      (biproduct.map (f := fun z : {z : T.V // f.v z = x} => V.at z.1)
+        (g := fun z : {z : T.V // f.v z = x} => V.at z.1) (fun z => φ0 z.1) :
+        (pushforward f V).at x ⟶ (pushforward f V).at x)) (e : T.E) :
+    V.map (T.edge e) ≫ φ0 (T.tgt e) = φ0 (T.src e) ≫ V.map (T.edge e) := by
+  have hn := g.naturality (Q.edge (f.e e))
+  have hE := main_pf_entry k f he V e
+  let Mp : (pushforward f V).at (Q.src (f.e e)) ⟶ (pushforward f V).at (Q.tgt (f.e e)) :=
+    (pushforward f V).map (Q.edge (f.e e))
+  let ms : (pushforward f V).at (Q.src (f.e e)) ⟶ (pushforward f V).at (Q.src (f.e e)) :=
+    biproduct.map (f := fun z : {z : T.V // f.v z = Q.src (f.e e)} => V.at z.1)
+      (g := fun z : {z : T.V // f.v z = Q.src (f.e e)} => V.at z.1) (fun z => φ0 z.1)
+  let mt : (pushforward f V).at (Q.tgt (f.e e)) ⟶ (pushforward f V).at (Q.tgt (f.e e)) :=
+    biproduct.map (f := fun z : {z : T.V // f.v z = Q.tgt (f.e e)} => V.at z.1)
+      (g := fun z : {z : T.V // f.v z = Q.tgt (f.e e)} => V.at z.1) (fun z => φ0 z.1)
+  have hn2 : Mp ≫ mt = ms ≫ Mp := by
+    have h := hn
+    rw [hφ, hφ] at h
+    exact h
+  have hπ : mt ≫ biproduct.π (fun y : {y : T.V // f.v y = Q.tgt (f.e e)} => V.at y.1)
+      ⟨T.tgt e, (f.tgt_comm e).symm⟩ = biproduct.π (fun y : {y : T.V // f.v y = Q.tgt (f.e e)} =>
+      V.at y.1) ⟨T.tgt e, (f.tgt_comm e).symm⟩ ≫ φ0 (T.tgt e) := biproduct.map_π _ _
+  have hι : biproduct.ι (fun y : {y : T.V // f.v y = Q.src (f.e e)} => V.at y.1)
+      ⟨T.src e, (f.src_comm e).symm⟩ ≫ ms = φ0 (T.src e) ≫ biproduct.ι
+      (fun y : {y : T.V // f.v y = Q.src (f.e e)} => V.at y.1)
+      ⟨T.src e, (f.src_comm e).symm⟩ := biproduct.ι_map _ _
+  have hE' : biproduct.ι (fun y : {y : T.V // f.v y = Q.src (f.e e)} => V.at y.1)
+        ⟨T.src e, (f.src_comm e).symm⟩ ≫ Mp ≫
+      biproduct.π (fun y : {y : T.V // f.v y = Q.tgt (f.e e)} => V.at y.1)
+        ⟨T.tgt e, (f.tgt_comm e).symm⟩ = V.map (T.edge e) := hE
+  have := main_cat_aux (biproduct.ι (fun y : {y : T.V // f.v y = Q.src (f.e e)} => V.at y.1)
+        ⟨T.src e, (f.src_comm e).symm⟩) (biproduct.π
+        (fun y : {y : T.V // f.v y = Q.tgt (f.e e)} => V.at y.1)
+        ⟨T.tgt e, (f.tgt_comm e).symm⟩) Mp ms mt (φ0 (T.src e)) (φ0 (T.tgt e)) hn2 hπ hι
+  exact (congrArg (fun m => m ≫ φ0 (T.tgt e)) hE').symm.trans
+    (this.trans (congrArg (fun m => φ0 (T.src e) ≫ m) hE'))
+
+
+theorem main_bmap_sub {C : Type*} [Category C] [Preadditive C] [HasFiniteBiproducts C]
+    {J : Type} [Fintype J] {f g : J → C} (p q : ∀ j, f j ⟶ g j) :
+    biproduct.map (fun j => p j - q j) = biproduct.map p - biproduct.map q := by
+  ext; simp
+
+theorem main_bmap_iso {C : Type*} [Category C] [Preadditive C] [HasFiniteBiproducts C]
+    {J : Type} [Fintype J] {f g : J → C} (p : ∀ j, f j ⟶ g j) (h : ∀ j, IsIso (p j)) :
+    IsIso (biproduct.map p) :=
+  (biproduct.mapIso (fun j => asIso (p j))).isIso_hom
+
+theorem main_loc_pf {T Q : FinQuiver} (f : FinQuiver.Hom T Q) (hv : Function.Injective f.v)
+    (he : Function.Injective f.e) (V : QRep k T)
+    (hV : ∀ g : V ⟶ V, IsIso g ∨ IsIso (𝟙 V - g)) :
+    ∀ g : pushforward f V ⟶ pushforward f V, IsIso g ∨ IsIso (𝟙 _ - g) := by
+  intro g
+  obtain ⟨φ0, hφ⟩ := main_pf_diag k f hv V g
+  let φ : V ⟶ V := QRep.homMk φ0 (fun e => main_pf_nat k f he V g φ0 hφ e)
+  rcases hV φ with h | h
+  · left
+    have key : ∀ x : Q.V, IsIso (g.app ((Paths.of Q.V).obj x)) := by
+      intro x
+      have hx := hφ x
+      rw [hx]
+      exact main_bmap_iso (J := {z : T.V // f.v z = x}) (f := fun z => V.at z.1)
+        (g := fun z => V.at z.1) (fun z => φ0 z.1)
+        (fun z => (inferInstance : IsIso (φ.app ((Paths.of T.V).obj z.1))))
+    have : ∀ x, IsIso (g.app x) := fun x => key x
+    exact NatIso.isIso_of_isIso_app g
+  · right
+    have key : ∀ x : Q.V, IsIso ((𝟙 _ - g).app ((Paths.of Q.V).obj x)) := by
+      intro x
+      have hx := hφ x
+      have h1 : (𝟙 _ - g).app ((Paths.of Q.V).obj x) =
+          biproduct.map (f := fun z : {z : T.V // f.v z = x} => V.at z.1)
+          (g := fun z : {z : T.V // f.v z = x} => V.at z.1) (fun z => 𝟙 _ - φ0 z.1) := by
+        rw [main_bmap_sub, main_bmap_id]
+        show 𝟙 _ - g.app _ = _
+        rw [hx]
+        rfl
+      rw [h1]
+      exact main_bmap_iso (J := {z : T.V // f.v z = x}) (f := fun z => V.at z.1)
+        (g := fun z => V.at z.1) (fun z => 𝟙 _ - φ0 z.1)
+        (fun z => (inferInstance : IsIso ((𝟙 V - φ).app ((Paths.of T.V).obj z.1))))
+    have : ∀ x, IsIso ((𝟙 _ - g).app x) := fun x => key x
+    exact NatIso.isIso_of_isIso_app (𝟙 _ - g)
+
+theorem main_loc_iso {C : Type*} [Category C] [Preadditive C] {X Y : C} (e : X ≅ Y)
+    (h : ∀ g : X ⟶ X, IsIso g ∨ IsIso (𝟙 X - g)) : ∀ g : Y ⟶ Y, IsIso g ∨ IsIso (𝟙 Y - g) := by
+  intro g
+  have key : 𝟙 X - (e.hom ≫ g ≫ e.inv) = e.hom ≫ (𝟙 Y - g) ≫ e.inv := by
+    simp [Preadditive.sub_comp, Preadditive.comp_sub]
+  rcases h (e.hom ≫ g ≫ e.inv) with h1 | h1
+  · left
+    have : g = e.inv ≫ (e.hom ≫ g ≫ e.inv) ≫ e.hom := by simp
+    rw [this]; infer_instance
+  · right
+    rw [key] at h1
+    have : 𝟙 Y - g = e.inv ≫ (e.hom ≫ (𝟙 Y - g) ≫ e.inv) ≫ e.hom := by simp
+    rw [this]; infer_instance
+
+
+theorem main_Pbig (Q : RTree) {m : ℕ} (W : Fin m → QRep k Q.Q)
+    (h : ∀ i, ∃ (n : ℕ) (N : Fin n → QRep k Q.Q), (∀ j, IsReducedRootedTreeModule k Q (N j)) ∧
+      Nonempty (W i ≅ ⨁ N)) :
+    ∃ (n : ℕ) (N : Fin n → QRep k Q.Q), (∀ j, IsReducedRootedTreeModule k Q (N j)) ∧
+      Nonempty (⨁ W ≅ ⨁ N) := by
+  choose n N hN e using h
+  let e' : ∀ i, W i ≅ ⨁ N i := fun i => (e i).some
+  let σ := Σ i : Fin m, Fin (n i)
+  let eq : Fin (Fintype.card σ) ≃ σ := (Fintype.equivFin σ).symm
+  refine ⟨Fintype.card σ, fun j => N (eq j).1 (eq j).2, fun j => hN _ _, ⟨?_⟩⟩
+  exact biproduct.mapIso e' ≪≫ biproductBiproductIso (fun i => Fin (n i)) N ≪≫
+    (biproduct.reindex eq (fun p : σ => N p.1 p.2)).symm
+
+theorem main_lin_loc (Q : RTree) (T : RTreeOver Q) (hT : T.IsReduced) :
+    ∀ g : lin k T.f ⟶ lin k T.f, IsIso g ∨ IsIso (𝟙 _ - g) := by
+  intro g
+  have hne : ¬ IsZero ((lin k T.f).at ((Paths.of Q.Q.V).obj Q.root)) := by
+    have h := main_lin_ne k T.f T.T.root
+    rwa [T.root] at h
+  by_cases hg : g.app ((Paths.of Q.Q.V).obj Q.root) = 0
+  · right
+    refine theorem4_6_local k Q T hT _ ?_
+    intro h0
+    have h1 : (𝟙 (lin k T.f) - g).app ((Paths.of Q.Q.V).obj Q.root) = 𝟙 _ := by
+      simp [hg]
+    exact hne ((IsZero.iff_id_eq_zero _).2 (h1.symm.trans h0))
+  · left
+    exact theorem4_6_local k Q T hT g hg
+
+theorem main_red_loc (Q : RTree) (N : QRep k Q.Q) (h : IsReducedRootedTreeModule k Q N) :
+    ¬ IsZero N ∧ ∀ g : N ⟶ N, IsIso g ∨ IsIso (𝟙 N - g) := by
+  constructor
+  · obtain ⟨v, hv⟩ := main_red_ne k Q N h
+    intro hz
+    exact hv (hz.obj _)
+  · obtain ⟨x, T, hT, ⟨e⟩⟩ := h
+    have h1 := main_loc_pf k (Q.belowι x) Subtype.val_injective Subtype.val_injective (lin k T.f)
+      (main_lin_loc k (Q.below x) T hT)
+    exact main_loc_iso e.symm h1
+
+theorem main_P_repH0 (Q : RTree) (W : QRep k Q.Q) (h : IsRepH0 k W) :
+    ∃ (n : ℕ) (N : Fin n → QRep k Q.Q), (∀ j, IsReducedRootedTreeModule k Q (N j)) ∧
+      Nonempty (W ≅ ⨁ N) := by
+  obtain ⟨n, T, ⟨e⟩⟩ := (theoremA_1 k Q W).1 h
+  obtain ⟨n', N, hN, ⟨e'⟩⟩ := main_Pbig k Q (fun i => lin k (T i).f)
+    (fun i => main_B_aux k _ Q (T i) le_rfl)
+  exact ⟨n', N, hN, ⟨e ≪≫ e'⟩⟩
+
 /-- Theorem B (p. 3). Every rooted tree module over a rooted tree quiver `Q` is a finite direct sum
 of reduced rooted tree modules. Proof uses Lemma 2.24, Lemma 4.5 and induction on the size. -/
 theorem theoremB (Q : RTree) (V : QRep k Q.Q) (hV : IsRootedTreeModule k V) :
@@ -374,6 +606,26 @@ finite direct sum of objects of `rep_{H₀}(Q)`. -/
 def IsAddRepH0 {Q : FinQuiver} (V : QRep k Q) : Prop :=
   ∃ (n : ℕ) (W : Fin n → QRep k Q) (V' : QRep k Q), (∀ i, IsRepH0 k (W i)) ∧
     Nonempty (V ⊞ V' ≅ ⨁ W)
+
+theorem main_P_addH0 (Q : RTree) (V : QRep k Q.Q) (h : IsAddRepH0 k V) :
+    ∃ (V' : QRep k Q.Q) (n : ℕ) (N : Fin n → QRep k Q.Q),
+      (∀ j, IsReducedRootedTreeModule k Q (N j)) ∧ Nonempty (V ⊞ V' ≅ ⨁ N) := by
+  obtain ⟨n, W, V', hW, ⟨e⟩⟩ := h
+  obtain ⟨n', N, hN, ⟨e'⟩⟩ := main_Pbig k Q W (fun i => main_P_repH0 k Q (W i) (hW i))
+  exact ⟨V', n', N, hN, ⟨e ≪≫ e'⟩⟩
+
+theorem main_C_fwd (Q : RTree) (V : QRep k Q.Q) (h : IsAddRepH0 k V) (hI : Indecomposable V) :
+    IsReducedRootedTreeModule k Q V := by
+  obtain ⟨V', n, N, hN, ⟨e⟩⟩ := main_P_addH0 k Q V h
+  obtain ⟨i, ⟨e2⟩⟩ := krullSchmidt_summand N (fun i => main_red_loc k Q (N i) (hN i)) V V' hI ⟨e⟩
+  obtain ⟨x, T, hT, ⟨e3⟩⟩ := hN i
+  exact ⟨x, T, hT, ⟨e2 ≪≫ e3⟩⟩
+
+
+theorem main_red_indec (Q : RTree) (V : QRep k Q.Q) (h : IsReducedRootedTreeModule k Q V) :
+    Indecomposable V := by
+  obtain ⟨h1, h2⟩ := main_red_loc k Q V h
+  exact indecomposable_of_local V h1 h2
 
 /-- Corollary C (p. 3), second part. The indecomposable objects of `add(rep_{H₀}(Q))` are the
 reduced rooted tree modules. Proof uses Theorem 4.6, Theorem A(1), Lemma 2.24, Theorem B and the

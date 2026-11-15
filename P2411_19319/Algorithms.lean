@@ -1916,7 +1916,7 @@ corrections of `prop5_1`, `prop5_2` and `prop5_2_cost`.
 **Gap (error).** As stated in the source, (1) and (2) are false: see `prop5_1_counterexample`,
 `prop5_2_counterexample` and `prop5_2_cost_counterexample`. -/
 theorem theoremD : (Alg1Correct k true ∧ Alg1Quadratic) ∧ (Alg2Correct k true ∧ Alg2Bound) := by
-  sorry
+  exact ⟨⟨prop5_1 k, prop5_1_cost⟩, ⟨prop5_2 k, prop5_2_cost⟩⟩
 
 /-- The parent map of the equioriented quiver `A_{n+1}`: `i ↦ i + 1`, and `n ↦ n`. -/
 def linearParent (n : ℕ) (i : Fin (n + 1)) : Fin (n + 1) :=
