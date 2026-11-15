@@ -510,6 +510,229 @@ theorem alg_p51_rel_trans (fix : Bool) {Q : FinQuiver} (T : QuivOver Q)
       omega
   exact key _ x y z rfl hxy hyz
 
+theorem alg_p51_f_next {Q : RTree} (T : RTreeOver Q) (v : T.T.Q.V) :
+    T.f.v (T.T.Q.next v) = Q.Q.next (T.f.v v) := by
+  by_cases hv : v = T.T.root
+  · subst hv
+    rw [alg_p51_next_root, T.root, alg_p51_next_root]
+  · obtain ⟨e, he⟩ : ∃ e, T.T.Q.src e = v := by
+      by_contra hc
+      exact hv ((T.T.root_spec v).1 fun e he => hc ⟨e, he⟩)
+    subst he
+    rw [alg_p51_next_eq, ← T.f.tgt_comm, ← alg_p51_next_eq Q (e := T.f.e e), T.f.src_comm]
+
+theorem alg_p51_level_eq {Q : RTree} (T : RTreeOver Q) (v : T.T.Q.V) :
+    T.T.Q.level v = Q.Q.level (T.f.v v) := by
+  have hit : ∀ n, T.f.v (T.T.Q.next^[n] v) = Q.Q.next^[n] (T.f.v v) := by
+    intro n
+    induction n generalizing v with
+    | zero => rfl
+    | succ n ih =>
+      rw [Function.iterate_succ_apply, Function.iterate_succ_apply, ih, alg_p51_f_next]
+  apply le_antisymm
+  · obtain ⟨h1, -⟩ := alg_p51_level_spec Q (T.f.v v)
+    have hu : T.T.Q.next^[Q.Q.level (T.f.v v)] v = T.T.root := by
+      set u := T.T.Q.next^[Q.Q.level (T.f.v v)] v with hu
+      have hfu : T.f.v u = Q.root := by rw [hu, hit]; exact h1
+      apply (T.T.root_spec u).1
+      intro e he
+      apply (Q.root_spec Q.root).2 rfl (T.f.e e)
+      rw [T.f.src_comm, he, hfu]
+    exact (alg_p51_level_spec T.T v).2 _ hu
+  · obtain ⟨h1, -⟩ := alg_p51_level_spec T.T v
+    refine (alg_p51_level_spec Q (T.f.v v)).2 _ ?_
+    rw [← hit, h1, T.root]
+
+theorem alg_p51_hlev {Q : RTree} (T : RTreeOver Q) (x p : T.T.Q.V) (hp : p ∈ T.T.Q.predV x) :
+    T.T.Q.level p = T.T.Q.level x + 1 := by
+  classical
+  unfold FinQuiver.predV at hp
+  simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hp
+  obtain ⟨e, rfl, rfl⟩ := hp
+  have h1 := alg_p51_level_next T.T (T.T.Q.src e)
+  rw [alg_p51_next_eq] at h1
+  have h2 : T.T.Q.level (T.T.Q.src e) ≠ 0 := by
+    intro h0
+    obtain ⟨h3, -⟩ := alg_p51_level_spec T.T (T.T.Q.src e)
+    rw [h0] at h3
+    simp at h3
+    exact (T.T.root_spec _).2 h3 e rfl
+  omega
+
+theorem alg_p51_mem_predV {Q : RTree} (T : RTreeOver Q) (x p : T.T.Q.V) :
+    p ∈ T.T.Q.predV x ↔ p ≠ T.T.root ∧ T.T.Q.next p = x := by
+  classical
+  unfold FinQuiver.predV
+  simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+  constructor
+  · rintro ⟨e, rfl, rfl⟩
+    exact ⟨fun h => (T.T.root_spec _).2 h e rfl, alg_p51_next_eq T.T⟩
+  · rintro ⟨hp, rfl⟩
+    obtain ⟨e, he⟩ : ∃ e, T.T.Q.src e = p := by
+      by_contra hc
+      exact hp ((T.T.root_spec p).1 fun e he => hc ⟨e, he⟩)
+    exact ⟨e, he, by rw [← he, alg_p51_next_eq]⟩
+
+
+theorem alg_p51_bridge {Q : RTree} (T : RTreeOver Q) (sel : T.T.Q.V → Finset T.T.Q.V)
+    (hsel : IsAlg1Run true T.toQuivOver sel) (P : T.T.Q.V → Prop) (φ : T.T.Q.V → T.T.Q.V)
+    (hf : ∀ u, P u → T.f.v (φ u) = T.f.v u)
+    (hP : ∀ u a, P u → a ∈ sel u → P a)
+    (hφ : ∀ u a, P u → a ∈ sel u → φ a ∈ sel (φ u)) :
+    ∀ v, P v → alg1Rel true T.toQuivOver v (φ v) := by
+  have hlev : ∀ x p, p ∈ T.toQuivOver.T.predV x →
+      T.toQuivOver.T.level p = T.toQuivOver.T.level x + 1 := fun x p hp => alg_p51_hlev T x p hp
+  have hlt : ∀ v, T.toQuivOver.T.level v < Fintype.card T.toQuivOver.T.V :=
+    fun v => alg_p51_level_lt _ v
+  have key : ∀ n v, Fintype.card T.T.Q.V - T.T.Q.level v = n → P v →
+      alg1Rel true T.toQuivOver v (φ v) := by
+    intro n
+    induction n using Nat.strong_induction_on with
+    | _ n ih =>
+      intro v hn hPv
+      refine (alg_p51_rel_unfold true T.toQuivOver hlev hlt v (φ v)).2 ⟨?_, fun _ => (hf v hPv).symm, ?_⟩
+      · change T.T.Q.level v = T.T.Q.level (φ v)
+        rw [alg_p51_level_eq T v, alg_p51_level_eq T (φ v), hf v hPv]
+      · intro p hp
+        obtain ⟨a, ha, hpa⟩ := (hsel v).2.2 p hp
+        refine ⟨φ a, (hsel (φ v)).1 (hφ v a hPv ha), ?_⟩
+        have hla : T.T.Q.level a = T.T.Q.level v + 1 := alg_p51_hlev T v a ((hsel v).1 ha)
+        have hlv : T.T.Q.level v < Fintype.card T.T.Q.V := alg_p51_level_lt _ v
+        have hpa' : alg1Rel true T.toQuivOver a (φ a) :=
+          ih (Fintype.card T.T.Q.V - T.T.Q.level a) (by omega) a rfl (hP v a hPv ha)
+        exact alg_p51_rel_trans true T.toQuivOver hlev hlt hpa hpa'
+  exact fun v hv => key _ v rfl hv
+
+
+theorem alg_p51_rtg_level {Q : RTree} (T : RTreeOver Q) (sel : T.T.Q.V → Finset T.T.Q.V)
+    (hsel : IsAlg1Run true T.toQuivOver sel) {u a : T.T.Q.V}
+    (h : Relation.ReflTransGen (fun x y => x ∈ sel y) u a) :
+    ∃ n, T.T.Q.next^[n] u = a ∧ T.T.Q.level u = T.T.Q.level a + n := by
+  induction h with
+  | refl => exact ⟨0, rfl, by simp⟩
+  | @tail b c _ hbc ih =>
+    obtain ⟨n, hn, hl⟩ := ih
+    have hb := (hsel c).1 hbc
+    refine ⟨n + 1, ?_, ?_⟩
+    · rw [Function.iterate_succ_apply', hn]
+      exact ((alg_p51_mem_predV T c b).1 hb).2
+    · have := alg_p51_hlev T c b hb
+      omega
+
+theorem alg_p51_rtg_uniq {Q : RTree} (T : RTreeOver Q) (sel : T.T.Q.V → Finset T.T.Q.V)
+    (hsel : IsAlg1Run true T.toQuivOver sel) {u a a' : T.T.Q.V}
+    (h1 : Relation.ReflTransGen (fun x y => x ∈ sel y) u a)
+    (h2 : Relation.ReflTransGen (fun x y => x ∈ sel y) u a')
+    (hl : T.T.Q.level a = T.T.Q.level a') : a = a' := by
+  obtain ⟨n, hn, hn'⟩ := alg_p51_rtg_level T sel hsel h1
+  obtain ⟨m, hm, hm'⟩ := alg_p51_rtg_level T sel hsel h2
+  have : n = m := by omega
+  subst this
+  rw [← hn, ← hm]
+
+theorem alg_p51_rtg_lt {Q : RTree} (T : RTreeOver Q) (sel : T.T.Q.V → Finset T.T.Q.V)
+    (hsel : IsAlg1Run true T.toQuivOver sel) {u a : T.T.Q.V}
+    (h : Relation.ReflTransGen (fun x y => x ∈ sel y) u a) (hne : u ≠ a) :
+    T.T.Q.level a < T.T.Q.level u := by
+  obtain ⟨n, hn, hl⟩ := alg_p51_rtg_level T sel hsel h
+  rcases Nat.eq_zero_or_pos n with rfl | hpos
+  · exact absurd hn hne
+  · omega
+
+theorem alg_p51_rtg_map {Q : RTree} (T : RTreeOver Q) (sel : T.T.Q.V → Finset T.T.Q.V)
+    (φ : T.T.Q.V → T.T.Q.V) (v : T.T.Q.V)
+    (hφ : ∀ u a, Relation.ReflTransGen (fun x y => x ∈ sel y) u v → a ∈ sel u → φ a ∈ sel (φ u))
+    {u : T.T.Q.V} (h : Relation.ReflTransGen (fun x y => x ∈ sel y) u v) :
+    Relation.ReflTransGen (fun x y => x ∈ sel y) (φ u) (φ v) := by
+  induction h using Relation.ReflTransGen.head_induction_on with
+  | refl => exact Relation.ReflTransGen.refl
+  | @head a c hac hcv ih =>
+    exact Relation.ReflTransGen.head (hφ c a hcv hac) ih
+
+theorem alg_p51_bridge_ex {Q : RTree} (T : RTreeOver Q) (sel : T.T.Q.V → Finset T.T.Q.V)
+    (hsel : IsAlg1Run true T.toQuivOver sel) :
+    ∀ (n : ℕ) (v w : T.T.Q.V), Fintype.card T.T.Q.V - T.T.Q.level v = n →
+      alg1Rel true T.toQuivOver v w →
+      ∃ φ : T.T.Q.V → T.T.Q.V, φ v = w ∧
+        (∀ u, Relation.ReflTransGen (fun x y => x ∈ sel y) u v → T.f.v (φ u) = T.f.v u) ∧
+        (∀ u a, Relation.ReflTransGen (fun x y => x ∈ sel y) u v → a ∈ sel u →
+          φ a ∈ sel (φ u)) := by
+  classical
+  have hlev : ∀ x p, p ∈ T.toQuivOver.T.predV x →
+      T.toQuivOver.T.level p = T.toQuivOver.T.level x + 1 := fun x p hp => alg_p51_hlev T x p hp
+  have hlt : ∀ v, T.toQuivOver.T.level v < Fintype.card T.toQuivOver.T.V :=
+    fun v => alg_p51_level_lt _ v
+  intro n
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    intro v w hn hR
+    obtain ⟨hl, hf, hpred⟩ := (alg_p51_rel_unfold true T.toQuivOver hlev hlt v w).1 hR
+    have H : ∀ a : T.T.Q.V, ∃ (b : T.T.Q.V) (φ' : T.T.Q.V → T.T.Q.V), a ∈ sel v →
+        (b ∈ sel w ∧ φ' a = b ∧
+          (∀ u, Relation.ReflTransGen (fun x y => x ∈ sel y) u a → T.f.v (φ' u) = T.f.v u) ∧
+          (∀ u a', Relation.ReflTransGen (fun x y => x ∈ sel y) u a → a' ∈ sel u →
+            φ' a' ∈ sel (φ' u))) := by
+      intro a
+      by_cases ha : a ∈ sel v
+      · have hap := (hsel v).1 ha
+        obtain ⟨q, hq, hR1⟩ := hpred a hap
+        obtain ⟨b, hb, hR2⟩ := (hsel w).2.2 q hq
+        have hR3 := alg_p51_rel_trans true T.toQuivOver hlev hlt hR1 hR2
+        have hla := alg_p51_hlev T v a hap
+        have hv := hlt v
+        obtain ⟨φ', h1, h2, h3⟩ := ih (Fintype.card T.T.Q.V - T.T.Q.level a)
+          (by change T.T.Q.level v < Fintype.card T.T.Q.V at hv; omega) a b rfl hR3
+        exact ⟨b, φ', fun _ => ⟨hb, h1, h2, h3⟩⟩
+      · exact ⟨a, id, fun h => absurd h ha⟩
+    choose b φ' hφ' using H
+    let φ : T.T.Q.V → T.T.Q.V := fun u => if u = v then w else
+      if h : ∃ a, a ∈ sel v ∧ Relation.ReflTransGen (fun x y => x ∈ sel y) u a
+        then φ' h.choose u else u
+    have hφ1 : φ v = w := by
+      show (if v = v then w else _) = w
+      simp
+    have hφ2 : ∀ u a, a ∈ sel v → Relation.ReflTransGen (fun x y => x ∈ sel y) u a →
+        φ u = φ' a u := by
+      intro u a ha hua
+      have hne : u ≠ v := by
+        intro h
+        subst h
+        obtain ⟨m, -, hm⟩ := alg_p51_rtg_level T sel hsel hua
+        have := alg_p51_hlev T u a ((hsel u).1 ha)
+        omega
+      have hex : ∃ a, a ∈ sel v ∧ Relation.ReflTransGen (fun x y => x ∈ sel y) u a :=
+        ⟨a, ha, hua⟩
+      show (if u = v then w else if h : ∃ a, a ∈ sel v ∧
+        Relation.ReflTransGen (fun x y => x ∈ sel y) u a then φ' h.choose u else u) = φ' a u
+      simp only [if_neg hne, dif_pos hex]
+      have hc := hex.choose_spec
+      have : hex.choose = a := by
+        refine alg_p51_rtg_uniq T sel hsel hc.2 hua ?_
+        have e1 := alg_p51_hlev T v _ ((hsel v).1 hc.1)
+        have e2 := alg_p51_hlev T v _ ((hsel v).1 ha)
+        omega
+      rw [this]
+    refine ⟨φ, hφ1, ?_, ?_⟩
+    · intro u hu
+      by_cases huv : u = v
+      · subst huv
+        rw [hφ1]
+        exact (hf rfl).symm
+      · rcases Relation.ReflTransGen.cases_tail hu with h' | ⟨a, hua, hav⟩
+        · exact absurd h'.symm huv
+        · rw [hφ2 u a hav hua]
+          exact (hφ' a hav).2.2.1 u hua
+    · intro u a' hu ha'
+      by_cases huv : u = v
+      · subst huv
+        rw [hφ1, hφ2 a' a' ha' Relation.ReflTransGen.refl]
+        exact ((hφ' a' ha').2.1).symm ▸ (hφ' a' ha').1
+      · rcases Relation.ReflTransGen.cases_tail hu with h' | ⟨a, hua, hav⟩
+        · exact absurd h'.symm huv
+        · rw [hφ2 u a hav hua, hφ2 a' a hav (Relation.ReflTransGen.head ha' hua)]
+          exact (hφ' a hav).2.2.2 u a' hua ha'
+
+
 /-- Proposition 5.1 (p. 14), correctness, corrected: line 9 also checks `f_T(x) = f_T(y)`.
 Proof: the invariant of the source proof, with Propositions 4.2 and 4.3 and Theorem 4.6. -/
 theorem prop5_1 : Alg1Correct k true := by
