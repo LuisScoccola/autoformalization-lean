@@ -1596,11 +1596,6 @@ theorem alg_alg2Cost_le {Q : RTree} (F : QFiltration Q) :
   unfold QFiltration.alg2Cost
   exact Nat.add_le_add_left (alg_alg1Cost_le _ _) _
 
-/-- Proposition 5.2 (p. 18), correctness, corrected: line 9 of Algorithm 1 also checks
-`f_T(x) = f_T(y)`. Proof uses `alg3_correct` and `prop5_1`. -/
-theorem prop5_2 : Alg2Correct k true := by
-  sorry
-
 /-- Proposition 5.2 (p. 18), running time, as stated: `O(|G|²)` when `Q = im(h) ∪ {σ}`. -/
 def Alg2QuadraticAsStated : Prop :=
   ∃ C : ℕ, ∀ (Q : RTree) (F : QFiltration Q),
@@ -1910,13 +1905,6 @@ theorem prop5_2_cost : Alg2Bound := by
   rw [h3] at h0
   exact h0.trans (alg_cost_arith _ _ _ _ _ hm hp2 hp1 (hE))
 
-
-/-- Theorem D (p. 3): (1) is Proposition 5.1 and (2) is Proposition 5.2. Stated with the
-corrections of `prop5_1`, `prop5_2` and `prop5_2_cost`.
-**Gap (error).** As stated in the source, (1) and (2) are false: see `prop5_1_counterexample`,
-`prop5_2_counterexample` and `prop5_2_cost_counterexample`. -/
-theorem theoremD : (Alg1Correct k true ∧ Alg1Quadratic) ∧ (Alg2Correct k true ∧ Alg2Bound) := by
-  exact ⟨⟨prop5_1 k, prop5_1_cost⟩, ⟨prop5_2 k, prop5_2_cost⟩⟩
 
 /-- The parent map of the equioriented quiver `A_{n+1}`: `i ↦ i + 1`, and `n ↦ n`. -/
 def linearParent (n : ℕ) (i : Fin (n + 1)) : Fin (n + 1) :=

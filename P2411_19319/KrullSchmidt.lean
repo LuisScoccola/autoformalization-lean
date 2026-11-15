@@ -138,4 +138,18 @@ theorem krullSchmidt_summand {C : Type*} [Category C] [Abelian C] [HasFiniteBipr
   exact ks_induct hV n N hN (fun i => biprod.inl ≫ e.hom ≫ biproduct.π N i)
     (fun i => biproduct.ι N i ≫ e.inv ≫ biprod.fst) hs
 
+/-- Not in the source. Used for the corrected proof of `theorem4_6_local` (Theorem 4.6, p. 13).
+Let `I` be an ideal of morphisms of `C`. Assume that `𝟙 - x` is invertible for each
+endomorphism `x` in `I` of each summand `M i`. Then `𝟙 - g` is invertible for each endomorphism
+`g` of `⨁ M` whose blocks are in `I`. Proof: Schur complement and induction on `ι`. -/
+theorem isIso_one_sub_of_ideal {C : Type*} [Category C] [Preadditive C] [HasFiniteBiproducts C]
+    (I : ∀ {X Y : C}, (X ⟶ Y) → Prop) (hzero : ∀ X Y : C, I (0 : X ⟶ Y))
+    (hadd : ∀ {X Y : C} (f g : X ⟶ Y), I f → I g → I (f + g))
+    (hleft : ∀ {X Y Z : C} (f : X ⟶ Y) (g : Y ⟶ Z), I g → I (f ≫ g))
+    (hright : ∀ {X Y Z : C} (f : X ⟶ Y) (g : Y ⟶ Z), I f → I (f ≫ g))
+    {ι : Type} [Fintype ι] [DecidableEq ι] (M : ι → C)
+    (hM : ∀ i (x : M i ⟶ M i), I x → IsIso (𝟙 (M i) - x)) (g : ⨁ M ⟶ ⨁ M)
+    (hg : ∀ i j, I (biproduct.ι M i ≫ g ≫ biproduct.π M j)) : IsIso (𝟙 (⨁ M) - g) := by
+  sorry
+
 end P2411_19319

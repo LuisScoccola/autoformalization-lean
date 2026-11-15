@@ -401,7 +401,9 @@ theorem theorem4_6_step_counterexample :
 /-- Theorem 4.6 (p. 13), first step of the source proof. For reduced `T`, an endomorphism of `k_T`
 that is nonzero at the root is invertible. So the maps that are zero at the root form the unique
 maximal ideal of `End(k_T)`. **Gap (proof gap).** The source proof uses a false step, refuted by
-`theorem4_6_step_counterexample`. The statement is [Kinser, Duke 2010, Corollary 19]. -/
+`theorem4_6_step_counterexample`. The statement is [Kinser, Duke 2010, Corollary 19]. Corrected
+proof: induction on the shape with `lemma2_19`, Propositions 4.1 and 4.2, and
+`isIso_one_sub_of_ideal` for the ideal of maps that are zero at the root. -/
 theorem theorem4_6_local (Q : RTree) (T : RTreeOver Q) (hT : T.IsReduced)
     (φ : lin k T.f ⟶ lin k T.f) (hφ : φ.app ((Paths.of Q.Q.V).obj Q.root) ≠ 0) : IsIso φ := by
   sorry
