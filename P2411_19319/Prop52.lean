@@ -1,4 +1,4 @@
-import P2411_19319.Algorithms
+import P2411_19319.Prop51
 
 /-!
 # 2411.19319, Section 5: Proposition 5.2 and Theorem D

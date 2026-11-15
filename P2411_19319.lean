@@ -9,4 +9,7 @@ import P2411_19319.Transport
 import P2411_19319.Indecomposable
 import P2411_19319.MainResults
 import P2411_19319.Algorithms
+import P2411_19319.Prop51Iso
+import P2411_19319.Prop51Indec
+import P2411_19319.Prop51
 import P2411_19319.Prop52

@@ -733,10 +733,6 @@ theorem alg_p51_bridge_ex {Q : RTree} (T : RTreeOver Q) (sel : T.T.Q.V → Finse
           exact (hφ' a hav).2.2.2 u a' hua ha'
 
 
-/-- Proposition 5.1 (p. 14), correctness, corrected: line 9 also checks `f_T(x) = f_T(y)`.
-Proof: the invariant of the source proof, with Propositions 4.2 and 4.3 and Theorem 4.6. -/
-theorem prop5_1 : Alg1Correct k true := by
-  sorry
 
 /-- Proposition 5.1 (p. 14), running time: Algorithm 1 runs in `O(|T|²)`. -/
 def Alg1Quadratic : Prop :=
