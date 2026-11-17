@@ -95,7 +95,9 @@ def PaperChoice : Prop :=
 /-- Obligation of `src'` and `tgt'`: the grades of a pair of `E_v'` are in `f_V(v)`. -/
 theorem mem_fv_of_mem_Ev {v : G.V} {x : P × P} (hx : x ∈ C.Ev v) :
     x.1 ∈ G.fv v ∧ x.2 ∈ G.fv v := by
-  sorry
+  have h := C.Ev_sub v hx
+  simp only [pairs, Finset.mem_filter, Finset.mem_product] at h
+  exact h.1
 
 /-- Section 4.3 (p. 16). `E' = ⋃_v E_v' ∪ E'_edg`. -/
 abbrev E' : Type := (Σ v : G.V, {x // x ∈ C.Ev v}) ⊕ (Σ e : G.E, {p // p ∈ G.fe e})
@@ -116,11 +118,15 @@ def fe' : C.E' → P := Sum.elim (fun x => pairJoin x.2.1) (fun y => y.2.1)
 
 /-- Obligation of `toFGraph`. -/
 theorem le_src' (e : C.E') : G.fv' (C.src' e) ≤ C.fe' e := by
-  sorry
+  rcases e with x | y
+  · exact le_sup_left
+  · exact (C.q0_mem y.1 y.2.1 y.2.2).2
 
 /-- Obligation of `toFGraph`. -/
 theorem le_tgt' (e : C.E') : G.fv' (C.tgt' e) ≤ C.fe' e := by
-  sorry
+  rcases e with x | y
+  · exact le_sup_right
+  · exact (C.q1_mem y.1 y.2.1 y.2.2).2
 
 open scoped Classical in
 /-- Section 4.3 (p. 16). The 1-critical filtered graph `(V', E', ∂', f_{V'}, f_{E'})`. -/
@@ -144,7 +150,16 @@ def projVert (r : P) (x : {w : C.toFGraph.V // C.toFGraph.fv w ≤ r}) :
 theorem projVert_adj (r : P) (x y : {w : C.toFGraph.V // C.toFGraph.fv w ≤ r})
     (h : C.toFGraph.AdjAt r x y) :
     Relation.EqvGen (G.AdjAt r) (C.projVert r x) (C.projVert r y) := by
-  sorry
+  obtain ⟨e, he, h1, h2⟩ := h
+  rcases e with z | y'
+  · have a : z.1 = x.1.1 := congrArg (fun a : G.V' => a.1) h1
+    have b : z.1 = y.1.1 := congrArg (fun a : G.V' => a.1) h2
+    have : C.projVert r x = C.projVert r y := Subtype.ext (a.symm.trans b)
+    rw [this]
+    exact Relation.EqvGen.refl _
+  · have a : G.src y'.1 = x.1.1 := congrArg (fun a : G.V' => a.1) h1
+    have b : G.tgt y'.1 = y.1.1 := congrArg (fun a : G.V' => a.1) h2
+    exact Relation.EqvGen.rel _ _ ⟨y'.1, ⟨y'.2.1, y'.2.2, he⟩, a, b⟩
 
 /-- Section 4.3 (p. 16). The map `π₀(V', E', ∂', f_{V'}, f_{E'})_r → π₀(G, f)_r` induced by
 `|(v, p)| ↦ |v|`, `|(v, p, p')| ↦ |v|`, `|(e, p)| ↦ |e|`. -/
@@ -159,7 +174,7 @@ def mc1Fv (_ : Unit) : Finset ℝ := {0, 1, 2}
 
 /-- Obligation of `mc1`. -/
 theorem mc1_fv_ne (v : Unit) : (mc1Fv v).Nonempty := by
-  sorry
+  exact ⟨0, by simp [mc1Fv]⟩
 
 /-- One vertex born at `0`, `1`, and `2`, and no edges, filtered by `ℝ`. -/
 def mc1 : MGraph ℝ where
@@ -173,6 +188,44 @@ def mc1 : MGraph ℝ where
   fe_ne e := e.elim
   crit e := e.elim
 
+theorem mc1_mem (x : ℝ) : x ∈ mc1.fv () ↔ x = 0 ∨ x = 1 ∨ x = 2 := by
+  simp [mc1, mc1Fv]
+
+theorem mc1_minJoin_one : mc1.MinJoin () 1 := by
+  classical
+  constructor
+  · rw [Finset.mem_image]
+    refine ⟨(0, 1), ?_, by simp [pairJoin]⟩
+    simp [pairs, mc1_mem]
+  · intro q' hq' hle
+    rw [Finset.mem_image] at hq'
+    obtain ⟨⟨a, b⟩, hz, rfl⟩ := hq'
+    simp only [pairs, Finset.mem_filter, Finset.mem_product, mc1_mem] at hz
+    obtain ⟨⟨h1, h2⟩, h3⟩ := hz
+    unfold pairJoin at hle ⊢
+    rcases h1 with h | h | h <;> rcases h2 with h' | h' | h' <;> subst h <;> subst h' <;>
+      simp at h3 hle ⊢
+
+theorem mc1_minJoin_eq (q : ℝ) (hq : mc1.MinJoin () q) : q = 1 := by
+  classical
+  obtain ⟨hq1, hq2⟩ := hq
+  have h1 : (1 : ℝ) ∈ (mc1.pairs ()).image pairJoin := mc1_minJoin_one.1
+  rw [Finset.mem_image] at hq1
+  obtain ⟨⟨a, b⟩, hz, rfl⟩ := hq1
+  simp only [pairs, Finset.mem_filter, Finset.mem_product, mc1_mem] at hz
+  obtain ⟨⟨h1', h2'⟩, h3⟩ := hz
+  unfold pairJoin at hq2 ⊢
+  rcases h1' with h | h | h <;> rcases h2' with h' | h' | h' <;> subst h <;> subst h' <;>
+    simp at h3 ⊢
+  all_goals (exfalso; have := hq2 1 h1 (by norm_num); norm_num at this)
+
+theorem mc1_cover (S : Finset (ℝ × ℝ)) (hS : mc1.CoversMinJoins () S) :
+    ∃ z ∈ S, z.1 ⊔ z.2 = 1 := by
+  classical
+  have := hS 1 mc1_minJoin_one
+  rw [Finset.mem_image] at this
+  exact this
+
 /-- **Gap (error).** Section 4.3 (p. 16): "the 0-dimensional persistent homology of the
 1-critical filtered graph `(V', E', ∂', f_{V'}, f_{E'})` is isomorphic to that of `(G, f)`". It is
 false. In `mc1`, the joins are `0 ∨ 1 = 1` and `0 ∨ 2 = 1 ∨ 2 = 2`, so the only minimal join is
@@ -182,14 +235,115 @@ so the statement is not vacuous. `multicritical_allPairs` is a corrected form. -
 theorem multicritical_counterexample :
     (∃ C : mc1.Choice, C.PaperChoice) ∧
       ∀ C : mc1.Choice, C.PaperChoice → ¬ Function.Bijective (C.projPi0 2) := by
-  sorry
+  classical
+  have hsub : ({((0 : ℝ), (1 : ℝ))} : Finset (ℝ × ℝ)) ⊆ mc1.pairs () := by
+    intro x hx
+    rw [Finset.mem_singleton] at hx
+    subst hx
+    simp [pairs, mc1_mem]
+  have hcov1 : mc1.CoversMinJoins () {((0 : ℝ), (1 : ℝ))} := by
+    intro q hq
+    rw [mc1_minJoin_eq q hq]
+    simp [pairJoin]
+  refine ⟨?_, ?_⟩
+  · refine ⟨{ Ev := fun _ => {((0 : ℝ), (1 : ℝ))}
+              Ev_sub := fun _ => hsub
+              q0 := fun e _ => Empty.elim e
+              q1 := fun e _ => Empty.elim e
+              q0_mem := fun e => Empty.elim e
+              q1_mem := fun e => Empty.elim e }, ?_⟩
+    intro v
+    refine ⟨hcov1, fun S _ hS => ?_⟩
+    obtain ⟨z, hz, _⟩ := mc1_cover S hS
+    simpa using Finset.card_pos.mpr ⟨z, hz⟩
+  · intro C hC hbij
+    obtain ⟨z0, hz0, hj⟩ := mc1_cover _ (hC ()).1
+    have hcard := (hC ()).2 _ hsub hcov1
+    rw [Finset.card_singleton] at hcard
+    have hone := Finset.card_le_one.mp hcard
+    have hall : ∀ z ∈ C.Ev (), z.1 ⊔ z.2 = 1 := fun z hz => by
+      rw [hone z hz z0 hz0]; exact hj
+    have hadj : ∀ x y : {w : C.toFGraph.V // C.toFGraph.fv w ≤ 2},
+        C.toFGraph.AdjAt 2 x y → x.1.2.1 ≠ 2 ∧ y.1.2.1 ≠ 2 := by
+      intro x y h
+      obtain ⟨e, _, h1, h2⟩ := h
+      rcases e with z | y'
+      · have a : z.2.1.1 = x.1.2.1 := congrArg (fun a : mc1.V' => a.2.1) h1
+        have b : z.2.1.2 = y.1.2.1 := congrArg (fun a : mc1.V' => a.2.1) h2
+        have hz := hall z.2.1 z.2.2
+        have l1 : z.2.1.1 ≤ 1 := le_sup_left.trans hz.le
+        have l2 : z.2.1.2 ≤ 1 := le_sup_right.trans hz.le
+        rw [← a, ← b]
+        constructor <;> intro h <;> linarith
+      · exact y'.1.elim
+    let f : C.toFGraph.pi0 2 → Prop :=
+      Quot.lift (fun w => w.1.2.1 = 2) (fun x y h => by
+        have := hadj x y h
+        exact propext (iff_of_false this.1 this.2))
+    have h2 : (2 : ℝ) ∈ mc1.fv () := (mc1_mem 2).2 (Or.inr (Or.inr rfl))
+    have h0 : (0 : ℝ) ∈ mc1.fv () := (mc1_mem 0).2 (Or.inl rfl)
+    have hab : (Quot.mk _ ⟨⟨(), ⟨2, h2⟩⟩, le_rfl⟩ : C.toFGraph.pi0 2) =
+        Quot.mk _ ⟨⟨(), ⟨0, h0⟩⟩, (by show (0:ℝ) ≤ 2; norm_num)⟩ :=
+      hbij.1 rfl
+    have := congrArg f hab
+    simp [f] at this
+
+theorem sameVertex (C : G.Choice) (hC : ∀ v, C.Ev v = G.pairs v) (r : P) (v : G.V) (p p' : P)
+    (hp : p ∈ G.fv v) (hp' : p' ∈ G.fv v) (h1 : p ≤ r) (h2 : p' ≤ r) :
+    (Quot.mk (C.toFGraph.AdjAt r) ⟨⟨v, ⟨p, hp⟩⟩, h1⟩ : C.toFGraph.pi0 r) =
+      Quot.mk _ ⟨⟨v, ⟨p', hp'⟩⟩, h2⟩ := by
+  by_cases h : p = p'
+  · subst h; rfl
+  · apply Quot.sound
+    refine ⟨Sum.inl ⟨v, ⟨(p, p'), ?_⟩⟩, ?_, rfl, rfl⟩
+    · rw [hC]; simp [pairs, hp, hp', h]
+    · exact sup_le h1 h2
 
 /-- **Gap (error).** Corrected form of the claim of Section 4.3 (p. 16): with `E_v' = E_v''`
 (all pairs), the map `π₀(V', E', ∂', f_{V'}, f_{E'})_r → π₀(G, f)_r` is a bijection at every
 grade `r`, for every choice of `q₀` and `q₁`. -/
 theorem multicritical_allPairs (C : G.Choice) (hC : ∀ v, C.Ev v = G.pairs v) (r : P) :
     Function.Bijective (C.projPi0 r) := by
-  sorry
+  constructor
+  · classical
+    let s : {v : G.V // ∃ p ∈ G.fv v, p ≤ r} → C.toFGraph.pi0 r := fun v =>
+      Quot.mk _ ⟨⟨v.1, ⟨Classical.choose v.2, (Classical.choose_spec v.2).1⟩⟩,
+        (Classical.choose_spec v.2).2⟩
+    have hs : ∀ x y, G.AdjAt r x y → s x = s y := by
+      intro x y h
+      obtain ⟨e, ⟨p, hp, hpr⟩, hsrc, htgt⟩ := h
+      obtain ⟨x, hx⟩ := x
+      obtain ⟨y, hy⟩ := y
+      simp only at hsrc htgt
+      subst hsrc htgt
+      have l0 := C.q0_mem e p hp
+      have l1 := C.q1_mem e p hp
+      have e1 : s ⟨G.src e, hx⟩ =
+          (Quot.mk (C.toFGraph.AdjAt r) ⟨⟨G.src e, ⟨C.q0 e p, l0.1⟩⟩, l0.2.trans hpr⟩ :
+            C.toFGraph.pi0 r) :=
+        sameVertex G C hC r _ _ _ _ _ _ _
+      have e2 : (Quot.mk (C.toFGraph.AdjAt r) ⟨⟨G.src e, ⟨C.q0 e p, l0.1⟩⟩, l0.2.trans hpr⟩ :
+            C.toFGraph.pi0 r) =
+          Quot.mk _ ⟨⟨G.tgt e, ⟨C.q1 e p, l1.1⟩⟩, l1.2.trans hpr⟩ :=
+        Quot.sound ⟨Sum.inr ⟨e, ⟨p, hp⟩⟩, hpr, rfl, rfl⟩
+      have e3 : s ⟨G.tgt e, hy⟩ =
+          (Quot.mk (C.toFGraph.AdjAt r) ⟨⟨G.tgt e, ⟨C.q1 e p, l1.1⟩⟩, l1.2.trans hpr⟩ :
+            C.toFGraph.pi0 r) :=
+        sameVertex G C hC r _ _ _ _ _ _ _
+      exact e1.trans (e2.trans e3.symm)
+    have hleft : Function.LeftInverse (Quot.lift s hs) (C.projPi0 r) := by
+      intro a
+      induction a using Quot.ind with
+      | _ w =>
+        obtain ⟨⟨v, p, hp⟩, hw⟩ := w
+        exact sameVertex G C hC r _ _ _ _ _ _ _
+    exact hleft.injective
+  · intro a
+    induction a using Quot.ind with
+    | _ w =>
+      obtain ⟨v, hv⟩ := w
+      obtain ⟨p, hp, hpr⟩ := hv
+      exact ⟨Quot.mk _ ⟨⟨v, ⟨p, hp⟩⟩, hpr⟩, rfl⟩
 
 end MGraph
 
