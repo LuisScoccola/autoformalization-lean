@@ -433,6 +433,154 @@ theorem collapse_chain_map_exists {e : G.E} (he : G.Collapsible e) :
     rw [hdH]
     rfl
 
+theorem kernel_pivot_iso {A B C D Z : PMod P k} (dA : A ⟶ D) (dB : B ⟶ C)
+    (i : A ⟶ B) (p : B ⟶ A) (j : Z ⟶ B) (q : B ⟶ Z)
+    (v : C ⟶ D) (u : D ⟶ C) (t : C ⟶ Z)
+    (hip : i ≫ p = 𝟙 A) (hjp : j ≫ p = 0)
+    (hpi : p ≫ i + q ≫ j = 𝟙 B) (hcomm : p ≫ dA = dB ≫ v)
+    (hvt : v ≫ u + t ≫ j ≫ dB = 𝟙 C) (hjt : j ≫ dB ≫ t = 𝟙 Z) :
+    Nonempty (kernel dB ≅ kernel dA) := by
+  let s : A ⟶ B := i - i ≫ dB ≫ t ≫ j
+  have hsp : s ≫ p = 𝟙 A := by
+    simp [s, Preadditive.sub_comp, Category.assoc, hjp, hip]
+  have hx : (kernel.ι dA ≫ i ≫ dB) ≫ v = 0 := by
+    rw [Category.assoc, Category.assoc, ← hcomm, ← Category.assoc i p,
+      hip, Category.id_comp, kernel.condition]
+  have hxs : (kernel.ι dA ≫ i ≫ dB) =
+      (kernel.ι dA ≫ i ≫ dB) ≫ t ≫ j ≫ dB := by
+    have h := congrArg (fun f => (kernel.ι dA ≫ i ≫ dB) ≫ f) hvt
+    rw [Preadditive.comp_add, Category.comp_id, ← Category.assoc _ v u, hx,
+      zero_comp, zero_add] at h
+    exact h.symm
+  have hs : (kernel.ι dA ≫ s) ≫ dB = 0 := by
+    simp only [s, Preadditive.comp_sub, Preadditive.sub_comp, Category.assoc]
+    rw [← Category.assoc (kernel.ι dA ≫ i ≫ dB) t (j ≫ dB)] at hxs
+    simpa only [Category.assoc, sub_eq_zero] using hxs
+  let f : kernel dB ⟶ kernel dA := kernel.lift dA (kernel.ι dB ≫ p)
+    (by rw [Category.assoc, hcomm, ← Category.assoc, kernel.condition, zero_comp])
+  let g : kernel dA ⟶ kernel dB := kernel.lift dB (kernel.ι dA ≫ s) hs
+  have hq : kernel.ι dB ≫ q = -(kernel.ι dB ≫ p ≫ i ≫ dB ≫ t) := by
+    have h := congrArg (fun f => kernel.ι dB ≫ f ≫ dB ≫ t) hpi
+    simp only [Preadditive.add_comp, Preadditive.comp_add, Category.assoc,
+      hjt, Category.comp_id, Category.id_comp, kernel.condition_assoc, zero_comp] at h
+    exact eq_neg_of_add_eq_zero_right h
+  refine ⟨⟨f, g, ?_, ?_⟩⟩
+  · apply (cancel_mono (kernel.ι dB)).1
+    simp only [Category.assoc, f, g, kernel.lift_ι, kernel.lift_ι_assoc, Category.id_comp]
+    simp only [s, Preadditive.comp_sub]
+    have hhq := congrArg (fun f => f ≫ j) hq
+    simp only [Preadditive.neg_comp, Category.assoc] at hhq
+    calc
+      _ = kernel.ι dB ≫ p ≫ i + kernel.ι dB ≫ q ≫ j := by
+        rw [hhq, sub_eq_add_neg]
+      _ = kernel.ι dB ≫ (p ≫ i + q ≫ j) := by rw [Preadditive.comp_add]
+      _ = kernel.ι dB := by rw [hpi, Category.comp_id]
+  · apply (cancel_mono (kernel.ι dA)).1
+    simp [f, g, Category.assoc, hsp]
+
+set_option backward.isDefEq.respectTransparency false in
+theorem collapse_vertex_contraction {e : G.E} (he : G.Collapsible e)
+    (j : proj k (G.fe e) ⟶ G.C1 k)
+    (hj : (j.app (G.fe e)).hom (gen Unit (fun _ => G.fe e) ()) = gen G.E G.fe e)
+    (v : G.C0 k ⟶ (G.collapse he).C0 k)
+    (hv : ∀ r a (ha : G.fv a ≤ r),
+      (v.app r).hom (((G.C0 k).map (homOfLE ha)).hom (gen G.V G.fv a)) =
+        (⟨Finsupp.single (G.collapseVert he a) 1,
+          Finsupp.single_mem_supported k 1 ((G.collapse_grade he a).trans ha)⟩ :
+          ((G.collapse he).C0 k).obj r)) :
+    ∃ (u : (G.collapse he).C0 k ⟶ G.C0 k) (t : G.C0 k ⟶ proj k (G.fe e)),
+      v ≫ u + t ≫ j ≫ G.del1 k = 𝟙 _ ∧ j ≫ G.del1 k ≫ t = 𝟙 _ := by
+  classical
+  let σ : k := if G.fe e = G.fv (G.src e) then -1 else 1
+  let u : (G.collapse he).C0 k ⟶ G.C0 k :=
+    freeDesc (G.C0 k) (G.collapse he).fv (fun a => gen G.V G.fv a.1)
+  let t : G.C0 k ⟶ proj k (G.fe e) := freeDesc (proj k (G.fe e)) G.fv
+    (fun a => if h : a = G.removed e then
+      σ • ⟨Finsupp.single () 1, Finsupp.single_mem_supported k 1
+        (by change G.fe e ≤ G.fv a; rw [h, G.fv_removed he])⟩ else 0)
+  have hU : ∀ r (a : (G.collapse he).V) (ha : G.fv a.1 ≤ r),
+      (u.app r).hom (⟨Finsupp.single a 1, Finsupp.single_mem_supported k 1 ha⟩ :
+        ((G.collapse he).C0 k).obj r) =
+      (⟨Finsupp.single a.1 1, Finsupp.single_mem_supported k 1 ha⟩ : (G.C0 k).obj r) := by
+    intro r a ha
+    change (u.app r).hom ((((G.collapse he).C0 k).map (homOfLE ha)).hom
+      (gen (G.collapse he).V (G.collapse he).fv a)) = _
+    have hn := congrArg (fun f => f.hom (gen (G.collapse he).V (G.collapse he).fv a))
+      (u.naturality (homOfLE ha))
+    simp only [ModuleCat.hom_comp, LinearMap.comp_apply] at hn
+    refine hn.trans ?_
+    rw [show (u.app (G.fv a.1)).hom
+      (gen (G.collapse he).V (G.collapse he).fv a) = _ from freeDesc_gen _ _ _ a]
+    rfl
+  have hT : ∀ r a (ha : G.fv a ≤ r),
+      (t.app r).hom (((G.C0 k).map (homOfLE ha)).hom (gen G.V G.fv a)) =
+      if h : a = G.removed e then
+        σ • (⟨Finsupp.single () 1, Finsupp.single_mem_supported k 1
+          (by change G.fe e ≤ r; rw [← G.fv_removed he, ← h]; exact ha)⟩ :
+          (proj k (G.fe e)).obj r) else 0 := by
+    intro r a ha
+    rw [app_map_gen, show (t.app (G.fv a)).hom (gen G.V G.fv a) = _ from freeDesc_gen _ _ _ a]
+    split_ifs with h
+    · rw [map_smul]
+      rfl
+    · exact map_zero _
+  have hJ : ∀ r (hr : G.fe e ≤ r),
+      ((G.del1 k).app r).hom ((j.app r).hom
+        (⟨Finsupp.single () 1, Finsupp.single_mem_supported k 1 hr⟩ : (proj k (G.fe e)).obj r)) =
+      ((G.C0 k).map (homOfLE ((G.le_tgt e).trans hr))).hom (gen G.V G.fv (G.tgt e)) -
+      ((G.C0 k).map (homOfLE ((G.le_src e).trans hr))).hom (gen G.V G.fv (G.src e)) := by
+    intro r hr
+    change ((G.del1 k).app r).hom ((j.app r).hom
+      (((proj k (G.fe e)).map (homOfLE hr)).hom (gen Unit (fun _ => G.fe e) ()))) = _
+    have hn := congrArg (fun f => f.hom (gen Unit (fun _ => G.fe e) ()))
+      (j.naturality (homOfLE hr))
+    simp only [ModuleCat.hom_comp, LinearMap.comp_apply] at hn
+    have hn' := hn.trans (congrArg ((G.C1 k).map (homOfLE hr)).hom hj)
+    exact (congrArg ((G.del1 k).app r).hom hn').trans (G.del1_gen k e hr)
+  refine ⟨u, t, ?_, ?_⟩
+  · apply free_hom_ext
+    intro a
+    change (u.app _).hom ((v.app _).hom (gen G.V G.fv a)) +
+      ((G.del1 k).app _).hom ((j.app _).hom ((t.app _).hom (gen G.V G.fv a))) = gen G.V G.fv a
+    have hVa := hv (G.fv a) a le_rfl
+    change (v.app (G.fv a)).hom (gen G.V G.fv a) = _ at hVa
+    have hTa := hT (G.fv a) a le_rfl
+    change (t.app (G.fv a)).hom (gen G.V G.fv a) = _ at hTa
+    rw [hVa, hU (G.fv a) (G.collapseVert he a) (G.collapse_grade he a), hTa]
+    by_cases ha : a = G.removed e
+    · subst a
+      rw [dite_eq_left rfl, map_smul, map_smul,
+        hJ (G.fv (G.removed e)) (G.fv_removed he).ge]
+      apply Subtype.ext
+      change Finsupp.single (G.collapseVert he (G.removed e)).1 (1 : k) +
+        σ • (Finsupp.single (G.tgt e) 1 - Finsupp.single (G.src e) 1) =
+        Finsupp.single (G.removed e) 1
+      rw [G.collapseVert_removed he]
+      by_cases hs : G.fe e = G.fv (G.src e)
+      · simp only [kept, removed, σ, ite_eq_left hs, neg_one_smul]
+        abel
+      · simp only [kept, removed, σ, ite_eq_right hs, one_smul]
+        abel
+    · rw [dite_eq_right ha, map_zero, map_zero, add_zero]
+      apply Subtype.ext
+      simp [collapseVert, ha, gen]
+  · apply free_hom_ext
+    intro z
+    cases z
+    change (t.app (G.fe e)).hom (((G.del1 k).app (G.fe e)).hom
+      ((j.app (G.fe e)).hom (gen Unit (fun _ => G.fe e) ()))) = gen Unit (fun _ => G.fe e) ()
+    rw [hj]
+    have hd := G.del1_gen k e le_rfl
+    change ((G.del1 k).app (G.fe e)).hom (gen G.E G.fe e) = _ at hd
+    rw [hd, map_sub, hT, hT]
+    by_cases hs : G.fe e = G.fv (G.src e)
+    · apply Subtype.ext
+      simp [removed, σ, hs, he.1.symm, gen]
+      change -(-Finsupp.single () (1 : k)) = Finsupp.single () 1
+      exact neg_neg _
+    · apply Subtype.ext
+      simp [removed, σ, hs, he.1, gen]
+
 /-- Lemma 3.6 (p. 8). Collapsing a collapsible edge preserves `H₀` and `H₁`.
 Results used: Lemma 3.1. -/
 theorem lemma3_6 {e : G.E} (he : G.Collapsible e) :
@@ -440,9 +588,9 @@ theorem lemma3_6 {e : G.E} (he : G.Collapsible e) :
   refine ⟨G.collapse_h0_iso k he, ?_⟩
   obtain ⟨i, p, j, q, v, hip, hiq, hjp, hjq, hpi, hj, hv, hcomm⟩ :=
     G.collapse_chain_map_exists k he
-  let F : G.H1 k ⟶ (G.collapse he).H1 k :=
-    kernel.map (G.del1 k) ((G.collapse he).del1 k) p v hcomm.symm
-  sorry
+  obtain ⟨u, t, hvt, hjt⟩ := G.collapse_vertex_contraction k he j hj v hv
+  exact kernel_pivot_iso k ((G.collapse he).del1 k) (G.del1 k)
+    i p j q v u t hip hjp hpi hcomm hvt hjt
 
 /-- Lemma 3.7 (p. 8). Deleting a deletable edge `e` preserves `H₀`, and
 `H₁(G, f) ≅ H₁(G \ e, f) ⊕ P_{f(e)}`. Results used: Lemma A.2, Lemma 2.1, Lemma 3.1,
