@@ -793,6 +793,558 @@ theorem g55_isMinimal : g55.IsMinimal := by
       exact absurd (g55Fe_le_eq d e hle) hd
     · simp [g55]
 
+theorem r4_le_iff {a b : R4} : a ≤ b ↔ ∀ i, a i ≤ b i := Iff.rfl
+
+theorem le_of_join {a b c ρ : R4} (ha : a ≤ ρ) (hb : b ≤ ρ) (h : ∀ i, c i ≤ max (a i) (b i)) :
+    c ≤ ρ := r4_le_iff.2 fun i => (h i).trans (max_le (r4_le_iff.1 ha i) (r4_le_iff.1 hb i))
+
+theorem sub_val_sum {P : Type} [PartialOrder P] (k : Type) [Field k] {I J : Type} [Fintype J]
+    (g : I → P) (s : P) (f : J → (free k I g).obj s) :
+    (∑ j, f j).1 = ∑ j, (f j).1 :=
+  map_sum (Submodule.subtype (Finsupp.supported k k {i | g i ≤ s})) f Finset.univ
+
+theorem freeMap_val {P : Type} [PartialOrder P] (k : Type) [Field k] {I J : Type} [Fintype J]
+    (g : I → P) (h : J → P) (A : J → I →₀ k) (hA : ∀ j i, A j i ≠ 0 → g i ≤ h j) (s : P)
+    (l : J →₀ k) (hl : l ∈ Finsupp.supported k k {j | h j ≤ s}) :
+    (((freeMap g h A hA).app s).hom ⟨l, hl⟩).1 = ∑ j, l j • A j := by
+  have hev := Q4.eval_free k (free k I g) h (fun j => ⟨A j, freeMap_mem g h A hA j⟩) s l hl
+  refine (congrArg Subtype.val hev).trans ?_
+  refine (sub_val_sum k g s _).trans ?_
+  refine Finset.sum_congr rfl (fun j _ => ?_)
+  by_cases hj : h j ≤ s
+  · rw [Q4.descFamily_pos k (free k I g) h (fun j => ⟨A j, freeMap_mem g h A hA j⟩) s j hj]
+    rfl
+  · rw [Q4.supp_zero k h s l hl j hj, zero_smul, zero_smul]; rfl
+
+theorem freeMap_gen_val {P : Type} [PartialOrder P] (k : Type) [Field k] {I J : Type}
+    (g : I → P) (h : J → P) (A : J → I →₀ k) (hA : ∀ j i, A j i ≠ 0 → g i ≤ h j) (j : J) :
+    (((freeMap g h A hA).app (h j)).hom (gen J h j)).1 = A j :=
+  congrArg Subtype.val (freeDesc_gen (free k I g) h (fun j => ⟨A j, freeMap_mem g h A hA j⟩) j)
+
+theorem card_le_cover {P : Type} {I J : Type} [Finite J] (g : I → P) (hg : Function.Injective g)
+    (h : J → P) (hex : ∀ i, ∃ j, h j = g i) : Nat.card I ≤ Nat.card J := by
+  choose c hc using hex
+  have hinj : Function.Injective c := by
+    intro a b hab; apply hg; rw [← hc a, ← hc b, hab]
+  have : Finite I := Finite.of_injective c hinj
+  exact Nat.card_le_card_of_injective c hinj
+
+theorem isRes_of_isMinRes' {P : Type} [PartialOrder P] {k : Type} [Field k] {M : PMod P k}
+    {C : Resolution M} {n : ℕ} (h : C.IsMinRes n) : C.IsRes n :=
+  ⟨h.1, fun r => LinearMap.range_eq_top.1 (h.2.1.2.1 r), fun i hi => (h.2.2 i hi).2.1⟩
+
+theorem lb_grade {P : Type} [PartialOrder P] (k : Type) [Field k] {X : PMod P k} {J : Type}
+    [Finite J] (h : J → P) (f : free k J h ⟶ X) (N : ∀ r, Submodule k (X.obj r))
+    (hc : ∀ r, LinearMap.range (f.app r).hom = N r) (ρ : P) (φ : X.obj ρ →ₗ[k] k)
+    (hφ : ∀ (σ : P) (hσ : σ ≤ ρ), σ ≠ ρ → ∀ v ∈ N σ, φ ((X.map (homOfLE hσ)).hom v) = 0)
+    (w : X.obj ρ) (hw : w ∈ N ρ) (hφw : φ w ≠ 0) : ∃ j, h j = ρ := by
+  classical
+  by_contra hne
+  have hne' : ∀ j, h j ≠ ρ := fun j hj => hne ⟨j, hj⟩
+  have := Fintype.ofFinite J
+  rw [← hc ρ] at hw
+  obtain ⟨⟨l, hl⟩, hlw⟩ := hw
+  let y : J → (free k J h).obj ρ := fun j =>
+    if hj : h j ≤ ρ then ((free k J h).map (homOfLE hj)).hom (gen J h j) else 0
+  have hy : ∀ j i, (y j).1 i = if h j ≤ ρ then (Finsupp.single j (1 : k)) i else 0 := by
+    intro j i
+    by_cases hj : h j ≤ ρ
+    · rw [if_pos hj]
+      simp only [y, dif_pos hj]
+      rfl
+    · rw [if_neg hj]
+      simp only [y, dif_neg hj]
+      rfl
+  have hterm : ∀ j i, (l j • y j).1 i = l j * (y j).1 i := fun j i => rfl
+  have hdec : (⟨l, hl⟩ : (free k J h).obj ρ) = ∑ j, l j • y j := by
+    apply Subtype.ext
+    refine Eq.trans ?_ (sub_val_sum k h ρ (fun j => l j • y j)).symm
+    refine Finsupp.ext (fun i => ?_)
+    simp only [Finsupp.finsetSum_apply, hterm, hy]
+    rw [Finset.sum_eq_single i]
+    · by_cases hi : h i ≤ ρ
+      · simp [hi]
+      · simp [hi, Q4.supp_zero k h ρ l hl i hi]
+    · intro j _ hji
+      by_cases hj : h j ≤ ρ <;> simp [hj, Finsupp.single_apply, hji]
+    · intro hi; exact absurd (Finset.mem_univ i) hi
+  have hfy : ∀ j, φ ((f.app ρ).hom (y j)) = 0 := by
+    intro j
+    by_cases hj : h j ≤ ρ
+    · have hyj : y j = ((free k J h).map (homOfLE hj)).hom (gen J h j) := by
+        simp only [y, dif_pos hj]
+      rw [hyj]
+      have nat := congr_arg (fun ψ => ModuleCat.Hom.hom ψ (gen J h j))
+        (f.naturality (homOfLE hj))
+      simp only [ModuleCat.hom_comp, LinearMap.comp_apply] at nat
+      rw [nat]
+      refine hφ (h j) hj (hne' j) _ ?_
+      rw [← hc (h j)]
+      exact ⟨gen J h j, rfl⟩
+    · have : y j = 0 := by simp only [y, dif_neg hj]
+      rw [this, map_zero, map_zero]
+  apply hφw
+  rw [← hlw, hdec, map_sum, map_sum]
+  apply Finset.sum_eq_zero
+  intro j _
+  rw [map_smul, map_smul, hfy, smul_zero]
+
+theorem g55_del1_val (k : Type) [Field k] (ρ : R4) (l : Fin 4 →₀ k)
+    (hl : l ∈ Finsupp.supported k k {j | g55Fe j ≤ ρ}) :
+    (((g55.del1 k).app ρ).hom ⟨l, hl⟩).1 =
+      (∑ e, l e) • (Finsupp.single true (1 : k) - Finsupp.single false (1 : k)) := by
+  have := freeMap_val k g55.fv g55.fe (g55.bdry k) (g55.bdry_grade k) ρ l hl
+  refine this.trans ?_
+  rw [Finset.sum_smul]
+  refine Finset.sum_congr rfl (fun e _ => ?_)
+  rfl
+
+theorem g55_mem_ker (k : Type) [Field k] (ρ : R4) (x : (free k (Fin 4) g55Fe).obj ρ) :
+    x ∈ LinearMap.ker ((g55.del1 k).app ρ).hom ↔ ∑ e, x.1 e = 0 := by
+  obtain ⟨l, hl⟩ := x
+  show ((g55.del1 k).app ρ).hom ⟨l, hl⟩ = 0 ↔ ∑ e, l e = 0
+  constructor
+  · intro h
+    have h2 : ((∑ e, l e) • (Finsupp.single true (1 : k) - Finsupp.single false (1 : k)) :
+        Bool →₀ k) true = 0 := by
+      rw [← g55_del1_val k ρ l hl, h]; rfl
+    simpa using h2
+  · intro h
+    apply Subtype.ext
+    have h' : ∑ e, l e = 0 := h
+    rw [g55_del1_val k ρ l hl, h', zero_smul]
+    rfl
+
+theorem g55_lone (k : Type) [Field k] (e : Fin 4) (σ : R4)
+    (hσ : g55Fe e ≤ σ → ∀ d, d ≠ e → ¬ g55Fe d ≤ σ)
+    (l : Fin 4 →₀ k) (hl : l ∈ Finsupp.supported k k {j | g55Fe j ≤ σ}) (hs : ∑ d, l d = 0) :
+    l e = 0 := by
+  by_cases he : g55Fe e ≤ σ
+  · rw [Finset.sum_eq_single e] at hs
+    · exact hs
+    · intro d _ hd; exact Q4.supp_zero k g55Fe σ l hl d (hσ he d hd)
+    · intro h; exact absurd (Finset.mem_univ e) h
+  · exact Q4.supp_zero k g55Fe σ l hl e he
+
+
+theorem g55_hA1 (k : Type) [Field k] :
+    ∀ j i, ((![(Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((1) : Fin 4) (1 : k)), (Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((1) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((3) : Fin 4) (1 : k) - Finsupp.single ((0) : Fin 4) (1 : k))] : Fin 4 → Fin 4 →₀ k) : Fin 4 → Fin 4 →₀ k) j i ≠ 0 → g55Fe i ≤ (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) j := by
+  intro j i h
+  fin_cases j <;> fin_cases i <;>
+    first
+    | (exfalso; apply h; simp [Finsupp.single_apply]; done)
+    | (intro c; fin_cases c <;> norm_num [g55Fe, r4])
+
+theorem g55_hA2 (k : Type) [Field k] :
+    ∀ j i, ((fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) - Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k) : Fin 4 →₀ k)) : Unit → Fin 4 →₀ k) j i ≠ 0 → ((![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) : Fin 4 → R4) i ≤ (fun _ : Unit => r4 1 1 1 1) j := by
+  intro j i h
+  fin_cases i <;>
+    first
+    | (exfalso; apply h; simp [Finsupp.single_apply]; done)
+    | (intro c; fin_cases c <;> norm_num [r4])
+
+
+theorem g55_H1 : ∀ σ : R4, σ ≤ (r4 0 1 1 1) → ∀ d : Fin 4, d ≠ (0 : Fin 4) → g55Fe 0 ≤ σ →
+    g55Fe d ≤ σ → σ = (r4 0 1 1 1) := by
+  intro σ h1 d hd h2 h3
+  have a : ∀ i, σ i ≤ (r4 0 1 1 1) i := h1
+  have b : ∀ i, g55Fe 0 i ≤ σ i := h2
+  have c : ∀ i, g55Fe d i ≤ σ i := h3
+  have a0 := a 0; have a1 := a 1; have a2 := a 2; have a3 := a 3
+  have b0 := b 0; have b1 := b 1; have b2 := b 2; have b3 := b 3
+  have c0 := c 0; have c1 := c 1; have c2 := c 2; have c3 := c 3
+  fin_cases d
+  all_goals
+    first
+    | exact absurd rfl hd
+    | (simp [g55Fe, r4] at a0 a1 a2 a3 b0 b1 b2 b3 c0 c1 c2 c3; done)
+    | (simp [g55Fe, r4] at a0 a1 a2 a3 b0 b1 b2 b3 c0 c1 c2 c3
+       first | (exfalso; linarith) | (funext i; fin_cases i <;> simp [r4] <;> linarith))
+
+theorem g55_H2 : ∀ σ : R4, σ ≤ (r4 1 0 1 1) → ∀ d : Fin 4, d ≠ (0 : Fin 4) → g55Fe 0 ≤ σ →
+    g55Fe d ≤ σ → σ = (r4 1 0 1 1) := by
+  intro σ h1 d hd h2 h3
+  have a : ∀ i, σ i ≤ (r4 1 0 1 1) i := h1
+  have b : ∀ i, g55Fe 0 i ≤ σ i := h2
+  have c : ∀ i, g55Fe d i ≤ σ i := h3
+  have a0 := a 0; have a1 := a 1; have a2 := a 2; have a3 := a 3
+  have b0 := b 0; have b1 := b 1; have b2 := b 2; have b3 := b 3
+  have c0 := c 0; have c1 := c 1; have c2 := c 2; have c3 := c 3
+  fin_cases d
+  all_goals
+    first
+    | exact absurd rfl hd
+    | (simp [g55Fe, r4] at a0 a1 a2 a3 b0 b1 b2 b3 c0 c1 c2 c3; done)
+    | (simp [g55Fe, r4] at a0 a1 a2 a3 b0 b1 b2 b3 c0 c1 c2 c3
+       first | (exfalso; linarith) | (funext i; fin_cases i <;> simp [r4] <;> linarith))
+
+theorem g55_H3 : ∀ σ : R4, σ ≤ (r4 1 1 0 1) → ∀ d : Fin 4, d ≠ (1 : Fin 4) → g55Fe 1 ≤ σ →
+    g55Fe d ≤ σ → σ = (r4 1 1 0 1) := by
+  intro σ h1 d hd h2 h3
+  have a : ∀ i, σ i ≤ (r4 1 1 0 1) i := h1
+  have b : ∀ i, g55Fe 1 i ≤ σ i := h2
+  have c : ∀ i, g55Fe d i ≤ σ i := h3
+  have a0 := a 0; have a1 := a 1; have a2 := a 2; have a3 := a 3
+  have b0 := b 0; have b1 := b 1; have b2 := b 2; have b3 := b 3
+  have c0 := c 0; have c1 := c 1; have c2 := c 2; have c3 := c 3
+  fin_cases d
+  all_goals
+    first
+    | exact absurd rfl hd
+    | (simp [g55Fe, r4] at a0 a1 a2 a3 b0 b1 b2 b3 c0 c1 c2 c3; done)
+    | (simp [g55Fe, r4] at a0 a1 a2 a3 b0 b1 b2 b3 c0 c1 c2 c3
+       first | (exfalso; linarith) | (funext i; fin_cases i <;> simp [r4] <;> linarith))
+
+theorem g55_H4 : ∀ σ : R4, σ ≤ (r4 1 1 1 1) → ∀ d : Fin 4, d ≠ (3 : Fin 4) → g55Fe 3 ≤ σ →
+    g55Fe d ≤ σ → σ = (r4 1 1 1 1) := by
+  intro σ h1 d hd h2 h3
+  have a : ∀ i, σ i ≤ (r4 1 1 1 1) i := h1
+  have b : ∀ i, g55Fe 3 i ≤ σ i := h2
+  have c : ∀ i, g55Fe d i ≤ σ i := h3
+  have a0 := a 0; have a1 := a 1; have a2 := a 2; have a3 := a 3
+  have b0 := b 0; have b1 := b 1; have b2 := b 2; have b3 := b 3
+  have c0 := c 0; have c1 := c 1; have c2 := c 2; have c3 := c 3
+  fin_cases d
+  all_goals
+    first
+    | exact absurd rfl hd
+    | (simp [g55Fe, r4] at a0 a1 a2 a3 b0 b1 b2 b3 c0 c1 c2 c3; done)
+    | (simp [g55Fe, r4] at a0 a1 a2 a3 b0 b1 b2 b3 c0 c1 c2 c3
+       first | (exfalso; linarith) | (funext i; fin_cases i <;> simp [r4] <;> linarith))
+
+theorem g55_us (ρ : R4) (h3 : g55Fe 3 ≤ ρ) (h1 : g55Fe 1 ≤ ρ) : g55Fe 0 ≤ ρ := by
+  have a0 := h3 0; have a1 := h3 1; have a2 := h3 2; have a3 := h3 3
+  have b0 := h1 0; have b1 := h1 1; have b2 := h1 2; have b3 := h1 3
+  simp [g55Fe, r4] at a0 a1 a2 a3 b0 b1 b2 b3
+  intro i
+  fin_cases i <;> simp [g55Fe, r4] <;> linarith
+
+theorem g55_ut (ρ : R4) (h3 : g55Fe 3 ≤ ρ) (h1 : g55Fe 2 ≤ ρ) : g55Fe 0 ≤ ρ := by
+  have a0 := h3 0; have a1 := h3 1; have a2 := h3 2; have a3 := h3 3
+  have b0 := h1 0; have b1 := h1 1; have b2 := h1 2; have b3 := h1 3
+  simp [g55Fe, r4] at a0 a1 a2 a3 b0 b1 b2 b3
+  intro i
+  fin_cases i <;> simp [g55Fe, r4] <;> linarith
+
+theorem g55_gen0 (ρ : R4) (h1 : g55Fe 0 ≤ ρ) (h2 : g55Fe 1 ≤ ρ) : r4 0 1 1 1 ≤ ρ := by
+  have a0 := h1 0; have a1 := h1 1; have a2 := h1 2; have a3 := h1 3
+  have b0 := h2 0; have b1 := h2 1; have b2 := h2 2; have b3 := h2 3
+  simp [g55Fe, r4] at a0 a1 a2 a3 b0 b1 b2 b3
+  intro i
+  fin_cases i <;> simp [r4] <;> linarith
+
+theorem g55_gen1 (ρ : R4) (h1 : g55Fe 0 ≤ ρ) (h2 : g55Fe 2 ≤ ρ) : r4 1 0 1 1 ≤ ρ := by
+  have a0 := h1 0; have a1 := h1 1; have a2 := h1 2; have a3 := h1 3
+  have b0 := h2 0; have b1 := h2 1; have b2 := h2 2; have b3 := h2 3
+  simp [g55Fe, r4] at a0 a1 a2 a3 b0 b1 b2 b3
+  intro i
+  fin_cases i <;> simp [r4] <;> linarith
+
+theorem g55_gen2 (ρ : R4) (h1 : g55Fe 1 ≤ ρ) (h2 : g55Fe 2 ≤ ρ) : r4 1 1 0 1 ≤ ρ := by
+  have a0 := h1 0; have a1 := h1 1; have a2 := h1 2; have a3 := h1 3
+  have b0 := h2 0; have b1 := h2 1; have b2 := h2 2; have b3 := h2 3
+  simp [g55Fe, r4] at a0 a1 a2 a3 b0 b1 b2 b3
+  intro i
+  fin_cases i <;> simp [r4] <;> linarith
+
+theorem g55_gen3 (ρ : R4) (h1 : g55Fe 3 ≤ ρ) (h2 : g55Fe 0 ≤ ρ) : r4 1 1 1 1 ≤ ρ := by
+  have a0 := h1 0; have a1 := h1 1; have a2 := h1 2; have a3 := h1 3
+  have b0 := h2 0; have b1 := h2 1; have b2 := h2 2; have b3 := h2 3
+  simp [g55Fe, r4] at a0 a1 a2 a3 b0 b1 b2 b3
+  intro i
+  fin_cases i <;> simp [r4] <;> linarith
+
+theorem g55_j01 (ρ : R4) (h1 : r4 0 1 1 1 ≤ ρ) (h2 : r4 1 0 1 1 ≤ ρ) : r4 1 1 1 1 ≤ ρ := by
+  have a0 := h1 0; have a1 := h1 1; have a2 := h1 2; have a3 := h1 3
+  have b0 := h2 0; have b1 := h2 1; have b2 := h2 2; have b3 := h2 3
+  simp [r4] at a0 a1 a2 a3 b0 b1 b2 b3
+  intro i
+  fin_cases i <;> simp [r4] <;> linarith
+
+theorem fiberCard_eq_sum {P : Type} {I : Type} [Fintype I] (g : I → P) (r : P) :
+    fiberCard g r = ∑ i, delta (g i) r := by
+  classical
+  unfold fiberCard delta
+  rw [Nat.card_eq_fintype_card, Fintype.card_subtype, Finset.card_filter]
+  refine Finset.sum_congr rfl (fun i _ => ?_)
+  by_cases h : g i = r
+  · simp [h]
+  · simp [h, Ne.symm h]
+
+theorem g55_cov1 (k : Type) [Field k] (ρ : R4) :
+    LinearMap.range ((freeMap g55Fe (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (![(Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((1) : Fin 4) (1 : k)), (Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((1) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((3) : Fin 4) (1 : k) - Finsupp.single ((0) : Fin 4) (1 : k))] : Fin 4 → Fin 4 →₀ k) (g55_hA1 k)).app ρ).hom = LinearMap.ker ((g55.del1 k).app ρ).hom := by
+  ext x
+  refine Iff.trans ?_ (g55_mem_ker k ρ x).symm
+  obtain ⟨l, hl⟩ := x
+  constructor
+  · rintro ⟨⟨m, hm⟩, hmx⟩
+    have h1 := congrArg Subtype.val hmx
+    rw [freeMap_val k g55Fe (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (![(Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((1) : Fin 4) (1 : k)), (Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((1) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((3) : Fin 4) (1 : k) - Finsupp.single ((0) : Fin 4) (1 : k))] : Fin 4 → Fin 4 →₀ k) (g55_hA1 k) ρ m hm] at h1
+    have hl' : l = ∑ j, m j • ((![(Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((1) : Fin 4) (1 : k)), (Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((1) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((3) : Fin 4) (1 : k) - Finsupp.single ((0) : Fin 4) (1 : k))] : Fin 4 → Fin 4 →₀ k) : Fin 4 → Fin 4 →₀ k) j := h1.symm
+    show ∑ e, l e = 0
+    rw [hl']
+    simp [Fin.sum_univ_four, Finsupp.finsetSum_apply, Finsupp.single_apply] <;> ring1
+  · intro hs
+    have hs' : l 0 + l 1 + l 2 + l 3 = 0 := by simpa [Fin.sum_univ_four] using hs
+    have hl0 : ∀ j, ¬ g55Fe j ≤ ρ → l j = 0 := fun j hj => Q4.supp_zero k g55Fe ρ l hl j hj
+    by_cases hr : g55Fe 0 ≤ ρ
+    · let m : Fin 4 →₀ k := Finsupp.single 0 (-l 1) + Finsupp.single 1 (-l 2) + Finsupp.single 3 (l 3)
+      have hm : m ∈ Finsupp.supported k k {j | ((![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) : Fin 4 → R4) j ≤ ρ} := by
+        refine (Finsupp.mem_supported' k _).2 (fun x hx => ?_)
+        have hx' : ¬ (((![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) : Fin 4 → R4) x ≤ ρ) := hx
+        fin_cases x
+        · have : l 1 = 0 := hl0 1 (fun h1 => hx' (g55_gen0 ρ hr h1))
+          simp [m, Finsupp.single_apply, this]
+        · have : l 2 = 0 := hl0 2 (fun h1 => hx' (g55_gen1 ρ hr h1))
+          simp [m, Finsupp.single_apply, this]
+        · simp [m, Finsupp.single_apply]
+        · have : l 3 = 0 := hl0 3 (fun h1 => hx' (g55_gen3 ρ h1 hr))
+          simp [m, Finsupp.single_apply, this]
+      refine ⟨⟨m, hm⟩, Subtype.ext ?_⟩
+      show ((((freeMap g55Fe (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (![(Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((1) : Fin 4) (1 : k)), (Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((1) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((3) : Fin 4) (1 : k) - Finsupp.single ((0) : Fin 4) (1 : k))] : Fin 4 → Fin 4 →₀ k) (g55_hA1 k))).app ρ).hom ⟨m, hm⟩).1 = l
+      rw [freeMap_val k g55Fe (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (![(Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((1) : Fin 4) (1 : k)), (Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((1) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((3) : Fin 4) (1 : k) - Finsupp.single ((0) : Fin 4) (1 : k))] : Fin 4 → Fin 4 →₀ k) (g55_hA1 k) ρ m hm]
+      refine Finsupp.ext (fun e => ?_)
+      fin_cases e <;> simp [m, Fin.sum_univ_four, Finsupp.finsetSum_apply, Finsupp.single_apply] <;>
+        first | ring1 | linear_combination hs' | linear_combination (-1 : k) * hs'
+    · by_cases hs1 : g55Fe 1 ≤ ρ
+      · have h0 : l 0 = 0 := hl0 0 hr
+        have h3 : l 3 = 0 := hl0 3 (fun h3 => hr (g55_us ρ h3 hs1))
+        let m : Fin 4 →₀ k := Finsupp.single 2 (-l 2)
+        have hm : m ∈ Finsupp.supported k k {j | ((![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) : Fin 4 → R4) j ≤ ρ} := by
+          refine (Finsupp.mem_supported' k _).2 (fun x hx => ?_)
+          have hx' : ¬ (((![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) : Fin 4 → R4) x ≤ ρ) := hx
+          fin_cases x
+          · simp [m, Finsupp.single_apply]
+          · simp [m, Finsupp.single_apply]
+          · have : l 2 = 0 := hl0 2 (fun h1 => hx' (g55_gen2 ρ hs1 h1))
+            simp [m, Finsupp.single_apply, this]
+          · simp [m, Finsupp.single_apply]
+        refine ⟨⟨m, hm⟩, Subtype.ext ?_⟩
+        show ((((freeMap g55Fe (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (![(Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((1) : Fin 4) (1 : k)), (Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((1) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((3) : Fin 4) (1 : k) - Finsupp.single ((0) : Fin 4) (1 : k))] : Fin 4 → Fin 4 →₀ k) (g55_hA1 k))).app ρ).hom ⟨m, hm⟩).1 = l
+        rw [freeMap_val k g55Fe (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (![(Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((1) : Fin 4) (1 : k)), (Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((1) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((3) : Fin 4) (1 : k) - Finsupp.single ((0) : Fin 4) (1 : k))] : Fin 4 → Fin 4 →₀ k) (g55_hA1 k) ρ m hm]
+        simp [h0, h3] at hs'
+        refine Finsupp.ext (fun e => ?_)
+        fin_cases e <;> simp [m, Fin.sum_univ_four, Finsupp.finsetSum_apply, Finsupp.single_apply, h0, h3] <;>
+          first | ring1 | linear_combination hs' | linear_combination (-1 : k) * hs'
+      · have h0 : l 0 = 0 := hl0 0 hr
+        have h1 : l 1 = 0 := hl0 1 hs1
+        have h2 : l 2 = 0 ∧ l 3 = 0 := by
+          by_cases ht : g55Fe 2 ≤ ρ
+          · have h3 : l 3 = 0 := hl0 3 (fun h3 => hr (g55_ut ρ h3 ht))
+            refine ⟨?_, h3⟩
+            simp [h0, h1, h3] at hs'
+            exact hs'
+          · have h2 : l 2 = 0 := hl0 2 ht
+            refine ⟨h2, ?_⟩
+            simp [h0, h1, h2] at hs'
+            exact hs'
+        have hz : l = 0 := Finsupp.ext (fun e => by fin_cases e <;> simp [h0, h1, h2.1, h2.2])
+        refine ⟨0, ?_⟩
+        rw [map_zero]
+        exact Subtype.ext hz.symm
+
+theorem g55_cov2 (k : Type) [Field k] (ρ : R4) :
+    LinearMap.range ((freeMap (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (fun _ : Unit => r4 1 1 1 1) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) - Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k) : Fin 4 →₀ k)) (g55_hA2 k)).app ρ).hom = LinearMap.ker ((freeMap g55Fe (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (![(Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((1) : Fin 4) (1 : k)), (Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((1) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((3) : Fin 4) (1 : k) - Finsupp.single ((0) : Fin 4) (1 : k))] : Fin 4 → Fin 4 →₀ k) (g55_hA1 k)).app ρ).hom := by
+  ext x
+  obtain ⟨m, hm⟩ := x
+  constructor
+  · rintro ⟨⟨l, hl⟩, hlx⟩
+    have h1 := congrArg Subtype.val hlx
+    rw [freeMap_val k (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (fun _ : Unit => r4 1 1 1 1) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) - Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k) : Fin 4 →₀ k)) (g55_hA2 k) ρ l hl] at h1
+    have hmv : m = l () • (Finsupp.single (0 : Fin 4) (1 : k) - Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k)) := by
+      have := h1.symm
+      rw [Fintype.sum_unique] at this
+      exact this
+    refine LinearMap.mem_ker.2 (Subtype.ext ?_)
+    show ((((freeMap g55Fe (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (![(Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((1) : Fin 4) (1 : k)), (Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((1) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((3) : Fin 4) (1 : k) - Finsupp.single ((0) : Fin 4) (1 : k))] : Fin 4 → Fin 4 →₀ k) (g55_hA1 k))).app ρ).hom ⟨m, hm⟩).1 = 0
+    rw [freeMap_val k g55Fe (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (![(Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((1) : Fin 4) (1 : k)), (Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((1) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((3) : Fin 4) (1 : k) - Finsupp.single ((0) : Fin 4) (1 : k))] : Fin 4 → Fin 4 →₀ k) (g55_hA1 k) ρ m hm, hmv]
+    refine Finsupp.ext (fun e => ?_)
+    fin_cases e <;> simp [Fin.sum_univ_four, Finsupp.finsetSum_apply, Finsupp.single_apply] <;> ring1
+  · intro hk
+    have hk0 : (((freeMap g55Fe (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (![(Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((1) : Fin 4) (1 : k)), (Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((1) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((3) : Fin 4) (1 : k) - Finsupp.single ((0) : Fin 4) (1 : k))] : Fin 4 → Fin 4 →₀ k) (g55_hA1 k))).app ρ).hom ⟨m, hm⟩ = 0 := hk
+    have hk1 : ((((freeMap g55Fe (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (![(Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((1) : Fin 4) (1 : k)), (Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((1) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((3) : Fin 4) (1 : k) - Finsupp.single ((0) : Fin 4) (1 : k))] : Fin 4 → Fin 4 →₀ k) (g55_hA1 k))).app ρ).hom ⟨m, hm⟩).1 = 0 := congrArg Subtype.val hk0
+    rw [freeMap_val k g55Fe (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (![(Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((1) : Fin 4) (1 : k)), (Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((1) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((3) : Fin 4) (1 : k) - Finsupp.single ((0) : Fin 4) (1 : k))] : Fin 4 → Fin 4 →₀ k) (g55_hA1 k) ρ m hm] at hk1
+    have c0 := DFunLike.congr_fun hk1 0
+    have c1 := DFunLike.congr_fun hk1 1
+    have c2 := DFunLike.congr_fun hk1 2
+    have c3 := DFunLike.congr_fun hk1 3
+    simp [Fin.sum_univ_four, Finsupp.finsetSum_apply, Finsupp.single_apply] at c0 c1 c2 c3
+    have e3 : m 3 = 0 := by linear_combination c3
+    have e2 : m 2 = m 0 := by linear_combination c1
+    have e1 : m 1 = - m 0 := by linear_combination -c2 - c1
+    have hm0 : ∀ j, ¬ ((![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) : Fin 4 → R4) j ≤ ρ → m j = 0 := fun j hj => Q4.supp_zero k _ ρ m hm j hj
+    have hl : (Finsupp.single () (m 0) : Unit →₀ k) ∈ Finsupp.supported k k {j | ((fun _ : Unit => r4 1 1 1 1) : Unit → R4) j ≤ ρ} := by
+      refine (Finsupp.mem_supported' k _).2 (fun x hx => ?_)
+      have hx' : ¬ (r4 1 1 1 1 ≤ ρ) := hx
+      by_cases h0 : m 0 = 0
+      · simp [h0]
+      · exfalso
+        have a0 : ((![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) : Fin 4 → R4) 0 ≤ ρ := by
+          by_contra h; exact h0 (hm0 0 h)
+        have a1 : ((![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) : Fin 4 → R4) 1 ≤ ρ := by
+          by_contra h
+          have := hm0 1 h
+          rw [e1] at this
+          exact h0 (by linear_combination -this)
+        exact hx' (g55_j01 ρ a0 a1)
+    refine ⟨⟨Finsupp.single () (m 0), hl⟩, Subtype.ext ?_⟩
+    show ((((freeMap (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (fun _ : Unit => r4 1 1 1 1) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) - Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k) : Fin 4 →₀ k)) (g55_hA2 k))).app ρ).hom ⟨Finsupp.single () (m 0), hl⟩).1 = m
+    rw [freeMap_val k (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (fun _ : Unit => r4 1 1 1 1) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) - Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k) : Fin 4 →₀ k)) (g55_hA2 k) ρ _ hl]
+    refine Finsupp.ext (fun e => ?_)
+    fin_cases e <;> simp [Fin.sum_univ_four, Finsupp.finsetSum_apply, Finsupp.single_apply, e3, e2, e1]
+
+
+theorem g55_inj2 : Function.Injective ((![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) : Fin 4 → R4) := by
+  intro i j hij
+  have h' : ∀ c, ((![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) : Fin 4 → R4) i c = ((![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) : Fin 4 → R4) j c := fun c => congrFun hij c
+  have h0 := h' 0
+  have h1 := h' 1
+  have h2 := h' 2
+  fin_cases i <;> fin_cases j <;>
+    first
+    | rfl
+    | (exfalso; revert h0 h1 h2; norm_num [r4])
+
+theorem g55_lb (k : Type) [Field k] {J : Type} [Finite J] (h : J → R4)
+    (f' : free k J h ⟶ g55.C1 k)
+    (hc : ∀ r, LinearMap.range (f'.app r).hom = LinearMap.ker ((g55.del1 k).app r).hom)
+    (ρ : R4) (e e' : Fin 4) (hee : e ≠ e') (he : g55Fe e ≤ ρ) (he' : g55Fe e' ≤ ρ)
+    (H : ∀ σ : R4, σ ≤ ρ → ∀ d : Fin 4, d ≠ e → g55Fe e ≤ σ → g55Fe d ≤ σ → σ = ρ) :
+    ∃ j, h j = ρ := by
+  let φ : (g55.C1 k).obj ρ →ₗ[k] k :=
+    (Finsupp.lapply e).comp (Submodule.subtype (Finsupp.supported k k {i | g55Fe i ≤ ρ}))
+  have hφ : ∀ (σ : R4) (hσ : σ ≤ ρ), σ ≠ ρ → ∀ v ∈ LinearMap.ker ((g55.del1 k).app σ).hom,
+      φ (((g55.C1 k).map (homOfLE hσ)).hom v) = 0 := by
+    intro σ hσ hne v hv
+    obtain ⟨l, hl⟩ := v
+    have hs : ∑ d, l d = 0 := (g55_mem_ker k σ ⟨l, hl⟩).1 hv
+    exact g55_lone k e σ (fun hs' d hd hds => hne (H σ hσ d hd hs' hds)) l hl hs
+  have hmem : (Finsupp.single e (1 : k) - Finsupp.single e' (1 : k) : Fin 4 →₀ k) ∈
+      Finsupp.supported k k {i | g55Fe i ≤ ρ} := by
+    refine (Finsupp.mem_supported' k _).2 (fun x hx => ?_)
+    have hxe : x ≠ e := by rintro rfl; exact hx he
+    have hxe' : x ≠ e' := by rintro rfl; exact hx he'
+    simp [Finsupp.single_apply, hxe.symm, hxe'.symm]
+  refine lb_grade k h f' (fun r => LinearMap.ker ((g55.del1 k).app r).hom) hc ρ φ hφ
+    ⟨_, hmem⟩ ?_ ?_
+  · refine (g55_mem_ker k ρ ⟨_, hmem⟩).2 ?_
+    show ∑ x, ((Finsupp.single e (1 : k) - Finsupp.single e' (1 : k) : Fin 4 →₀ k) x) = 0
+    simp [Finset.sum_sub_distrib, Finsupp.single_apply]
+  · show ((Finsupp.single e (1 : k) - Finsupp.single e' (1 : k) : Fin 4 →₀ k)) e ≠ 0
+    simp [Finsupp.single_apply, hee.symm]
+
+theorem g55_lb2 (k : Type) [Field k] {J : Type} [Finite J] (h : J → R4)
+    (f' : free k J h ⟶ free k (Fin 4) (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4))
+    (hc : ∀ r, LinearMap.range (f'.app r).hom = LinearMap.ker ((freeMap g55Fe (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (![(Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((1) : Fin 4) (1 : k)), (Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((1) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((3) : Fin 4) (1 : k) - Finsupp.single ((0) : Fin 4) (1 : k))] : Fin 4 → Fin 4 →₀ k) (g55_hA1 k)).app r).hom) :
+    ∃ j, h j = r4 1 1 1 1 := by
+  let φ : (free k (Fin 4) (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4)).obj (r4 1 1 1 1) →ₗ[k] k :=
+    (Finsupp.lapply (0 : Fin 4)).comp
+      (Submodule.subtype (Finsupp.supported k k {i | ((![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) : Fin 4 → R4) i ≤ r4 1 1 1 1}))
+  have hφ : ∀ (σ : R4) (hσ : σ ≤ r4 1 1 1 1), σ ≠ r4 1 1 1 1 →
+      ∀ v ∈ LinearMap.ker ((freeMap g55Fe (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (![(Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((1) : Fin 4) (1 : k)), (Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((1) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((3) : Fin 4) (1 : k) - Finsupp.single ((0) : Fin 4) (1 : k))] : Fin 4 → Fin 4 →₀ k) (g55_hA1 k)).app σ).hom,
+      φ (((free k (Fin 4) (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4)).map (homOfLE hσ)).hom v) = 0 := by
+    intro σ hσ hne v hv
+    obtain ⟨m, hm⟩ := v
+    have hk0 : ((freeMap g55Fe (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (![(Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((1) : Fin 4) (1 : k)), (Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((1) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((3) : Fin 4) (1 : k) - Finsupp.single ((0) : Fin 4) (1 : k))] : Fin 4 → Fin 4 →₀ k) (g55_hA1 k)).app σ).hom ⟨m, hm⟩ = 0 := hv
+    have hk1 : (((freeMap g55Fe (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (![(Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((1) : Fin 4) (1 : k)), (Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((1) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((3) : Fin 4) (1 : k) - Finsupp.single ((0) : Fin 4) (1 : k))] : Fin 4 → Fin 4 →₀ k) (g55_hA1 k)).app σ).hom ⟨m, hm⟩).1 = 0 := congrArg Subtype.val hk0
+    rw [freeMap_val k g55Fe (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (![(Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((1) : Fin 4) (1 : k)), (Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((1) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((3) : Fin 4) (1 : k) - Finsupp.single ((0) : Fin 4) (1 : k))] : Fin 4 → Fin 4 →₀ k) (g55_hA1 k) σ m hm] at hk1
+    have c0 := DFunLike.congr_fun hk1 0
+    have c1 := DFunLike.congr_fun hk1 1
+    have c2 := DFunLike.congr_fun hk1 2
+    have c3 := DFunLike.congr_fun hk1 3
+    simp [Fin.sum_univ_four, Finsupp.finsetSum_apply, Finsupp.single_apply] at c0 c1 c2 c3
+    have e1 : m 1 = - m 0 := by linear_combination -c2 - c1
+    have hm0 : ∀ j, ¬ ((![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) : Fin 4 → R4) j ≤ σ → m j = 0 :=
+      fun j hj => Q4.supp_zero k _ σ m hm j hj
+    show m 0 = 0
+    by_contra h0
+    have a0 : ((![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) : Fin 4 → R4) 0 ≤ σ := by
+      by_contra hh; exact h0 (hm0 0 hh)
+    have a1 : ((![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) : Fin 4 → R4) 1 ≤ σ := by
+      by_contra hh
+      have := hm0 1 hh
+      rw [e1] at this
+      exact h0 (by linear_combination -this)
+    exact hne (le_antisymm hσ (g55_j01 σ a0 a1))
+  have hl1 : (Finsupp.single () (1 : k) : Unit →₀ k) ∈
+      Finsupp.supported k k {j | ((fun _ : Unit => r4 1 1 1 1) : Unit → R4) j ≤ r4 1 1 1 1} :=
+    Finsupp.single_mem_supported k 1 (show ((fun _ : Unit => r4 1 1 1 1) : Unit → R4) () ≤ r4 1 1 1 1 from le_rfl)
+  have hw : ((freeMap (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (fun _ : Unit => r4 1 1 1 1) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) - Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k) : Fin 4 →₀ k)) (g55_hA2 k)).app (r4 1 1 1 1)).hom ⟨Finsupp.single () (1 : k), hl1⟩ ∈
+      LinearMap.ker ((freeMap g55Fe (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (![(Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((1) : Fin 4) (1 : k)), (Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((1) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((3) : Fin 4) (1 : k) - Finsupp.single ((0) : Fin 4) (1 : k))] : Fin 4 → Fin 4 →₀ k) (g55_hA1 k)).app (r4 1 1 1 1)).hom := by
+    have := LinearMap.mem_range_self ((freeMap (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (fun _ : Unit => r4 1 1 1 1) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) - Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k) : Fin 4 →₀ k)) (g55_hA2 k)).app (r4 1 1 1 1)).hom ⟨Finsupp.single () (1 : k), hl1⟩
+    rw [g55_cov2 k] at this
+    exact this
+  have hwv := freeMap_val k (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (fun _ : Unit => r4 1 1 1 1) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) - Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k) : Fin 4 →₀ k)) (g55_hA2 k) (r4 1 1 1 1) (Finsupp.single () (1 : k)) hl1
+  refine lb_grade k h f' (fun r => LinearMap.ker ((freeMap g55Fe (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (![(Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((1) : Fin 4) (1 : k)), (Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((1) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((3) : Fin 4) (1 : k) - Finsupp.single ((0) : Fin 4) (1 : k))] : Fin 4 → Fin 4 →₀ k) (g55_hA1 k)).app r).hom) hc (r4 1 1 1 1) φ hφ _ hw ?_
+  show ((((freeMap (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (fun _ : Unit => r4 1 1 1 1) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) - Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k) : Fin 4 →₀ k)) (g55_hA2 k)).app (r4 1 1 1 1)).hom ⟨Finsupp.single () (1 : k), hl1⟩).1) 0 ≠ 0
+  rw [hwv]
+  simp [Finsupp.single_apply]
+
+theorem g55_res (k : Type) [Field k] : ∃ C : Resolution (g55.H0 k), C.IsMinRes 3 ∧
+    fiberCard (C.g 2) = (fun r => delta (r4 0 1 1 1) r + delta (r4 1 0 1 1) r +
+      delta (r4 1 1 0 1) r + delta (r4 1 1 1 1) r) ∧
+    fiberCard (C.g 3) = delta (r4 1 1 1 1) := by
+  have hmin := FGraph.theorem3_8_2 k g55 g55_isMinimal
+  refine ⟨{ I := fun i => match i with
+              | 0 => Bool | 1 => Fin 4 | 2 => Fin 4 | 3 => Unit | _ + 4 => PEmpty,
+            g := fun i => match i with
+              | 0 => g55.fv | 1 => g55Fe | 2 => (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) | 3 => (fun _ : Unit => r4 1 1 1 1)
+              | _ + 4 => fun x => PEmpty.elim x,
+            ε := cokernel.π (g55.del1 k),
+            d := fun i => match i with
+              | 0 => g55.del1 k | 1 => (freeMap g55Fe (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (![(Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((1) : Fin 4) (1 : k)), (Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((1) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((3) : Fin 4) (1 : k) - Finsupp.single ((0) : Fin 4) (1 : k))] : Fin 4 → Fin 4 →₀ k) (g55_hA1 k)) | 2 => (freeMap (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (fun _ : Unit => r4 1 1 1 1) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) - Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k) : Fin 4 →₀ k)) (g55_hA2 k)) | _ + 3 => 0 }, ?_, ?_, ?_⟩
+  · refine ⟨?_, hmin.1.2.1, ?_⟩
+    · intro i hi
+      interval_cases i
+      · exact (inferInstance : Finite Bool)
+      · exact (inferInstance : Finite (Fin 4))
+      · exact (inferInstance : Finite (Fin 4))
+      · exact (inferInstance : Finite Unit)
+    · intro i hi
+      interval_cases i
+      · exact hmin.1.2.2 0 (by omega)
+      · refine ⟨(inferInstance : Finite (Fin 4)), fun r => g55_cov1 k r, ?_⟩
+        intro J _ h f' hc
+        refine card_le_cover (I := Fin 4) (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) g55_inj2 h ?_
+        intro i
+        fin_cases i
+        · exact g55_lb k h f' hc (r4 0 1 1 1) 0 1 (by decide)
+            (by intro c; fin_cases c <;> norm_num [g55Fe, r4])
+            (by intro c; fin_cases c <;> norm_num [g55Fe, r4]) g55_H1
+        · exact g55_lb k h f' hc (r4 1 0 1 1) 0 2 (by decide)
+            (by intro c; fin_cases c <;> norm_num [g55Fe, r4])
+            (by intro c; fin_cases c <;> norm_num [g55Fe, r4]) g55_H2
+        · exact g55_lb k h f' hc (r4 1 1 0 1) 1 2 (by decide)
+            (by intro c; fin_cases c <;> norm_num [g55Fe, r4])
+            (by intro c; fin_cases c <;> norm_num [g55Fe, r4]) g55_H3
+        · exact g55_lb k h f' hc (r4 1 1 1 1) 3 0 (by decide)
+            (by intro c; fin_cases c <;> norm_num [g55Fe, r4])
+            (by intro c; fin_cases c <;> norm_num [g55Fe, r4]) g55_H4
+      · refine ⟨(inferInstance : Finite Unit), fun r => g55_cov2 k r, ?_⟩
+        intro J _ h f' hc
+        obtain ⟨j, _⟩ := g55_lb2 k h f' hc
+        have : Nonempty J := ⟨j⟩
+        show Nat.card Unit ≤ Nat.card J
+        rw [Nat.card_unique]
+        exact Nat.card_pos
+  · funext r
+    show fiberCard ((![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) : Fin 4 → R4) r = _
+    rw [fiberCard_eq_sum, Fin.sum_univ_four]
+    rfl
+  · funext r
+    show fiberCard ((fun _ : Unit => r4 1 1 1 1) : Unit → R4) r = _
+    rw [fiberCard_eq_sum, Fintype.sum_unique]
+
+theorem g55_final (k : Type) [Field k] :
+    g55.IsMinimal ∧ Resolvable (g55.H0 k) 3 ∧
+      betti (g55.H0 k) 2 = (fun r => delta (r4 0 1 1 1) r + delta (r4 1 0 1 1) r +
+        delta (r4 1 1 0 1) r + delta (r4 1 1 1 1) r) ∧
+      betti (g55.H0 k) 3 = delta (r4 1 1 1 1) := by
+  obtain ⟨C, hC, h2, h3⟩ := g55_res k
+  refine ⟨g55_isMinimal, ⟨C, isRes_of_isMinRes' hC⟩, ?_, ?_⟩
+  · rw [betti_eq_of_isMinRes hC 2 (by omega)]; exact h2
+  · rw [betti_eq_of_isMinRes hC 3 le_rfl]; exact h3
+
 /-- **Gap (error).** Lemma 5.5 (p. 18): "The second and third Betti tables of `H₀(G, f; k)` depend
 on the field `k`". It is false. The proof claims `ker ∂₁ ≅ N_k`, but at `(1,1,1,1)` the images of
 `r − s`, `r − t`, `s − t` span a space of dimension `2` in every characteristic, while in `N_k`
@@ -804,7 +1356,7 @@ theorem lemma5_5_counterexample (k : Type) [Field k] :
       betti (g55.H0 k) 2 = (fun r => delta (r4 0 1 1 1) r + delta (r4 1 0 1 1) r +
         delta (r4 1 1 0 1) r + delta (r4 1 1 1 1) r) ∧
       betti (g55.H0 k) 3 = delta (r4 1 1 1 1) := by
-  sorry
+  exact g55_final k
 
 /-- The finite poset `{0, 1}³` with the product order, with `0 = false` and `1 = true`. -/
 def B3 : Type := Fin 3 → Bool
@@ -874,6 +1426,855 @@ theorem k4_isMinimal : k4.IsMinimal := by
     · show decide (k4Src e = k4Src e) ≠ decide (k4Tgt e = k4Src e)
       revert e; decide
 
+
+theorem b3_le_iff {x y : B3} : x ≤ y ↔ ∀ i, x i ≤ y i := Iff.rfl
+
+theorem k4le0 (r0 r1 r2 : Bool) : k4Fe 0 ≤ b3 r0 r1 r2 ↔ r2 = true := by
+  rw [b3_le_iff]; cases r0 <;> cases r1 <;> cases r2 <;> simp [Fin.forall_fin_succ, k4Fe, b3]
+theorem k4le1 (r0 r1 r2 : Bool) : k4Fe 1 ≤ b3 r0 r1 r2 ↔ r2 = true := by
+  rw [b3_le_iff]; cases r0 <;> cases r1 <;> cases r2 <;> simp [Fin.forall_fin_succ, k4Fe, b3]
+theorem k4le2 (r0 r1 r2 : Bool) : k4Fe 2 ≤ b3 r0 r1 r2 ↔ r0 = true := by
+  rw [b3_le_iff]; cases r0 <;> cases r1 <;> cases r2 <;> simp [Fin.forall_fin_succ, k4Fe, b3]
+theorem k4le3 (r0 r1 r2 : Bool) : k4Fe 3 ≤ b3 r0 r1 r2 ↔ r0 = true := by
+  rw [b3_le_iff]; cases r0 <;> cases r1 <;> cases r2 <;> simp [Fin.forall_fin_succ, k4Fe, b3]
+theorem k4le4 (r0 r1 r2 : Bool) : k4Fe 4 ≤ b3 r0 r1 r2 ↔ r1 = true := by
+  rw [b3_le_iff]; cases r0 <;> cases r1 <;> cases r2 <;> simp [Fin.forall_fin_succ, k4Fe, b3]
+theorem k4le5 (r0 r1 r2 : Bool) : k4Fe 5 ≤ b3 r0 r1 r2 ↔ r1 = true := by
+  rw [b3_le_iff]; cases r0 <;> cases r1 <;> cases r2 <;> simp [Fin.forall_fin_succ, k4Fe, b3]
+
+theorem g3le0 (r0 r1 r2 : Bool) : b3 false true true ≤ b3 r0 r1 r2 ↔ r1 = true ∧ r2 = true := by
+  rw [b3_le_iff]; cases r0 <;> cases r1 <;> cases r2 <;> simp [Fin.forall_fin_succ, b3]
+theorem g3le1 (r0 r1 r2 : Bool) : b3 true false true ≤ b3 r0 r1 r2 ↔ r0 = true ∧ r2 = true := by
+  rw [b3_le_iff]; cases r0 <;> cases r1 <;> cases r2 <;> simp [Fin.forall_fin_succ, b3]
+theorem g3le2 (r0 r1 r2 : Bool) : b3 true true false ≤ b3 r0 r1 r2 ↔ r0 = true ∧ r1 = true := by
+  rw [b3_le_iff]; cases r0 <;> cases r1 <;> cases r2 <;> simp [Fin.forall_fin_succ, b3]
+theorem g3le3 (r0 r1 r2 : Bool) :
+    b3 true true true ≤ b3 r0 r1 r2 ↔ r0 = true ∧ r1 = true ∧ r2 = true := by
+  rw [b3_le_iff]; cases r0 <;> cases r1 <;> cases r2 <;> simp [Fin.forall_fin_succ, b3]
+
+theorem b3_eta (ρ : B3) : ∃ r0 r1 r2 : Bool, ρ = b3 r0 r1 r2 :=
+  ⟨ρ 0, ρ 1, ρ 2, by funext i; fin_cases i <;> rfl⟩
+
+theorem k4_hA3 (k : Type) [Field k] :
+    ∀ j i, ((fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) : Fin 3 → Fin 6 →₀ k) j i ≠ 0 → k4Fe i ≤ ((![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) : Fin 3 → B3) j := by
+  intro j i h
+  fin_cases j <;> fin_cases i <;>
+    first
+    | (exfalso; apply h; simp; done)
+    | (intro c; fin_cases c <;> simp [k4Fe, b3])
+
+theorem k4_hA4 (k : Type) [Field k] :
+    ∀ j i, ((fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) : Fin 4 → Fin 6 →₀ k) j i ≠ 0 → k4Fe i ≤ ((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) j := by
+  intro j i h
+  fin_cases j <;> fin_cases i <;>
+    first
+    | (exfalso; apply h; simp; done)
+    | (intro c; fin_cases c <;> simp [k4Fe, b3])
+
+theorem k4_hA5 (k : Type) [Field k] :
+    ∀ j i, ((fun _ : Unit => (Finsupp.equivFunOnFinite.symm (![1,1,1,0] : Fin 4 → k) : Fin 4 →₀ k)) : Unit → Fin 4 →₀ k) j i ≠ 0 → ((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) i ≤ ((fun _ : Unit => b3 true true true) : Unit → B3) j := by
+  intro j i h
+  fin_cases i <;>
+    first
+    | (exfalso; apply h; simp; done)
+    | (intro c; fin_cases c <;> simp [b3])
+
+theorem k4_supp (k : Type) [Field k] (r0 r1 r2 : Bool) (l : Fin 6 →₀ k)
+    (hl : l ∈ Finsupp.supported k k {j | k4Fe j ≤ b3 r0 r1 r2}) :
+    (r0 = false → l 2 = 0 ∧ l 3 = 0) ∧ (r1 = false → l 4 = 0 ∧ l 5 = 0) ∧
+      (r2 = false → l 0 = 0 ∧ l 1 = 0) := by
+  have z : ∀ j, ¬ k4Fe j ≤ b3 r0 r1 r2 → l j = 0 := fun j hj => Q4.supp_zero k k4Fe _ l hl j hj
+  refine ⟨fun h => ⟨z 2 ?_, z 3 ?_⟩, fun h => ⟨z 4 ?_, z 5 ?_⟩, fun h => ⟨z 0 ?_, z 1 ?_⟩⟩
+  · rw [k4le2]; simp [h]
+  · rw [k4le3]; simp [h]
+  · rw [k4le4]; simp [h]
+  · rw [k4le5]; simp [h]
+  · rw [k4le0]; simp [h]
+  · rw [k4le1]; simp [h]
+
+theorem k4_ker_iff (k : Type) [Field k] (ρ : B3) (l : Fin 6 →₀ k)
+    (hl : l ∈ Finsupp.supported k k {j | k4Fe j ≤ ρ}) :
+    ((k4.del1 k).app ρ).hom ⟨l, hl⟩ = 0 ↔
+      (-l 0 - l 2 - l 4 = 0 ∧ l 0 - l 3 - l 5 = 0 ∧ -l 1 + l 2 + l 5 = 0 ∧
+        l 1 + l 3 + l 4 = 0) := by
+  have hv : (((k4.del1 k).app ρ).hom ⟨l, hl⟩).1 = ∑ j : Fin 6, l j • (k4.bdry k j : Fin 4 →₀ k) :=
+    freeMap_val k k4.fv k4.fe (k4.bdry k) (k4.bdry_grade k) ρ l hl
+  have c : ∀ v : Fin 4, ((((k4.del1 k).app ρ).hom ⟨l, hl⟩).1) v =
+      ∑ j : Fin 6, l j * (k4.bdry k j : Fin 4 →₀ k) v := fun v => by
+    rw [hv]
+    exact (Finsupp.finsetSum_apply (Finset.univ : Finset (Fin 6))
+      (fun j : Fin 6 => l j • (k4.bdry k j : Fin 4 →₀ k)) v).trans rfl
+  have bd : ∀ (j : Fin 6) (v : Fin 4), (k4.bdry k j : Fin 4 →₀ k) v =
+      (if k4Tgt j = v then 1 else 0) - (if k4Src j = v then 1 else 0) := by
+    intro j v
+    show (Finsupp.single (k4Tgt j) (1:k) - Finsupp.single (k4Src j) (1:k) : Fin 4 →₀ k) v = _
+    simp [Finsupp.single_apply]
+  have c0 : (((k4.del1 k).app ρ).hom ⟨l, hl⟩).1 (0 : Fin 4) = -l 0 - l 2 - l 4 := by
+    rw [c]; simp only [bd, Fin.sum_univ_six]; simp [k4Src, k4Tgt]; try ring
+  have c1 : (((k4.del1 k).app ρ).hom ⟨l, hl⟩).1 (1 : Fin 4) = l 0 - l 3 - l 5 := by
+    rw [c]; simp only [bd, Fin.sum_univ_six]; simp [k4Src, k4Tgt]; try ring
+  have c2 : (((k4.del1 k).app ρ).hom ⟨l, hl⟩).1 (2 : Fin 4) = -l 1 + l 2 + l 5 := by
+    rw [c]; simp only [bd, Fin.sum_univ_six]; simp [k4Src, k4Tgt]; try ring
+  have c3 : (((k4.del1 k).app ρ).hom ⟨l, hl⟩).1 (3 : Fin 4) = l 1 + l 3 + l 4 := by
+    rw [c]; simp only [bd, Fin.sum_univ_six]; simp [k4Src, k4Tgt]; try ring
+  constructor
+  · intro h
+    have h0 : (((k4.del1 k).app ρ).hom ⟨l, hl⟩).1 = 0 := congrArg Subtype.val h
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · rw [← c0, h0]; rfl
+    · rw [← c1, h0]; rfl
+    · rw [← c2, h0]; rfl
+    · rw [← c3, h0]; rfl
+  · rintro ⟨e0, e1, e2, e3⟩
+    apply Subtype.ext
+    refine Finsupp.ext (fun v => ?_)
+    fin_cases v
+    · exact c0.trans e0
+    · exact c1.trans e1
+    · exact c2.trans e2
+    · exact c3.trans e3
+
+
+theorem b3_le_b3 (s0 s1 s2 r0 r1 r2 : Bool) :
+    b3 s0 s1 s2 ≤ b3 r0 r1 r2 ↔ (s0 ≤ r0 ∧ s1 ≤ r1 ∧ s2 ≤ r2) := by
+  rw [b3_le_iff]
+  simp [Fin.forall_fin_succ, b3]
+
+theorem k4_FM3_eqs (k : Type) [Field k] (ρ : B3) (m : Fin 3 →₀ k)
+    (hm : m ∈ Finsupp.supported k k {j | ((![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) : Fin 3 → B3) j ≤ ρ}) :
+    ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k))).app ρ).hom ⟨m, hm⟩).1 (0 : Fin 6) = m 0 + m 1 ∧
+      ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k))).app ρ).hom ⟨m, hm⟩).1 (1 : Fin 6) = m 0 - m 1 ∧
+      ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k))).app ρ).hom ⟨m, hm⟩).1 (2 : Fin 6) = -m 1 + m 2 ∧
+      ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k))).app ρ).hom ⟨m, hm⟩).1 (3 : Fin 6) = m 1 + m 2 ∧
+      ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k))).app ρ).hom ⟨m, hm⟩).1 (4 : Fin 6) = -m 0 - m 2 ∧
+      ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k))).app ρ).hom ⟨m, hm⟩).1 (5 : Fin 6) = m 0 - m 2 := by
+  have hv := freeMap_val k k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k) ρ m hm
+  have c : ∀ e : Fin 6, ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k))).app ρ).hom ⟨m, hm⟩).1 e =
+      ∑ j : Fin 3, m j * ((fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) : Fin 3 → Fin 6 →₀ k) j e := fun e => by
+    rw [hv]
+    exact (Finsupp.finsetSum_apply (Finset.univ : Finset (Fin 3))
+      (fun j : Fin 3 => m j • ((fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) : Fin 3 → Fin 6 →₀ k) j) e).trans rfl
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> rw [c] <;> simp [Fin.sum_univ_three] <;> ring
+
+theorem k4_FM4_eqs (k : Type) [Field k] (ρ : B3) (m : Fin 4 →₀ k)
+    (hm : m ∈ Finsupp.supported k k {j | ((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) j ≤ ρ}) :
+    ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app ρ).hom ⟨m, hm⟩).1 (0 : Fin 6) = m 0 + m 1 + m 3 ∧
+      ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app ρ).hom ⟨m, hm⟩).1 (1 : Fin 6) = m 0 - m 1 ∧
+      ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app ρ).hom ⟨m, hm⟩).1 (2 : Fin 6) = -m 1 + m 2 - m 3 ∧
+      ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app ρ).hom ⟨m, hm⟩).1 (3 : Fin 6) = m 1 + m 2 ∧
+      ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app ρ).hom ⟨m, hm⟩).1 (4 : Fin 6) = -m 0 - m 2 ∧
+      ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app ρ).hom ⟨m, hm⟩).1 (5 : Fin 6) = m 0 - m 2 + m 3 := by
+  have hv := freeMap_val k k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k) ρ m hm
+  have c : ∀ e : Fin 6, ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app ρ).hom ⟨m, hm⟩).1 e =
+      ∑ j : Fin 4, m j * ((fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) : Fin 4 → Fin 6 →₀ k) j e := fun e => by
+    rw [hv]
+    exact (Finsupp.finsetSum_apply (Finset.univ : Finset (Fin 4))
+      (fun j : Fin 4 => m j • ((fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) : Fin 4 → Fin 6 →₀ k) j) e).trans rfl
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> rw [c] <;> simp [Fin.sum_univ_four] <;> ring
+
+theorem k4_FM5_eqs (k : Type) [Field k] (ρ : B3) (l : Unit →₀ k)
+    (hl : l ∈ Finsupp.supported k k {j | ((fun _ : Unit => b3 true true true) : Unit → B3) j ≤ ρ}) :
+    ((((freeMap (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun _ : Unit => b3 true true true) (fun _ : Unit => (Finsupp.equivFunOnFinite.symm (![1,1,1,0] : Fin 4 → k) : Fin 4 →₀ k)) (k4_hA5 k))).app ρ).hom ⟨l, hl⟩).1 (0 : Fin 4) = l () ∧
+      ((((freeMap (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun _ : Unit => b3 true true true) (fun _ : Unit => (Finsupp.equivFunOnFinite.symm (![1,1,1,0] : Fin 4 → k) : Fin 4 →₀ k)) (k4_hA5 k))).app ρ).hom ⟨l, hl⟩).1 (1 : Fin 4) = l () ∧
+      ((((freeMap (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun _ : Unit => b3 true true true) (fun _ : Unit => (Finsupp.equivFunOnFinite.symm (![1,1,1,0] : Fin 4 → k) : Fin 4 →₀ k)) (k4_hA5 k))).app ρ).hom ⟨l, hl⟩).1 (2 : Fin 4) = l () ∧
+      ((((freeMap (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun _ : Unit => b3 true true true) (fun _ : Unit => (Finsupp.equivFunOnFinite.symm (![1,1,1,0] : Fin 4 → k) : Fin 4 →₀ k)) (k4_hA5 k))).app ρ).hom ⟨l, hl⟩).1 (3 : Fin 4) = 0 := by
+  have hv := freeMap_val k (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun _ : Unit => b3 true true true) (fun _ : Unit => (Finsupp.equivFunOnFinite.symm (![1,1,1,0] : Fin 4 → k) : Fin 4 →₀ k)) (k4_hA5 k) ρ l hl
+  have c : ∀ e : Fin 4, ((((freeMap (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun _ : Unit => b3 true true true) (fun _ : Unit => (Finsupp.equivFunOnFinite.symm (![1,1,1,0] : Fin 4 → k) : Fin 4 →₀ k)) (k4_hA5 k))).app ρ).hom ⟨l, hl⟩).1 e =
+      l () * ((fun _ : Unit => (Finsupp.equivFunOnFinite.symm (![1,1,1,0] : Fin 4 → k) : Fin 4 →₀ k)) : Unit → Fin 4 →₀ k) () e := fun e => by
+    rw [hv, Fintype.sum_unique]
+    rfl
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> rw [c] <;> simp
+
+theorem k4_range3 (k : Type) [Field k] (ρ : B3) (l : Fin 6 →₀ k)
+    (hl : l ∈ Finsupp.supported k k {j | k4Fe j ≤ ρ}) (a0 a1 a2 : k)
+    (h0 : ¬ b3 false true true ≤ ρ → a0 = 0) (h1 : ¬ b3 true false true ≤ ρ → a1 = 0)
+    (h2 : ¬ b3 true true false ≤ ρ → a2 = 0)
+    (e0 : l 0 = a0 + a1) (e1 : l 1 = a0 - a1) (e2 : l 2 = -a1 + a2) (e3 : l 3 = a1 + a2)
+    (e4 : l 4 = -a0 - a2) (e5 : l 5 = a0 - a2) :
+    (⟨l, hl⟩ : (free k (Fin 6) k4Fe).obj ρ) ∈ LinearMap.range (((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k))).app ρ).hom := by
+  let m : Fin 3 →₀ k := Finsupp.equivFunOnFinite.symm ![a0, a1, a2]
+  have hm : m ∈ Finsupp.supported k k {j | ((![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) : Fin 3 → B3) j ≤ ρ} := by
+    refine (Finsupp.mem_supported' k m).2 (fun x hx => ?_)
+    have hx' : ¬ (((![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) : Fin 3 → B3) x ≤ ρ) := hx
+    fin_cases x
+    · exact h0 hx'
+    · exact h1 hx'
+    · exact h2 hx'
+  obtain ⟨c0, c1, c2, c3, c4, c5⟩ := k4_FM3_eqs k ρ m hm
+  refine ⟨⟨m, hm⟩, Subtype.ext (Finsupp.ext fun e => ?_)⟩
+  fin_cases e
+  · exact c0.trans e0.symm
+  · exact c1.trans e1.symm
+  · exact c2.trans e2.symm
+  · exact c3.trans e3.symm
+  · exact c4.trans e4.symm
+  · exact c5.trans e5.symm
+
+theorem k4_range4 (k : Type) [Field k] (ρ : B3) (l : Fin 6 →₀ k)
+    (hl : l ∈ Finsupp.supported k k {j | k4Fe j ≤ ρ}) (a0 a1 a2 a3 : k)
+    (h0 : ¬ b3 false true true ≤ ρ → a0 = 0) (h1 : ¬ b3 true false true ≤ ρ → a1 = 0)
+    (h2 : ¬ b3 true true false ≤ ρ → a2 = 0) (h3 : ¬ b3 true true true ≤ ρ → a3 = 0)
+    (e0 : l 0 = a0 + a1 + a3) (e1 : l 1 = a0 - a1) (e2 : l 2 = -a1 + a2 - a3)
+    (e3 : l 3 = a1 + a2) (e4 : l 4 = -a0 - a2) (e5 : l 5 = a0 - a2 + a3) :
+    (⟨l, hl⟩ : (free k (Fin 6) k4Fe).obj ρ) ∈ LinearMap.range (((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app ρ).hom := by
+  let m : Fin 4 →₀ k := Finsupp.equivFunOnFinite.symm ![a0, a1, a2, a3]
+  have hm : m ∈ Finsupp.supported k k {j | ((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) j ≤ ρ} := by
+    refine (Finsupp.mem_supported' k m).2 (fun x hx => ?_)
+    have hx' : ¬ (((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) x ≤ ρ) := hx
+    fin_cases x
+    · exact h0 hx'
+    · exact h1 hx'
+    · exact h2 hx'
+    · exact h3 hx'
+  obtain ⟨c0, c1, c2, c3, c4, c5⟩ := k4_FM4_eqs k ρ m hm
+  refine ⟨⟨m, hm⟩, Subtype.ext (Finsupp.ext fun e => ?_)⟩
+  fin_cases e
+  · exact c0.trans e0.symm
+  · exact c1.trans e1.symm
+  · exact c2.trans e2.symm
+  · exact c3.trans e3.symm
+  · exact c4.trans e4.symm
+  · exact c5.trans e5.symm
+theorem k4_cov1_even (k : Type) [Field k] (ρ : B3) :
+    LinearMap.range (((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app ρ).hom = LinearMap.ker ((k4.del1 k).app ρ).hom := by
+  ext x
+  obtain ⟨l, hl⟩ := x
+  constructor
+  · rintro ⟨⟨m, hm⟩, hmx⟩
+    have h1 : ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app ρ).hom ⟨m, hm⟩).1 = l := congrArg Subtype.val hmx
+    obtain ⟨c0, c1, c2, c3, c4, c5⟩ := k4_FM4_eqs k ρ m hm
+    rw [h1] at c0 c1 c2 c3 c4 c5
+    show ((k4.del1 k).app ρ).hom ⟨l, hl⟩ = 0
+    rw [k4_ker_iff k ρ l hl]
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · linear_combination (-1 : k) * c0 - c2 - c4
+    · linear_combination c0 - c3 - c5
+    · linear_combination (-1 : k) * c1 + c2 + c5
+    · linear_combination c1 + c3 + c4
+  · intro hx
+    have hv : ((k4.del1 k).app ρ).hom ⟨l, hl⟩ = 0 := hx
+    obtain ⟨E0, E1, E2, E3⟩ := (k4_ker_iff k ρ l hl).1 hv
+    obtain ⟨r0, r1, r2, rfl⟩ := b3_eta ρ
+    obtain ⟨sp0, sp1, sp2⟩ := k4_supp k r0 r1 r2 l hl
+    cases r0 <;> cases r1 <;> cases r2
+    · -- fff
+      obtain ⟨z2, z3⟩ := sp0 rfl
+      obtain ⟨z4, z5⟩ := sp1 rfl
+      obtain ⟨z0, z1⟩ := sp2 rfl
+      exact k4_range4 k _ l hl (0) (0) (0) (0) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (by linear_combination z0) (by linear_combination z1) (by linear_combination z2) (by linear_combination z3) (by linear_combination z4) (by linear_combination z5)
+    · -- fft
+      obtain ⟨z2, z3⟩ := sp0 rfl
+      obtain ⟨z4, z5⟩ := sp1 rfl
+      exact k4_range4 k _ l hl (0) (0) (0) (0) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (by linear_combination (-1 : k) * E0 - z2 - z4) (by linear_combination (-1 : k) * E2 + z2 + z5) (by linear_combination z2) (by linear_combination z3) (by linear_combination z4) (by linear_combination z5)
+    · -- ftf
+      obtain ⟨z2, z3⟩ := sp0 rfl
+      obtain ⟨z0, z1⟩ := sp2 rfl
+      exact k4_range4 k _ l hl (0) (0) (0) (0) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (by linear_combination z0) (by linear_combination z1) (by linear_combination z2) (by linear_combination z3) (by linear_combination (-1 : k) * E0 - z0 - z2) (by linear_combination (-1 : k) * E1 + z0 - z3)
+    · -- ftt
+      obtain ⟨z2, z3⟩ := sp0 rfl
+      exact k4_range4 k _ l hl (l 0) (0) (0) (0) (fun hn => absurd (by simp [b3_le_b3]) hn) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (by ring) (by linear_combination E0 + E3 + z2 - z3) (by linear_combination z2) (by linear_combination z3) (by linear_combination (-1 : k) * E0 - z2) (by linear_combination (-1 : k) * E1 - z3)
+    · -- tff
+      obtain ⟨z4, z5⟩ := sp1 rfl
+      obtain ⟨z0, z1⟩ := sp2 rfl
+      exact k4_range4 k _ l hl (0) (0) (0) (0) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (by linear_combination z0) (by linear_combination z1) (by linear_combination (-1 : k) * E0 - z0 - z4) (by linear_combination (-1 : k) * E1 + z0 - z5) (by linear_combination z4) (by linear_combination z5)
+    · -- tft
+      obtain ⟨z4, z5⟩ := sp1 rfl
+      exact k4_range4 k _ l hl (0) (l 3) (0) (0) (fun _ => rfl) (fun hn => absurd (by simp [b3_le_b3]) hn) (fun _ => rfl) (fun _ => rfl) (by linear_combination E1 + z5) (by linear_combination E3 - z4) (by linear_combination E2 + E3 - z4 - z5) (by ring) (by linear_combination z4) (by linear_combination z5)
+    · -- ttf
+      obtain ⟨z0, z1⟩ := sp2 rfl
+      exact k4_range4 k _ l hl (0) (0) (l 2) (0) (fun _ => rfl) (fun _ => rfl) (fun hn => absurd (by simp [b3_le_b3]) hn) (fun _ => rfl) (by linear_combination z0) (by linear_combination z1) (by ring) (by linear_combination E3 + E0 - z1 + z0) (by linear_combination (-1 : k) * E0 - z0) (by linear_combination (-1 : k) * E1 - E3 - E0 + z1)
+    · -- ttt
+      exact k4_range4 k _ l hl (l 1 + l 3) (l 3) (0) (l 0 - l 1 - 2 * l 3) (fun hn => absurd (by simp [b3_le_b3]) hn) (fun hn => absurd (by simp [b3_le_b3]) hn) (fun _ => rfl) (fun hn => absurd (by simp [b3_le_b3]) hn) (by ring) (by ring) (by linear_combination E1 + E2) (by ring) (by linear_combination E3) (by linear_combination (-1 : k) * E1)
+theorem k4_cov1_odd (k : Type) [Field k] (h2 : (2 : k) ≠ 0) (ρ : B3) :
+    LinearMap.range (((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k))).app ρ).hom = LinearMap.ker ((k4.del1 k).app ρ).hom := by
+  ext x
+  obtain ⟨l, hl⟩ := x
+  constructor
+  · rintro ⟨⟨m, hm⟩, hmx⟩
+    have h1 : ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k))).app ρ).hom ⟨m, hm⟩).1 = l := congrArg Subtype.val hmx
+    obtain ⟨c0, c1, c2, c3, c4, c5⟩ := k4_FM3_eqs k ρ m hm
+    rw [h1] at c0 c1 c2 c3 c4 c5
+    show ((k4.del1 k).app ρ).hom ⟨l, hl⟩ = 0
+    rw [k4_ker_iff k ρ l hl]
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · linear_combination (-1 : k) * c0 - c2 - c4
+    · linear_combination c0 - c3 - c5
+    · linear_combination (-1 : k) * c1 + c2 + c5
+    · linear_combination c1 + c3 + c4
+  · intro hx
+    have hv : ((k4.del1 k).app ρ).hom ⟨l, hl⟩ = 0 := hx
+    obtain ⟨c, hc⟩ : ∃ c : k, 2 * c = 1 := ⟨2⁻¹, mul_inv_cancel₀ h2⟩
+    obtain ⟨E0, E1, E2, E3⟩ := (k4_ker_iff k ρ l hl).1 hv
+    obtain ⟨r0, r1, r2, rfl⟩ := b3_eta ρ
+    obtain ⟨sp0, sp1, sp2⟩ := k4_supp k r0 r1 r2 l hl
+    cases r0 <;> cases r1 <;> cases r2
+    · -- fff
+      obtain ⟨z2, z3⟩ := sp0 rfl
+      obtain ⟨z4, z5⟩ := sp1 rfl
+      obtain ⟨z0, z1⟩ := sp2 rfl
+      exact k4_range3 k _ l hl (0) (0) (0) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (by linear_combination z0) (by linear_combination z1) (by linear_combination z2) (by linear_combination z3) (by linear_combination z4) (by linear_combination z5)
+    · -- fft
+      obtain ⟨z2, z3⟩ := sp0 rfl
+      obtain ⟨z4, z5⟩ := sp1 rfl
+      exact k4_range3 k _ l hl (0) (0) (0) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (by linear_combination (-1 : k) * E0 - z2 - z4) (by linear_combination (-1 : k) * E2 + z2 + z5) (by linear_combination z2) (by linear_combination z3) (by linear_combination z4) (by linear_combination z5)
+    · -- ftf
+      obtain ⟨z2, z3⟩ := sp0 rfl
+      obtain ⟨z0, z1⟩ := sp2 rfl
+      exact k4_range3 k _ l hl (0) (0) (0) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (by linear_combination z0) (by linear_combination z1) (by linear_combination z2) (by linear_combination z3) (by linear_combination (-1 : k) * E0 - z0 - z2) (by linear_combination (-1 : k) * E1 + z0 - z3)
+    · -- ftt
+      obtain ⟨z2, z3⟩ := sp0 rfl
+      exact k4_range3 k _ l hl (l 0) (0) (0) (fun hn => absurd (by simp [b3_le_b3]) hn) (fun _ => rfl) (fun _ => rfl) (by ring) (by linear_combination E0 + E3 + z2 - z3) (by linear_combination z2) (by linear_combination z3) (by linear_combination (-1 : k) * E0 - z2) (by linear_combination (-1 : k) * E1 - z3)
+    · -- tff
+      obtain ⟨z4, z5⟩ := sp1 rfl
+      obtain ⟨z0, z1⟩ := sp2 rfl
+      exact k4_range3 k _ l hl (0) (0) (0) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (by linear_combination z0) (by linear_combination z1) (by linear_combination (-1 : k) * E0 - z0 - z4) (by linear_combination (-1 : k) * E1 + z0 - z5) (by linear_combination z4) (by linear_combination z5)
+    · -- tft
+      obtain ⟨z4, z5⟩ := sp1 rfl
+      exact k4_range3 k _ l hl (0) (l 3) (0) (fun _ => rfl) (fun hn => absurd (by simp [b3_le_b3]) hn) (fun _ => rfl) (by linear_combination E1 + z5) (by linear_combination E3 - z4) (by linear_combination E2 + E3 - z4 - z5) (by ring) (by linear_combination z4) (by linear_combination z5)
+    · -- ttf
+      obtain ⟨z0, z1⟩ := sp2 rfl
+      exact k4_range3 k _ l hl (0) (0) (l 2) (fun _ => rfl) (fun _ => rfl) (fun hn => absurd (by simp [b3_le_b3]) hn) (by linear_combination z0) (by linear_combination z1) (by ring) (by linear_combination E3 + E0 - z1 + z0) (by linear_combination (-1 : k) * E0 - z0) (by linear_combination (-1 : k) * E1 - E3 - E0 + z1)
+    · -- ttt
+      exact k4_range3 k _ l hl (c * (l 0 + l 1)) (c * (l 0 - l 1)) (c * (l 2 + l 3)) (fun hn => absurd (by simp [b3_le_b3]) hn) (fun hn => absurd (by simp [b3_le_b3]) hn) (fun hn => absurd (by simp [b3_le_b3]) hn) (by linear_combination (-l 0) * hc) (by linear_combination (-l 1) * hc) (by linear_combination (-l 2) * hc - c * E0 - c * E3) (by linear_combination (-l 3) * hc - c * E1 - c * E2) (by linear_combination (-l 4) * hc + c * E3 - c * E0) (by linear_combination (-l 5) * hc - c * E1 + c * E2)
+
+
+theorem k4_ker3 (k : Type) [Field k] (h2 : (2 : k) ≠ 0) (ρ : B3) :
+    LinearMap.ker (((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k))).app ρ).hom = ⊥ := by
+  rw [LinearMap.ker_eq_bot, injective_iff_map_eq_zero]
+  rintro ⟨m, hm⟩ H
+  obtain ⟨c0, c1, c2, c3, c4, c5⟩ := k4_FM3_eqs k ρ m hm
+  have z : ∀ e : Fin 6, ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k))).app ρ).hom ⟨m, hm⟩).1 e = 0 := fun e => by
+    rw [H]; rfl
+  have d0 : m 0 + m 1 = 0 := c0.symm.trans (z 0)
+  have d1 : m 0 - m 1 = 0 := c1.symm.trans (z 1)
+  have d3 : m 1 + m 2 = 0 := c3.symm.trans (z 3)
+  have a : (2 : k) * m 0 = 0 := by linear_combination d0 + d1
+  have m0z : m 0 = 0 := (mul_eq_zero.1 a).resolve_left h2
+  have m1z : m 1 = 0 := by linear_combination d0 - m0z
+  have m2z : m 2 = 0 := by linear_combination d3 - m1z
+  refine Subtype.ext (Finsupp.ext fun e => ?_)
+  fin_cases e
+  · exact m0z
+  · exact m1z
+  · exact m2z
+
+theorem k4_m0_zero (k : Type) [Field k] (ρ : B3) (m : Fin 4 →₀ k)
+    (hm : m ∈ Finsupp.supported k k {j | ((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) j ≤ ρ}) (m1e : m 1 = m 0)
+    (hn : ¬ b3 true true true ≤ ρ) : m 0 = 0 := by
+  obtain ⟨r0, r1, r2, rfl⟩ := b3_eta ρ
+  by_cases ha : b3 false true true ≤ b3 r0 r1 r2
+  · by_cases hb : b3 true false true ≤ b3 r0 r1 r2
+    · exfalso
+      apply hn
+      rw [g3le0] at ha
+      rw [g3le1] at hb
+      rw [g3le3]
+      exact ⟨hb.1, ha.1, ha.2⟩
+    · have := Q4.supp_zero k ((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) _ m hm 1
+        (show ¬ b3 true false true ≤ b3 r0 r1 r2 from hb)
+      rw [m1e] at this
+      exact this
+  · exact Q4.supp_zero k ((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) _ m hm 0
+      (show ¬ b3 false true true ≤ b3 r0 r1 r2 from ha)
+
+theorem k4_cov2_even (k : Type) [Field k] (h2c : (2 : k) = 0) (ρ : B3) :
+    LinearMap.range (((freeMap (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun _ : Unit => b3 true true true) (fun _ : Unit => (Finsupp.equivFunOnFinite.symm (![1,1,1,0] : Fin 4 → k) : Fin 4 →₀ k)) (k4_hA5 k))).app ρ).hom = LinearMap.ker (((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app ρ).hom := by
+  ext x
+  obtain ⟨m, hm⟩ := x
+  constructor
+  · rintro ⟨⟨l, hl⟩, hlx⟩
+    have h1 : ((((freeMap (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun _ : Unit => b3 true true true) (fun _ : Unit => (Finsupp.equivFunOnFinite.symm (![1,1,1,0] : Fin 4 → k) : Fin 4 →₀ k)) (k4_hA5 k))).app ρ).hom ⟨l, hl⟩).1 = m := congrArg Subtype.val hlx
+    obtain ⟨f0, f1, f2, f3⟩ := k4_FM5_eqs k ρ l hl
+    rw [h1] at f0 f1 f2 f3
+    obtain ⟨c0, c1, c2, c3, c4, c5⟩ := k4_FM4_eqs k ρ m hm
+    have d0 : m 0 + m 1 + m 3 = 0 := by linear_combination f0 + f1 + f3 + l () * h2c
+    have d1 : m 0 - m 1 = 0 := by linear_combination f0 - f1
+    have d2 : -m 1 + m 2 - m 3 = 0 := by linear_combination (-1 : k) * f1 + f2 - f3
+    have d3 : m 1 + m 2 = 0 := by linear_combination f1 + f2 + l () * h2c
+    have d4 : -m 0 - m 2 = 0 := by linear_combination (-1 : k) * f0 - f2 - l () * h2c
+    have d5 : m 0 - m 2 + m 3 = 0 := by linear_combination f0 - f2 + f3
+    show (((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app ρ).hom ⟨m, hm⟩ = 0
+    refine Subtype.ext (Finsupp.ext fun e => ?_)
+    fin_cases e
+    · exact c0.trans d0
+    · exact c1.trans d1
+    · exact c2.trans d2
+    · exact c3.trans d3
+    · exact c4.trans d4
+    · exact c5.trans d5
+  · intro hx
+    have hv0 : (((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app ρ).hom ⟨m, hm⟩ = 0 := hx
+    obtain ⟨c0, c1, c2, c3, c4, c5⟩ := k4_FM4_eqs k ρ m hm
+    have z : ∀ e : Fin 6, ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app ρ).hom ⟨m, hm⟩).1 e = 0 := fun e => by
+      rw [hv0]; rfl
+    have d0 : m 0 + m 1 + m 3 = 0 := c0.symm.trans (z 0)
+    have d1 : m 0 - m 1 = 0 := c1.symm.trans (z 1)
+    have d3 : m 1 + m 2 = 0 := c3.symm.trans (z 3)
+    have m1e : m 1 = m 0 := by linear_combination (-1 : k) * d1
+    have m3e : m 3 = 0 := by linear_combination d0 + d1 - m 0 * h2c
+    have m2e : m 2 = m 0 := by linear_combination d3 + d1 - m 0 * h2c
+    have hy : (Finsupp.single () (m 0) : Unit →₀ k) ∈
+        Finsupp.supported k k {j | ((fun _ : Unit => b3 true true true) : Unit → B3) j ≤ ρ} := by
+      refine (Finsupp.mem_supported' k _).2 (fun x hx' => ?_)
+      have hx'' : ¬ b3 true true true ≤ ρ := hx'
+      have : m 0 = 0 := k4_m0_zero k ρ m hm m1e hx''
+      rcases x with ⟨⟩
+      simp [this]
+    obtain ⟨f0, f1, f2, f3⟩ := k4_FM5_eqs k ρ _ hy
+    rw [Finsupp.single_eq_same] at f0 f1 f2
+    refine ⟨⟨Finsupp.single () (m 0), hy⟩, Subtype.ext (Finsupp.ext fun e => ?_)⟩
+    fin_cases e
+    · exact f0
+    · exact f1.trans m1e.symm
+    · exact f2.trans m2e.symm
+    · exact f3.trans m3e.symm
+
+
+theorem k4_lb (k : Type) [Field k] {J : Type} [Finite J] (h : J → B3) (f' : free k J h ⟶ k4.C1 k)
+    (hc : ∀ r, LinearMap.range (f'.app r).hom = LinearMap.ker ((k4.del1 k).app r).hom)
+    (ρ : B3) (φ0 : (Fin 6 →₀ k) →ₗ[k] k)
+    (H : ∀ σ : B3, σ ≤ ρ → σ ≠ ρ → ∀ (l : Fin 6 →₀ k)
+      (hl : l ∈ Finsupp.supported k k {j | k4Fe j ≤ σ}),
+      ((k4.del1 k).app σ).hom ⟨l, hl⟩ = 0 → φ0 l = 0)
+    (w : (k4.C1 k).obj ρ) (hw : w ∈ LinearMap.ker ((k4.del1 k).app ρ).hom)
+    (hφw : φ0 w.1 ≠ 0) : ∃ j, h j = ρ := by
+  refine lb_grade k h f' (fun r => LinearMap.ker ((k4.del1 k).app r).hom) hc ρ
+    (φ0.comp (Submodule.subtype (Finsupp.supported k k {i | k4Fe i ≤ ρ}))) ?_ w hw hφw
+  intro σ hσ hne v hv
+  obtain ⟨l, hl⟩ := v
+  exact H σ hσ hne l hl hv
+
+theorem k4_inj3 : Function.Injective ((![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) : Fin 3 → B3) := by
+  intro i j hij
+  have h0 : ((![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) : Fin 3 → B3) i 0 = ((![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) : Fin 3 → B3) j 0 := congrFun hij 0
+  have h1 : ((![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) : Fin 3 → B3) i 1 = ((![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) : Fin 3 → B3) j 1 := congrFun hij 1
+  have h2 : ((![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) : Fin 3 → B3) i 2 = ((![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) : Fin 3 → B3) j 2 := congrFun hij 2
+  fin_cases i <;> fin_cases j <;>
+    first
+    | rfl
+    | (exfalso; revert h0 h1 h2; simp [b3])
+
+theorem k4_inj4 : Function.Injective ((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) := by
+  intro i j hij
+  have h0 : ((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) i 0 = ((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) j 0 := congrFun hij 0
+  have h1 : ((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) i 1 = ((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) j 1 := congrFun hij 1
+  have h2 : ((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) i 2 = ((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) j 2 := congrFun hij 2
+  fin_cases i <;> fin_cases j <;>
+    first
+    | rfl
+    | (exfalso; revert h0 h1 h2; simp [b3])
+
+theorem k4_H011 (k : Type) [Field k] : ∀ σ : B3, σ ≤ b3 false true true → σ ≠ b3 false true true →
+    ∀ (l : Fin 6 →₀ k) (hl : l ∈ Finsupp.supported k k {j | k4Fe j ≤ σ}),
+      ((k4.del1 k).app σ).hom ⟨l, hl⟩ = 0 → (Finsupp.lapply (0 : Fin 6) : (Fin 6 →₀ k) →ₗ[k] k) l = 0 := by
+  intro σ hσ hne l hl hk
+  obtain ⟨s0, s1, s2, rfl⟩ := b3_eta σ
+  obtain ⟨sp0, sp1, sp2⟩ := k4_supp k s0 s1 s2 l hl
+  obtain ⟨E0, E1, E2, E3⟩ := (k4_ker_iff k _ l hl).1 hk
+  rw [b3_le_b3] at hσ
+  show l 0 = 0
+  cases s0 <;> cases s1 <;> cases s2
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | exact (sp2 rfl).1
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | linear_combination (-1 : k) * E0 - (sp0 rfl).1 - (sp1 rfl).1
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | exact (sp2 rfl).1
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | exact absurd rfl hne
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | exact absurd rfl hne
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | exact absurd rfl hne
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | exact absurd rfl hne
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | exact absurd rfl hne
+
+theorem k4_H101 (k : Type) [Field k] : ∀ σ : B3, σ ≤ b3 true false true → σ ≠ b3 true false true →
+    ∀ (l : Fin 6 →₀ k) (hl : l ∈ Finsupp.supported k k {j | k4Fe j ≤ σ}),
+      ((k4.del1 k).app σ).hom ⟨l, hl⟩ = 0 → (Finsupp.lapply (0 : Fin 6) : (Fin 6 →₀ k) →ₗ[k] k) l = 0 := by
+  intro σ hσ hne l hl hk
+  obtain ⟨s0, s1, s2, rfl⟩ := b3_eta σ
+  obtain ⟨sp0, sp1, sp2⟩ := k4_supp k s0 s1 s2 l hl
+  obtain ⟨E0, E1, E2, E3⟩ := (k4_ker_iff k _ l hl).1 hk
+  rw [b3_le_b3] at hσ
+  show l 0 = 0
+  cases s0 <;> cases s1 <;> cases s2
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | exact (sp2 rfl).1
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | linear_combination (-1 : k) * E0 - (sp0 rfl).1 - (sp1 rfl).1
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | exact absurd rfl hne
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | exact absurd rfl hne
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | exact (sp2 rfl).1
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | exact absurd rfl hne
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | exact absurd rfl hne
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | exact absurd rfl hne
+
+theorem k4_H110 (k : Type) [Field k] : ∀ σ : B3, σ ≤ b3 true true false → σ ≠ b3 true true false →
+    ∀ (l : Fin 6 →₀ k) (hl : l ∈ Finsupp.supported k k {j | k4Fe j ≤ σ}),
+      ((k4.del1 k).app σ).hom ⟨l, hl⟩ = 0 → (Finsupp.lapply (2 : Fin 6) : (Fin 6 →₀ k) →ₗ[k] k) l = 0 := by
+  intro σ hσ hne l hl hk
+  obtain ⟨s0, s1, s2, rfl⟩ := b3_eta σ
+  obtain ⟨sp0, sp1, sp2⟩ := k4_supp k s0 s1 s2 l hl
+  obtain ⟨E0, E1, E2, E3⟩ := (k4_ker_iff k _ l hl).1 hk
+  rw [b3_le_b3] at hσ
+  show l 2 = 0
+  cases s0 <;> cases s1 <;> cases s2
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | exact (sp0 rfl).1
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | exact absurd rfl hne
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | exact (sp0 rfl).1
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | exact absurd rfl hne
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | linear_combination (-1 : k) * E0 - (sp2 rfl).1 - (sp1 rfl).1
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | exact absurd rfl hne
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | exact absurd rfl hne
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | exact absurd rfl hne
+
+theorem k4_H111 (k : Type) [Field k] (h2c : (2 : k) = 0) : ∀ σ : B3, σ ≤ b3 true true true → σ ≠ b3 true true true →
+    ∀ (l : Fin 6 →₀ k) (hl : l ∈ Finsupp.supported k k {j | k4Fe j ≤ σ}),
+      ((k4.del1 k).app σ).hom ⟨l, hl⟩ = 0 → ((Finsupp.lapply (0 : Fin 6) - Finsupp.lapply (3 : Fin 6) + Finsupp.lapply (4 : Fin 6)) : (Fin 6 →₀ k) →ₗ[k] k) l = 0 := by
+  intro σ hσ hne l hl hk
+  obtain ⟨s0, s1, s2, rfl⟩ := b3_eta σ
+  obtain ⟨sp0, sp1, sp2⟩ := k4_supp k s0 s1 s2 l hl
+  obtain ⟨E0, E1, E2, E3⟩ := (k4_ker_iff k _ l hl).1 hk
+  rw [b3_le_b3] at hσ
+  show l 0 - l 3 + l 4 = 0
+  cases s0 <;> cases s1 <;> cases s2
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | linear_combination (-1 : k) * E0 - (sp0 rfl).1 - (sp0 rfl).2
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | linear_combination (-1 : k) * E0 - (sp0 rfl).1 - (sp0 rfl).2
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | linear_combination (-1 : k) * E0 - (sp0 rfl).1 - (sp0 rfl).2
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | linear_combination (-1 : k) * E0 - (sp0 rfl).1 - (sp0 rfl).2
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | linear_combination E1 + (sp1 rfl).1 + (sp1 rfl).2
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | linear_combination E1 + (sp1 rfl).1 + (sp1 rfl).2
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | linear_combination (-1 : k) * E3 + (sp2 rfl).1 + (sp2 rfl).2 + l 4 * h2c
+  · first
+    | exact absurd hσ (by decide)
+    | exact absurd rfl hne
+    | exact absurd rfl hne
+
+theorem k4_gens_odd (k : Type) [Field k] (h2 : (2 : k) ≠ 0) {J : Type} [Finite J] (h : J → B3)
+    (f' : free k J h ⟶ k4.C1 k)
+    (hc : ∀ r, LinearMap.range (f'.app r).hom = LinearMap.ker ((k4.del1 k).app r).hom) :
+    (∃ j, h j = b3 false true true) ∧ (∃ j, h j = b3 true false true) ∧ (∃ j, h j = b3 true true false) := by
+  have hm0 : (Finsupp.single (0 : Fin 3) (1 : k)) ∈ Finsupp.supported k k {x | ((![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) : Fin 3 → B3) x ≤ b3 false true true} :=
+    Finsupp.single_mem_supported k 1 (show ((![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) : Fin 3 → B3) 0 ≤ b3 false true true from le_rfl)
+  obtain ⟨c0_0, c0_1, c0_2, c0_3, c0_4, c0_5⟩ := k4_FM3_eqs k (b3 false true true) (Finsupp.single (0 : Fin 3) (1 : k)) hm0
+  have hmem0 := LinearMap.mem_range_self (((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k))).app (b3 false true true)).hom ⟨(Finsupp.single (0 : Fin 3) (1 : k)), hm0⟩
+  rw [k4_cov1_odd k h2 (b3 false true true)] at hmem0
+  have val0 : ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k))).app (b3 false true true)).hom ⟨(Finsupp.single (0 : Fin 3) (1 : k)), hm0⟩).1 (0 : Fin 6) = 1 := c0_0.trans (by simp [Finsupp.single_apply])
+  have g0 := k4_lb k h f' hc (b3 false true true) (Finsupp.lapply (0 : Fin 6)) (k4_H011 k) (((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k)).app (b3 false true true)).hom ⟨(Finsupp.single (0 : Fin 3) (1 : k)), hm0⟩) hmem0
+    (fun hz => one_ne_zero (val0.symm.trans (hz : ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k))).app (b3 false true true)).hom ⟨(Finsupp.single (0 : Fin 3) (1 : k)), hm0⟩).1 (0 : Fin 6) = 0)))
+  have hm1 : (Finsupp.single (1 : Fin 3) (1 : k)) ∈ Finsupp.supported k k {x | ((![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) : Fin 3 → B3) x ≤ b3 true false true} :=
+    Finsupp.single_mem_supported k 1 (show ((![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) : Fin 3 → B3) 1 ≤ b3 true false true from le_rfl)
+  obtain ⟨c1_0, c1_1, c1_2, c1_3, c1_4, c1_5⟩ := k4_FM3_eqs k (b3 true false true) (Finsupp.single (1 : Fin 3) (1 : k)) hm1
+  have hmem1 := LinearMap.mem_range_self (((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k))).app (b3 true false true)).hom ⟨(Finsupp.single (1 : Fin 3) (1 : k)), hm1⟩
+  rw [k4_cov1_odd k h2 (b3 true false true)] at hmem1
+  have val1 : ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k))).app (b3 true false true)).hom ⟨(Finsupp.single (1 : Fin 3) (1 : k)), hm1⟩).1 (0 : Fin 6) = 1 := c1_0.trans (by simp [Finsupp.single_apply])
+  have g1 := k4_lb k h f' hc (b3 true false true) (Finsupp.lapply (0 : Fin 6)) (k4_H101 k) (((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k)).app (b3 true false true)).hom ⟨(Finsupp.single (1 : Fin 3) (1 : k)), hm1⟩) hmem1
+    (fun hz => one_ne_zero (val1.symm.trans (hz : ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k))).app (b3 true false true)).hom ⟨(Finsupp.single (1 : Fin 3) (1 : k)), hm1⟩).1 (0 : Fin 6) = 0)))
+  have hm2 : (Finsupp.single (2 : Fin 3) (1 : k)) ∈ Finsupp.supported k k {x | ((![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) : Fin 3 → B3) x ≤ b3 true true false} :=
+    Finsupp.single_mem_supported k 1 (show ((![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) : Fin 3 → B3) 2 ≤ b3 true true false from le_rfl)
+  obtain ⟨c2_0, c2_1, c2_2, c2_3, c2_4, c2_5⟩ := k4_FM3_eqs k (b3 true true false) (Finsupp.single (2 : Fin 3) (1 : k)) hm2
+  have hmem2 := LinearMap.mem_range_self (((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k))).app (b3 true true false)).hom ⟨(Finsupp.single (2 : Fin 3) (1 : k)), hm2⟩
+  rw [k4_cov1_odd k h2 (b3 true true false)] at hmem2
+  have val2 : ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k))).app (b3 true true false)).hom ⟨(Finsupp.single (2 : Fin 3) (1 : k)), hm2⟩).1 (2 : Fin 6) = 1 := c2_2.trans (by simp [Finsupp.single_apply])
+  have g2 := k4_lb k h f' hc (b3 true true false) (Finsupp.lapply (2 : Fin 6)) (k4_H110 k) (((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k)).app (b3 true true false)).hom ⟨(Finsupp.single (2 : Fin 3) (1 : k)), hm2⟩) hmem2
+    (fun hz => one_ne_zero (val2.symm.trans (hz : ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k))).app (b3 true true false)).hom ⟨(Finsupp.single (2 : Fin 3) (1 : k)), hm2⟩).1 (2 : Fin 6) = 0)))
+  exact ⟨g0, g1, g2⟩
+
+theorem k4_gens_even (k : Type) [Field k] (h2c : (2 : k) = 0) {J : Type} [Finite J] (h : J → B3)
+    (f' : free k J h ⟶ k4.C1 k)
+    (hc : ∀ r, LinearMap.range (f'.app r).hom = LinearMap.ker ((k4.del1 k).app r).hom) :
+    (∃ j, h j = b3 false true true) ∧ (∃ j, h j = b3 true false true) ∧ (∃ j, h j = b3 true true false) ∧ (∃ j, h j = b3 true true true) := by
+  have hm0 : (Finsupp.single (0 : Fin 4) (1 : k)) ∈ Finsupp.supported k k {x | ((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) x ≤ b3 false true true} :=
+    Finsupp.single_mem_supported k 1 (show ((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) 0 ≤ b3 false true true from le_rfl)
+  obtain ⟨c0_0, c0_1, c0_2, c0_3, c0_4, c0_5⟩ := k4_FM4_eqs k (b3 false true true) (Finsupp.single (0 : Fin 4) (1 : k)) hm0
+  have hmem0 := LinearMap.mem_range_self (((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app (b3 false true true)).hom ⟨(Finsupp.single (0 : Fin 4) (1 : k)), hm0⟩
+  rw [k4_cov1_even k (b3 false true true)] at hmem0
+  have val0 : ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app (b3 false true true)).hom ⟨(Finsupp.single (0 : Fin 4) (1 : k)), hm0⟩).1 (0 : Fin 6) = 1 := c0_0.trans (by simp [Finsupp.single_apply])
+  have g0 := k4_lb k h f' hc (b3 false true true) (Finsupp.lapply (0 : Fin 6)) (k4_H011 k) (((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k)).app (b3 false true true)).hom ⟨(Finsupp.single (0 : Fin 4) (1 : k)), hm0⟩) hmem0
+    (fun hz => one_ne_zero (val0.symm.trans (hz : ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app (b3 false true true)).hom ⟨(Finsupp.single (0 : Fin 4) (1 : k)), hm0⟩).1 (0 : Fin 6) = 0)))
+  have hm1 : (Finsupp.single (1 : Fin 4) (1 : k)) ∈ Finsupp.supported k k {x | ((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) x ≤ b3 true false true} :=
+    Finsupp.single_mem_supported k 1 (show ((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) 1 ≤ b3 true false true from le_rfl)
+  obtain ⟨c1_0, c1_1, c1_2, c1_3, c1_4, c1_5⟩ := k4_FM4_eqs k (b3 true false true) (Finsupp.single (1 : Fin 4) (1 : k)) hm1
+  have hmem1 := LinearMap.mem_range_self (((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app (b3 true false true)).hom ⟨(Finsupp.single (1 : Fin 4) (1 : k)), hm1⟩
+  rw [k4_cov1_even k (b3 true false true)] at hmem1
+  have val1 : ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app (b3 true false true)).hom ⟨(Finsupp.single (1 : Fin 4) (1 : k)), hm1⟩).1 (0 : Fin 6) = 1 := c1_0.trans (by simp [Finsupp.single_apply])
+  have g1 := k4_lb k h f' hc (b3 true false true) (Finsupp.lapply (0 : Fin 6)) (k4_H101 k) (((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k)).app (b3 true false true)).hom ⟨(Finsupp.single (1 : Fin 4) (1 : k)), hm1⟩) hmem1
+    (fun hz => one_ne_zero (val1.symm.trans (hz : ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app (b3 true false true)).hom ⟨(Finsupp.single (1 : Fin 4) (1 : k)), hm1⟩).1 (0 : Fin 6) = 0)))
+  have hm2 : (Finsupp.single (2 : Fin 4) (1 : k)) ∈ Finsupp.supported k k {x | ((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) x ≤ b3 true true false} :=
+    Finsupp.single_mem_supported k 1 (show ((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) 2 ≤ b3 true true false from le_rfl)
+  obtain ⟨c2_0, c2_1, c2_2, c2_3, c2_4, c2_5⟩ := k4_FM4_eqs k (b3 true true false) (Finsupp.single (2 : Fin 4) (1 : k)) hm2
+  have hmem2 := LinearMap.mem_range_self (((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app (b3 true true false)).hom ⟨(Finsupp.single (2 : Fin 4) (1 : k)), hm2⟩
+  rw [k4_cov1_even k (b3 true true false)] at hmem2
+  have val2 : ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app (b3 true true false)).hom ⟨(Finsupp.single (2 : Fin 4) (1 : k)), hm2⟩).1 (2 : Fin 6) = 1 := c2_2.trans (by simp [Finsupp.single_apply])
+  have g2 := k4_lb k h f' hc (b3 true true false) (Finsupp.lapply (2 : Fin 6)) (k4_H110 k) (((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k)).app (b3 true true false)).hom ⟨(Finsupp.single (2 : Fin 4) (1 : k)), hm2⟩) hmem2
+    (fun hz => one_ne_zero (val2.symm.trans (hz : ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app (b3 true true false)).hom ⟨(Finsupp.single (2 : Fin 4) (1 : k)), hm2⟩).1 (2 : Fin 6) = 0)))
+  have hm3 : (Finsupp.single (3 : Fin 4) (1 : k)) ∈ Finsupp.supported k k {x | ((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) x ≤ b3 true true true} :=
+    Finsupp.single_mem_supported k 1 (show ((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) 3 ≤ b3 true true true from le_rfl)
+  obtain ⟨c3_0, c3_1, c3_2, c3_3, c3_4, c3_5⟩ := k4_FM4_eqs k (b3 true true true) (Finsupp.single (3 : Fin 4) (1 : k)) hm3
+  have hmem3 := LinearMap.mem_range_self (((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app (b3 true true true)).hom ⟨(Finsupp.single (3 : Fin 4) (1 : k)), hm3⟩
+  rw [k4_cov1_even k (b3 true true true)] at hmem3
+  have val3 : ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app (b3 true true true)).hom ⟨(Finsupp.single (3 : Fin 4) (1 : k)), hm3⟩).1 (0 : Fin 6) - ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app (b3 true true true)).hom ⟨(Finsupp.single (3 : Fin 4) (1 : k)), hm3⟩).1 (3 : Fin 6) + ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app (b3 true true true)).hom ⟨(Finsupp.single (3 : Fin 4) (1 : k)), hm3⟩).1 (4 : Fin 6) = 1 := by
+    rw [c3_0, c3_3, c3_4]
+    simp [Finsupp.single_apply]
+  have g3 := k4_lb k h f' hc (b3 true true true) ((Finsupp.lapply (0 : Fin 6) - Finsupp.lapply (3 : Fin 6) + Finsupp.lapply (4 : Fin 6))) (k4_H111 k h2c) (((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k)).app (b3 true true true)).hom ⟨(Finsupp.single (3 : Fin 4) (1 : k)), hm3⟩) hmem3
+    (fun hz => one_ne_zero (val3.symm.trans (hz : ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app (b3 true true true)).hom ⟨(Finsupp.single (3 : Fin 4) (1 : k)), hm3⟩).1 (0 : Fin 6) - ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app (b3 true true true)).hom ⟨(Finsupp.single (3 : Fin 4) (1 : k)), hm3⟩).1 (3 : Fin 6) + ((((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k))).app (b3 true true true)).hom ⟨(Finsupp.single (3 : Fin 4) (1 : k)), hm3⟩).1 (4 : Fin 6) = 0)))
+  exact ⟨g0, g1, g2, g3⟩
+
+
+theorem k4_lb2 (k : Type) [Field k] (h2c : (2 : k) = 0) {J : Type} [Finite J] (h : J → B3)
+    (f' : free k J h ⟶ free k (Fin 4) (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3))
+    (hc : ∀ r, LinearMap.range (f'.app r).hom = LinearMap.ker ((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k)).app r).hom) :
+    ∃ j, h j = b3 true true true := by
+  let φ : (free k (Fin 4) (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3)).obj (b3 true true true) →ₗ[k] k :=
+    (Finsupp.lapply (0 : Fin 4)).comp
+      (Submodule.subtype (Finsupp.supported k k {i | ((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) i ≤ b3 true true true}))
+  have hφ : ∀ (σ : B3) (hσ : σ ≤ b3 true true true), σ ≠ b3 true true true →
+      ∀ v ∈ LinearMap.ker ((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k)).app σ).hom,
+      φ (((free k (Fin 4) (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3)).map (homOfLE hσ)).hom v) = 0 := by
+    intro σ hσ hne v hv
+    obtain ⟨m, hm⟩ := v
+    have hv0 : ((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k)).app σ).hom ⟨m, hm⟩ = 0 := hv
+    obtain ⟨c0, c1, c2, c3, c4, c5⟩ := k4_FM4_eqs k σ m hm
+    have z : ∀ e : Fin 6, (((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k)).app σ).hom ⟨m, hm⟩).1 e = 0 := fun e => by
+      rw [hv0]; rfl
+    have d1 : m 0 - m 1 = 0 := c1.symm.trans (z 1)
+    have m1e : m 1 = m 0 := by linear_combination (-1 : k) * d1
+    have hn : ¬ b3 true true true ≤ σ := fun hle => hne (le_antisymm hσ hle)
+    show m 0 = 0
+    exact k4_m0_zero k σ m hm m1e hn
+  have hl1 : (Finsupp.single () (1 : k) : Unit →₀ k) ∈
+      Finsupp.supported k k {j | ((fun _ : Unit => b3 true true true) : Unit → B3) j ≤ b3 true true true} :=
+    Finsupp.single_mem_supported k 1 (show ((fun _ : Unit => b3 true true true) : Unit → B3) () ≤ b3 true true true from le_rfl)
+  have hw : ((freeMap (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun _ : Unit => b3 true true true) (fun _ : Unit => (Finsupp.equivFunOnFinite.symm (![1,1,1,0] : Fin 4 → k) : Fin 4 →₀ k)) (k4_hA5 k)).app (b3 true true true)).hom ⟨Finsupp.single () (1 : k), hl1⟩ ∈
+      LinearMap.ker ((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k)).app (b3 true true true)).hom := by
+    have := LinearMap.mem_range_self ((freeMap (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun _ : Unit => b3 true true true) (fun _ : Unit => (Finsupp.equivFunOnFinite.symm (![1,1,1,0] : Fin 4 → k) : Fin 4 →₀ k)) (k4_hA5 k)).app (b3 true true true)).hom
+      ⟨Finsupp.single () (1 : k), hl1⟩
+    rw [k4_cov2_even k h2c] at this
+    exact this
+  refine lb_grade k h f' (fun r => LinearMap.ker ((freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k)).app r).hom) hc (b3 true true true) φ hφ
+    _ hw ?_
+  show ((((freeMap (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun _ : Unit => b3 true true true) (fun _ : Unit => (Finsupp.equivFunOnFinite.symm (![1,1,1,0] : Fin 4 → k) : Fin 4 →₀ k)) (k4_hA5 k)).app (b3 true true true)).hom ⟨Finsupp.single () (1 : k), hl1⟩).1) 0 ≠ 0
+  obtain ⟨f0, _, _, _⟩ := k4_FM5_eqs k _ (Finsupp.single () (1 : k)) hl1
+  rw [f0, Finsupp.single_eq_same]
+  exact one_ne_zero
+
+theorem k4_fiber3 (r : B3) : fiberCard ((![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) : Fin 3 → B3) r =
+    delta (b3 false true true) r + delta (b3 true false true) r + delta (b3 true true false) r := by
+  rw [fiberCard_eq_sum, Fin.sum_univ_three]
+  rfl
+
+theorem k4_fiber4 (r : B3) : fiberCard ((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) r =
+    delta (b3 false true true) r + delta (b3 true false true) r + delta (b3 true true false) r +
+      delta (b3 true true true) r := by
+  rw [fiberCard_eq_sum, Fin.sum_univ_four]
+  rfl
+
+theorem k4_res_odd (k : Type) [Field k] (h2 : (2 : k) ≠ 0) :
+    ∃ C : Resolution (k4.H0 k), C.IsMinRes 3 ∧
+      fiberCard (C.g 2) = (fun r => delta (b3 false true true) r + delta (b3 true false true) r +
+        delta (b3 true true false) r) ∧ fiberCard (C.g 3) = (fun _ => 0) := by
+  have hmin := FGraph.theorem3_8_2 k k4 k4_isMinimal
+  refine ⟨{ I := fun i => match i with
+              | 0 => Fin 4 | 1 => Fin 6 | 2 => Fin 3 | _ + 3 => PEmpty,
+            g := fun i => match i with
+              | 0 => k4.fv | 1 => k4Fe | 2 => (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) | _ + 3 => fun x => PEmpty.elim x,
+            ε := cokernel.π (k4.del1 k),
+            d := fun i => match i with
+              | 0 => k4.del1 k | 1 => (freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) (fun j : Fin 3 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1]] : Fin 3 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA3 k)) | _ + 2 => 0 }, ?_, ?_, ?_⟩
+  · refine ⟨?_, hmin.1.2.1, ?_⟩
+    · intro i hi
+      interval_cases i
+      · exact (inferInstance : Finite (Fin 4))
+      · exact (inferInstance : Finite (Fin 6))
+      · exact (inferInstance : Finite (Fin 3))
+      · exact (inferInstance : Finite PEmpty.{1})
+    · intro i hi
+      interval_cases i
+      · exact hmin.1.2.2 0 (by omega)
+      · refine ⟨(inferInstance : Finite (Fin 3)), fun r => k4_cov1_odd k h2 r, ?_⟩
+        intro J _ h f' hc
+        obtain ⟨g0, g1, g2⟩ := k4_gens_odd k h2 h f' hc
+        refine card_le_cover (I := Fin 3) (![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) k4_inj3 h ?_
+        intro i
+        fin_cases i
+        · exact g0
+        · exact g1
+        · exact g2
+      · refine ⟨(inferInstance : Finite PEmpty.{1}), ?_, ?_⟩
+        · intro r
+          have hk := k4_ker3 k h2 r
+          refine Eq.trans ?_ hk.symm
+          simp
+        · intro J _ h f' hc
+          show Nat.card PEmpty.{1} ≤ _
+          simp
+  · funext r
+    show fiberCard ((![b3 false true true, b3 true false true, b3 true true false] : Fin 3 → B3) : Fin 3 → B3) r = _
+    exact k4_fiber3 r
+  · funext r
+    show Nat.card {i : PEmpty // PEmpty.elim i = r} = 0
+    exact Nat.card_of_isEmpty
+
+theorem k4_res_even (k : Type) [Field k] (h2c : (2 : k) = 0) :
+    ∃ C : Resolution (k4.H0 k), C.IsMinRes 3 ∧
+      fiberCard (C.g 2) = (fun r => delta (b3 false true true) r + delta (b3 true false true) r +
+        delta (b3 true true false) r + delta (b3 true true true) r) ∧
+      fiberCard (C.g 3) = delta (b3 true true true) := by
+  have hmin := FGraph.theorem3_8_2 k k4 k4_isMinimal
+  refine ⟨{ I := fun i => match i with
+              | 0 => Fin 4 | 1 => Fin 6 | 2 => Fin 4 | 3 => Unit | _ + 4 => PEmpty,
+            g := fun i => match i with
+              | 0 => k4.fv | 1 => k4Fe | 2 => (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) | 3 => (fun _ : Unit => b3 true true true)
+              | _ + 4 => fun x => PEmpty.elim x,
+            ε := cokernel.π (k4.del1 k),
+            d := fun i => match i with
+              | 0 => k4.del1 k | 1 => (freeMap k4Fe (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun j : Fin 4 => (Finsupp.equivFunOnFinite.symm ((![![1,1,0,0,-1,1], ![1,-1,-1,1,0,0], ![0,0,1,1,-1,-1], ![1,0,-1,0,0,1]] : Fin 4 → Fin 6 → k) j) : Fin 6 →₀ k)) (k4_hA4 k)) | 2 => (freeMap (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) (fun _ : Unit => b3 true true true) (fun _ : Unit => (Finsupp.equivFunOnFinite.symm (![1,1,1,0] : Fin 4 → k) : Fin 4 →₀ k)) (k4_hA5 k)) | _ + 3 => 0 }, ?_, ?_, ?_⟩
+  · refine ⟨?_, hmin.1.2.1, ?_⟩
+    · intro i hi
+      interval_cases i
+      · exact (inferInstance : Finite (Fin 4))
+      · exact (inferInstance : Finite (Fin 6))
+      · exact (inferInstance : Finite (Fin 4))
+      · exact (inferInstance : Finite Unit)
+    · intro i hi
+      interval_cases i
+      · exact hmin.1.2.2 0 (by omega)
+      · refine ⟨(inferInstance : Finite (Fin 4)), fun r => k4_cov1_even k r, ?_⟩
+        intro J _ h f' hc
+        obtain ⟨g0, g1, g2, g3⟩ := k4_gens_even k h2c h f' hc
+        refine card_le_cover (I := Fin 4) (![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) k4_inj4 h ?_
+        intro i
+        fin_cases i
+        · exact g0
+        · exact g1
+        · exact g2
+        · exact g3
+      · refine ⟨(inferInstance : Finite Unit), fun r => k4_cov2_even k h2c r, ?_⟩
+        intro J _ h f' hc
+        obtain ⟨j, _⟩ := k4_lb2 k h2c h f' hc
+        have : Nonempty J := ⟨j⟩
+        show Nat.card Unit ≤ Nat.card J
+        rw [Nat.card_unique]
+        exact Nat.card_pos
+  · funext r
+    show fiberCard ((![b3 false true true, b3 true false true, b3 true true false, b3 true true true] : Fin 4 → B3) : Fin 4 → B3) r = _
+    exact k4_fiber4 r
+  · funext r
+    show Nat.card {i : Unit // b3 true true true = r} = delta (b3 true true true) r
+    unfold delta
+    by_cases hr : b3 true true true = r
+    · simp [hr]
+    · simp [hr, Ne.symm hr]
+
+theorem k4_final (k : Type) [Field k] :
+    k4.IsMinimal ∧ Resolvable (k4.H0 k) 3 ∧
+      betti (k4.H0 k) 2 = (fun r => delta (b3 false true true) r + delta (b3 true false true) r +
+        delta (b3 true true false) r + if ringChar k = 2 then delta (b3 true true true) r else 0) ∧
+      betti (k4.H0 k) 3 = (fun r => if ringChar k = 2 then delta (b3 true true true) r else 0) := by
+  by_cases h : ringChar k = 2
+  · obtain ⟨C, hC, h2, h3⟩ := k4_res_even k (Q4.two_eq_zero_of_char k h)
+    refine ⟨k4_isMinimal, ⟨C, isRes_of_isMinRes' hC⟩, ?_, ?_⟩
+    · rw [betti_eq_of_isMinRes hC 2 (by omega), h2]
+      funext r
+      simp [h]
+    · rw [betti_eq_of_isMinRes hC 3 le_rfl, h3]
+      funext r
+      simp [h]
+  · obtain ⟨C, hC, h2, h3⟩ := k4_res_odd k (Q4.two_ne_zero_of_char k h)
+    refine ⟨k4_isMinimal, ⟨C, isRes_of_isMinRes' hC⟩, ?_, ?_⟩
+    · rw [betti_eq_of_isMinRes hC 2 (by omega), h2]
+      funext r
+      simp [h]
+    · rw [betti_eq_of_isMinRes hC 3 le_rfl, h3]
+      funext r
+      simp [h]
+
 /-- **Gap (error).** Corrected form of Lemma 5.5 (p. 18): the second and third Betti tables of
 `H₀(k4; k)` depend on the characteristic of `k`, over the finite poset `{0, 1}³`. The three
 `4`-cycles, at `011`, `101`, and `110`, are independent at `111` if and only if the characteristic
@@ -883,6 +2284,6 @@ theorem lemma5_5_corrected (k : Type) [Field k] :
       betti (k4.H0 k) 2 = (fun r => delta (b3 false true true) r + delta (b3 true false true) r +
         delta (b3 true true false) r + if ringChar k = 2 then delta (b3 true true true) r else 0) ∧
       betti (k4.H0 k) 3 = (fun r => if ringChar k = 2 then delta (b3 true true true) r else 0) := by
-  sorry
+  exact k4_final k
 
 end P2410_22242
