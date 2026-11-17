@@ -48,11 +48,26 @@ def descApp (X : PMod P k) {I : Type} (g : I → P) (x : ∀ i, X.obj (g i)) (s 
   ModuleCat.ofHom ((Finsupp.linearCombination k (descFamily X g x s)).comp
     (Finsupp.supported k k {i | g i ≤ s}).subtype)
 
+theorem descFamily_map (X : PMod P k) {I : Type} (g : I → P) (x : ∀ i, X.obj (g i))
+    {s t : P} (h : s ⟶ t) (i : I) (hi : g i ≤ s) :
+    (X.map h).hom (descFamily X g x s i) = descFamily X g x t i := by
+  have hi' : g i ≤ t := hi.trans (leOfHom h)
+  simp only [descFamily, hi, hi', dite_true]
+  rw [← ModuleCat.comp_apply, ← X.map_comp]
+  rfl
+
 /-- Obligation of `freeDesc`: naturality. -/
 theorem descApp_naturality (X : PMod P k) {I : Type} (g : I → P) (x : ∀ i, X.obj (g i))
     {s t : P} (h : s ⟶ t) :
     (free k I g).map h ≫ descApp X g x t = descApp X g x s ≫ X.map h := by
-  sorry
+  ext ⟨v, hv⟩
+  show Finsupp.linearCombination k (descFamily X g x t) v =
+    (X.map h).hom (Finsupp.linearCombination k (descFamily X g x s) v)
+  rw [Finsupp.linearCombination_apply, Finsupp.linearCombination_apply]
+  simp only [Finsupp.sum]
+  rw [map_sum]
+  refine Finset.sum_congr rfl fun i hi => ?_
+  rw [map_smul, descFamily_map X g x h i (hv hi)]
 
 /-- Proof of Lemma 2.4 (p. 6). A morphism out of a free module is determined by the images
 `x i ∈ X (g i)` of the generators, and any such family defines one. -/
@@ -64,24 +79,76 @@ def freeDesc (X : PMod P k) {I : Type} (g : I → P) (x : ∀ i, X.obj (g i)) :
 /-- `freeDesc` sends the generator `{j}` to `x j`. -/
 theorem freeDesc_gen (X : PMod P k) {I : Type} (g : I → P) (x : ∀ i, X.obj (g i)) (j : I) :
     ((freeDesc X g x).app (g j)).hom (gen I g j) = x j := by
-  sorry
+  show (Finsupp.linearCombination k (descFamily X g x (g j))) (Finsupp.single j 1) = _
+  rw [Finsupp.linearCombination_single, one_smul]
+  simp [descFamily]
+
+theorem supp_elt_eq_sum {I : Type} (S : Set I) (v : I →₀ k) (hv : ∀ i, v i ≠ 0 → i ∈ S)
+    (hv' : v ∈ Finsupp.supported k k S) :
+    (⟨v, hv'⟩ : Finsupp.supported k k S) = ∑ i : v.support, v i •
+      (⟨Finsupp.single i 1, Finsupp.single_mem_supported k 1
+        (hv i (Finsupp.mem_support_iff.mp i.2))⟩ : Finsupp.supported k k S) := by
+  apply Subtype.ext
+  rw [Submodule.coe_sum]
+  simp only [Submodule.coe_smul, Finsupp.smul_single, smul_eq_mul, mul_one]
+  rw [Finset.sum_coe_sort v.support (fun i => Finsupp.single i (v i))]
+  exact (Finsupp.sum_single v).symm
+
+theorem free_elt_eq_sum {I : Type} (g : I → P) (s : P) (v : I →₀ k)
+    (hv : ∀ i, v i ≠ 0 → g i ≤ s) (hv' : v ∈ Finsupp.supported k k {i | g i ≤ s}) :
+    (⟨v, hv'⟩ : (free k I g).obj s) =
+      ∑ i : v.support, v i • ((free k I g).map
+        (homOfLE (hv i (Finsupp.mem_support_iff.mp i.2)))).hom (gen I g i) :=
+  supp_elt_eq_sum {i | g i ≤ s} v hv hv'
+
+theorem app_map_gen {X : PMod P k} {I : Type} {g : I → P} (φ : free k I g ⟶ X) {s : P} (i : I)
+    (h : g i ≤ s) :
+    (φ.app s).hom (((free k I g).map (homOfLE h)).hom (gen I g i)) =
+      (X.map (homOfLE h)).hom ((φ.app (g i)).hom (gen I g i)) :=
+  LinearMap.congr_fun (congrArg ModuleCat.Hom.hom (φ.naturality (homOfLE h))) (gen I g i)
 
 /-- Two morphisms out of a free module that agree on the generators are equal. -/
 theorem free_hom_ext {X : PMod P k} {I : Type} {g : I → P} (φ ψ : free k I g ⟶ X)
     (h : ∀ j, (φ.app (g j)).hom (gen I g j) = (ψ.app (g j)).hom (gen I g j)) : φ = ψ := by
-  sorry
+  ext s ⟨v, hv'⟩
+  have hv : ∀ i, v i ≠ 0 → g i ≤ s := fun i hi => hv' (Finsupp.mem_support_iff.mpr hi)
+  rw [free_elt_eq_sum g s v hv hv']
+  simp only [map_sum, map_smul, app_map_gen, h]
 
 /-- Obligation of `freeMap`: column `j` of a matrix with entries only at grades `g i ≤ h j`
 lies in `free I g (h j)`. -/
 theorem freeMap_mem {I J : Type} (g : I → P) (h : J → P) (A : J → I →₀ k)
     (hA : ∀ j i, A j i ≠ 0 → g i ≤ h j) (j : J) :
     A j ∈ Finsupp.supported k k {i | g i ≤ h j} := by
-  sorry
+  intro i hi
+  exact hA j i (Finsupp.mem_support_iff.mp hi)
 
 /-- The morphism `free J h ⟶ free I g` given by a matrix `A`, with `{j} ↦ Σᵢ A j i · {i}`. -/
 def freeMap {I J : Type} (g : I → P) (h : J → P) (A : J → I →₀ k)
     (hA : ∀ j i, A j i ≠ 0 → g i ≤ h j) : free k J h ⟶ free k I g :=
   freeDesc (free k I g) h (fun j => ⟨A j, freeMap_mem g h A hA j⟩)
+
+theorem exists_coord {I : Type} (g : I → P) (s : P) (i : I) :
+    ∃ c : (free k I g).obj s →ₗ[k] k, ∀ y, c y = Subtype.val y i :=
+  ⟨Finsupp.lapply i ∘ₗ (Finsupp.supported k k {i | g i ≤ s}).subtype, fun _ => rfl⟩
+
+theorem mem_of_gens_supp {X : PMod P k} {I : Type} {g : I → P} (φ : free k I g ⟶ X) (s : P)
+    (N : Submodule k (X.obj s)) (w : (free k I g).obj s)
+    (hN : ∀ i (h : g i ≤ s), Subtype.val w i ≠ 0 →
+      (X.map (homOfLE h)).hom ((φ.app (g i)).hom (gen I g i)) ∈ N) :
+    (φ.app s).hom w ∈ N := by
+  obtain ⟨v, hv'⟩ := w
+  have hv : ∀ i, v i ≠ 0 → g i ≤ s := fun i hi => hv' (Finsupp.mem_support_iff.mpr hi)
+  rw [free_elt_eq_sum g s v hv hv']
+  simp only [map_sum, map_smul, app_map_gen]
+  exact Submodule.sum_mem _ fun i _ => Submodule.smul_mem _ _
+    (hN i (hv i (Finsupp.mem_support_iff.mp i.2)) (Finsupp.mem_support_iff.mp i.2))
+
+theorem mem_of_gens {X : PMod P k} {I : Type} {g : I → P} (φ : free k I g ⟶ X)
+    (N : ∀ r, Submodule k (X.obj r))
+    (hN : ∀ i s (h : g i ≤ s), (X.map (homOfLE h)).hom ((φ.app (g i)).hom (gen I g i)) ∈ N s)
+    (s : P) (w : (free k I g).obj s) : (φ.app s).hom w ∈ N s :=
+  mem_of_gens_supp φ s (N s) w fun i h _ => hN i s h
 
 /-- Section 2 (p. 5). The module `P_r`: `k` at `s ≥ r`, `0` elsewhere, identities between. -/
 def proj (k : Type) [Field k] (r : P) : PMod P k := free k Unit (fun _ => r)
@@ -100,7 +167,10 @@ def IsInj {M N : PMod P k} (f : M ⟶ N) : Prop := ∀ r, Function.Injective (f.
 Results used: `freeDesc`. -/
 theorem lemma2_4 {M N : PMod P k} (f : M ⟶ N) (hf : IsSurj f) {I : Type} (g : I → P)
     (h : free k I g ⟶ N) : ∃ h' : free k I g ⟶ M, h' ≫ f = h := by
-  sorry
+  choose m hm using fun j => hf (g j) ((h.app (g j)).hom (gen I g j))
+  refine ⟨freeDesc M g m, free_hom_ext _ _ fun j => ?_⟩
+  show (f.app (g j)).hom (((freeDesc M g m).app (g j)).hom (gen I g j)) = _
+  rw [freeDesc_gen, hm]
 
 /-- Definition 2.3 (p. 6). `M` is projective of finite rank: isomorphic to a finite direct sum
 of modules `P_r`. -/
@@ -110,11 +180,75 @@ def IsProjFin (M : PMod P k) : Prop :=
 /-- The number of generators of grade `r`. -/
 def fiberCard {I : Type} (g : I → P) (r : P) : ℕ := Nat.card {i // g i = r}
 
+theorem rad_lemma {I J : Type} {g : I → P} {h : J → P} (φ : free k I g ⟶ free k J h) (r : P)
+    (z : (free k I g).obj r) (hz : ∀ i, g i = r → Subtype.val z i = 0) (j : J) (hj : h j = r) :
+    Subtype.val ((φ.app r).hom z) j = 0 := by
+  obtain ⟨c, hc⟩ := exists_coord (k := k) h r j
+  rw [← hc]
+  have : (φ.app r).hom z ∈ LinearMap.ker c := by
+    refine mem_of_gens_supp φ r (LinearMap.ker c) z fun i hi hne => ?_
+    rw [LinearMap.mem_ker, hc]
+    have hlt : g i ≠ r := fun e => hne (hz i e)
+    have hmem := Subtype.property ((φ.app (g i)).hom (gen I g i))
+    have hjn : j ∉ {j' | h j' ≤ g i} := by
+      intro hjle
+      have h1 : r ≤ g i := by rw [← hj]; exact hjle
+      exact hlt (le_antisymm hi h1)
+    rw [Finsupp.mem_supported'] at hmem
+    exact hmem j hjn
+  exact this
+
+theorem fiber_le_of_retract {I J : Type} [Finite I] [Finite J] {g : I → P} {h : J → P}
+    (φ : free k I g ⟶ free k J h) (ψ : free k J h ⟶ free k I g) (r : P)
+    (hret : ∀ x, (ψ.app r).hom ((φ.app r).hom x) = x) : fiberCard g r ≤ fiberCard h r := by
+  classical
+  obtain ⟨σ, hσ⟩ : ∃ σ : ({i | g i = r} →₀ k) →ₗ[k] (free k I g).obj r,
+      ∀ v i (hi : g i = r), Subtype.val (σ v) i = v ⟨i, hi⟩ := by
+    have hmem : ∀ v : ({i | g i = r} →₀ k),
+        Finsupp.lmapDomain k k Subtype.val v ∈ Finsupp.supported k k {i | g i ≤ r} := by
+      intro v
+      rw [Finsupp.lmapDomain_apply, Finsupp.mem_supported]
+      intro i hi
+      obtain ⟨a, -, rfl⟩ := Finset.mem_image.mp (Finsupp.mapDomain_support (Finset.mem_coe.mp hi))
+      exact le_of_eq a.2
+    refine ⟨LinearMap.codRestrict _ (Finsupp.lmapDomain k k Subtype.val) hmem, fun v i hi => ?_⟩
+    show Finsupp.mapDomain Subtype.val v i = _
+    exact Finsupp.mapDomain_apply_of_injective Subtype.val_injective v ⟨i, hi⟩
+  obtain ⟨π, hπ⟩ : ∃ π : (free k J h).obj r →ₗ[k] ({j | h j = r} →₀ k),
+      ∀ y j (hj : h j = r), π y ⟨j, hj⟩ = Subtype.val y j :=
+    ⟨Finsupp.lsubtypeDomain {j | h j = r} ∘ₗ (Finsupp.supported k k {j | h j ≤ r}).subtype,
+      fun _ _ _ => rfl⟩
+  have hinj : Function.Injective (π ∘ₗ (φ.app r).hom ∘ₗ σ) := by
+    rw [injective_iff_map_eq_zero]
+    intro v hv
+    have h0 : ∀ j, h j = r → Subtype.val ((φ.app r).hom (σ v)) j = 0 := by
+      intro j hj
+      rw [← hπ _ j hj]
+      exact DFunLike.congr_fun hv ⟨j, hj⟩
+    ext ⟨i, hi⟩
+    have := rad_lemma ψ r ((φ.app r).hom (σ v)) h0 i hi
+    rw [hret, hσ _ _ hi] at this
+    simpa using this
+  have hle := LinearMap.finrank_le_finrank_of_injective hinj
+  have := Fintype.ofFinite {i | g i = r}
+  have := Fintype.ofFinite {j | h j = r}
+  rw [Module.finrank_finsupp_self, Module.finrank_finsupp_self] at hle
+  unfold fiberCard
+  rw [Nat.card_eq_fintype_card, Nat.card_eq_fintype_card]
+  exact hle
+
 /-- Lemma 2.5 (p. 6). The grades of a projective module of finite rank are unique up to
 multiplicity. Source: cited, [32, Proposition 6.24]. -/
 theorem lemma2_5 {I J : Type} [Finite I] [Finite J] (g : I → P) (h : J → P)
     (e : free k I g ≅ free k J h) : fiberCard g = fiberCard h := by
-  sorry
+  funext r
+  apply le_antisymm
+  · refine fiber_le_of_retract e.hom e.inv r fun x => ?_
+    have := congr_arg (fun t => (t.app r).hom x) e.hom_inv_id
+    simpa using this
+  · refine fiber_le_of_retract e.inv e.hom r fun x => ?_
+    have := congr_arg (fun t => (t.app r).hom x) e.inv_hom_id
+    simpa using this
 
 /-- Definition 2.6 (p. 6). The Betti table `β^M` of a projective module of finite rank. -/
 def projBetti (M : PMod P k) (hM : IsProjFin M) : P → ℕ :=
@@ -122,12 +256,47 @@ def projBetti (M : PMod P k) (hM : IsProjFin M) : P → ℕ :=
 
 /-- A finite free module is projective of finite rank. -/
 theorem isProjFin_free {I : Type} [Finite I] (g : I → P) : IsProjFin (free k I g) := by
-  sorry
+  classical
+  let e : I ≃ Fin (Nat.card I) := Finite.equivFin I
+  refine ⟨Nat.card I, fun j => g (e.symm j), ⟨?_⟩⟩
+  have hmem : ∀ i, Finsupp.single (e i) (1 : k) ∈
+      Finsupp.supported k k {j | g (e.symm j) ≤ g i} := fun i =>
+    Finsupp.single_mem_supported k 1 (show g (e.symm (e i)) ≤ g i by simp)
+  let Ψ : free k I g ⟶ free k (Fin (Nat.card I)) (fun j => g (e.symm j)) :=
+    freeDesc _ g (fun i => ⟨Finsupp.single (e i) 1, hmem i⟩)
+  have hΨ : ∀ i, (Ψ.app (g i)).hom (gen I g i) = ⟨Finsupp.single (e i) 1, hmem i⟩ :=
+    fun i => freeDesc_gen _ g _ i
+  let Φ : free k (Fin (Nat.card I)) (fun j => g (e.symm j)) ⟶ free k I g :=
+    freeDesc _ _ (fun j => gen I g (e.symm j))
+  have hΦ : ∀ j, (Φ.app (g (e.symm j))).hom (gen (Fin (Nat.card I)) (fun j => g (e.symm j)) j) =
+        gen I g (e.symm j) := fun j => freeDesc_gen _ _ _ j
+  refine ⟨Ψ, Φ, ?_, ?_⟩
+  · apply free_hom_ext
+    intro i
+    have hle : g (e.symm (e i)) ≤ g i := by simp
+    have h1 : (Ψ.app (g i)).hom (gen I g i) = ((free k (Fin (Nat.card I))
+        (fun j => g (e.symm j))).map (homOfLE hle)).hom
+        (gen (Fin (Nat.card I)) (fun j => g (e.symm j)) (e i)) := by
+      rw [hΨ]; rfl
+    simp only [NatTrans.comp_app, ModuleCat.hom_comp, LinearMap.comp_apply, NatTrans.id_app,
+      ModuleCat.hom_id, LinearMap.id_apply]
+    rw [h1, app_map_gen Φ (e i) hle, hΦ (e i)]
+    apply Subtype.ext
+    show Finsupp.single (e.symm (e i)) (1 : k) = Finsupp.single i 1
+    simp
+  · apply free_hom_ext
+    intro j
+    simp only [NatTrans.comp_app, ModuleCat.hom_comp, LinearMap.comp_apply, NatTrans.id_app,
+      ModuleCat.hom_id, LinearMap.id_apply]
+    rw [hΦ j, hΨ (e.symm j)]
+    apply Subtype.ext
+    show Finsupp.single (e (e.symm j)) (1 : k) = Finsupp.single j 1
+    simp
 
 /-- The Betti table of a finite free module counts its generators. Results used: Lemma 2.5. -/
 theorem projBetti_free {I : Type} [Finite I] (g : I → P) :
-    projBetti (free k I g) (isProjFin_free g) = fiberCard g := by
-  sorry
+    projBetti (free k I g) (isProjFin_free g) = fiberCard g :=
+  (lemma2_5 g _ (Classical.choice (isProjFin_free (k := k) g).choose_spec.choose_spec)).symm
 
 open scoped Classical in
 /-- Notation 2.7 (p. 6). The function `δ_r : P → ℕ`. -/
@@ -136,7 +305,14 @@ def delta (r : P) : P → ℕ := fun s => if s = r then 1 else 0
 /-- Notation 2.7 (p. 6). `δ_r = β^{P_r}`. Results used: `projBetti_free`. -/
 theorem notation2_7 (r : P) :
     projBetti (proj k r) (isProjFin_free (fun _ : Unit => r)) = delta r := by
-  sorry
+  refine (projBetti_free (k := k) (fun _ : Unit => r)).trans ?_
+  funext s
+  classical
+  by_cases hsr : s = r
+  · subst hsr
+    simp [fiberCard, delta]
+  · have : ¬ r = s := fun h => hsr h.symm
+    simp [fiberCard, delta, hsr, this]
 
 /-- A morphism `f : free I g ⟶ X` has image `N` at every grade. -/
 def Covers {X : PMod P k} {I : Type} {g : I → P} (f : free k I g ⟶ X)
