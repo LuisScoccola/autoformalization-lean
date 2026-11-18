@@ -3,20 +3,7 @@
 PhD thesis, Western University, 2020 (advisor: J. Daniel Christensen).
 Source: [`ScoccolaPhd.pdf`](ScoccolaPhd.pdf). Build: `lake build ScoccolaPhd` from the project root.
 
-The thesis gives one categorical framework, *locally persistent categories*, for the distances
-used in topological data analysis, and proves stability, completeness and path-metric results
-for all of them at once.
-
 ## Main results
-
-1. **Theorem A (4.2.2).** A functor that preserves approximate morphisms and acyclic morphisms
-   is 1-Lipschitz for the quotient interleaving distances.
-2. **Theorem B (4.1.4).** The quotient interleaving distance between `x` and `y` is the
-   infimum of `ε` such that some `x' ≃ x` and `y' ≃ y` are `ε`-interleaved.
-3. **Theorem C (4.3.3).** Under limit hypotheses, the quotient interleaving distance is
-   complete.
-4. **Theorem D (4.4.2).** If the underlying category has finite limits, the quotient
-   interleaving distance is intrinsic (a path metric).
 
 <!-- BEGIN GENERATED: main -->
 
@@ -40,40 +27,6 @@ contains `sorry`. A **proved** result uses only `propext`,
 
 <!-- END GENERATED: main -->
 
-## The results in brief
-
-Topological data analysis compares shapes through algebraic or geometric invariants:
-persistence modules, filtered spaces, metric spaces up to isometry. Each has its own
-distance: the interleaving distance, the homotopy interleaving distance, the Gromov–Hausdorff
-distance. Two objects are *`ε`-interleaved* when there are maps between them that are inverse
-"up to a shift by `ε`". The interleaving distance is the least such `ε`.
-
-A **locally persistent category** abstracts this. It is a category whose morphisms carry a
-non-negative index (an `ε`-morphism is a morphism "up to error `ε`"), with composition adding
-indices. It defines an interleaving distance on its objects. Many distances, however, should
-not distinguish objects that are "the same" in a weaker sense: homotopy equivalent, or
-isometric after completion. So one also fixes a class `W` of *acyclic* morphisms (for example
-weak equivalences) and passes to the **quotient interleaving distance**: the largest distance
-below the interleaving distance that is zero on objects related by `W`. The homotopy
-interleaving distance and the Gromov–Hausdorff distance are both of this form.
-
-* **Theorem A (stability).** A functor between such categories that preserves acyclic
-  morphisms cannot increase distances. Stability theorems of TDA (an invariant varies
-  continuously with the data) become instances of this one statement.
-* **Theorem B (characterization).** The quotient distance, defined abstractly as a quotient
-  metric, can be computed by replacing `x` and `y` with equivalent objects and interleaving
-  those. This turns the abstract definition into something one can calculate with, and it
-  drives the other proofs.
-* **Theorem C (completeness).** If the category has pullbacks and sequential limits and `W` is
-  stable under them, Cauchy sequences converge. This generalizes Cruz's completeness of the
-  interleaving distance to quotient distances such as the homotopy interleaving distance.
-* **Theorem D (intrinsic).** If the underlying category has finite limits, the distance between
-  two objects is the infimum of lengths of paths between them. This generalizes the classical
-  fact for persistence modules.
-
-Chapters 5–6 apply the framework to flows, change of enrichment, dissimilarities,
-filtrations, clustering and kernel density estimates.
-
 ## Per-file statistics
 
 <!-- BEGIN GENERATED: stats -->
@@ -93,9 +46,9 @@ filtrations, clustering and kernel density estimates.
 | **Chapter6Section5** | [ClusteringDiagrams.lean](Chapter6Section5ClusteringDiagrams.lean) | 1,900 | 50 | 49 | 6 | 1 | 788 (<code>HCl.limitConeIsLimit._proof_3</code>) | 13,303 (<code>instCategoryHCl._proof_9</code>) | [<code>hCl_quotientInterleavingDist_eq</code>](Chapter6Section5ClusteringDiagrams.lean#L1831) | <code>kdf_uniformContinuous</code> |
 | **Chapter6Section7** | [PersistentSetMetric.lean](Chapter6Section7PersistentSetMetric.lean) | 506 | 28 | 11 | 1 | 0 | 1,121 (<code>qtame_structureMap_of_interleaved</code>) | 8,531 (<code>qtame_structureMap_of_interleaved</code>) | [<code>natPointVal_closed</code>](Chapter6Section7PersistentSetMetric.lean#L96) | — |
 |  | [PersistentSets.lean](Chapter6Section7PersistentSets.lean) | 1,566 | 55 | 34 | 4 | 0 | 1,090 (<code>ffsPowered._proof_21</code>) | 17,942 (<code>ffsPowered._proof_20</code>) | [<code>finiteCost_rightContinuous</code>](Chapter6Section7PersistentSets.lean#L996) | — |
-| **PreliminariesAckerman** | [.lean](PreliminariesAckerman.lean) | 218 | 5 | 6 | 0 | 0 | 135 (<code>singleLinkage_equivalence</code>) | 1,242 (<code>singleLinkage_full</code>) | [<code>singleLinkage_equivalence</code>](PreliminariesAckerman.lean#L196) | — |
-| **PreliminariesProjectiveChainComplexes** | [.lean](PreliminariesProjectiveChainComplexes.lean) | 1,003 | 59 | 30 | 0 | 0 | 728 (<code>ProjectiveGenerators.surjective_quasiIso_boundaryLift</code>) | 8,661 (<code>ProjectiveGenerators.coverContraction._proof_2</code>) | [<code>ProjectiveGenerators.generatingTrivialCofibrations_hasSmallObjectArgument</code>](PreliminariesProjectiveChainComplexes.lean#L838) | — |
-| **ScoccolaPhd** | [.lean](../ScoccolaPhd.lean) | 15 | 0 | 0 | 0 | 0 | — | — | — | — |
+|  | [PreliminariesAckerman.lean](PreliminariesAckerman.lean) | 218 | 5 | 6 | 0 | 0 | 135 (<code>singleLinkage_equivalence</code>) | 1,242 (<code>singleLinkage_full</code>) | [<code>singleLinkage_equivalence</code>](PreliminariesAckerman.lean#L196) | — |
+|  | [PreliminariesProjectiveChainComplexes.lean](PreliminariesProjectiveChainComplexes.lean) | 1,003 | 59 | 30 | 0 | 0 | 728 (<code>ProjectiveGenerators.surjective_quasiIso_boundaryLift</code>) | 8,661 (<code>ProjectiveGenerators.coverContraction._proof_2</code>) | [<code>ProjectiveGenerators.generatingTrivialCofibrations_hasSmallObjectArgument</code>](PreliminariesProjectiveChainComplexes.lean#L838) | — |
+|  | [ScoccolaPhd.lean](../ScoccolaPhd.lean) | 15 | 0 | 0 | 0 | 0 | — | — | — | — |
 | **Total / maximum** | | **20,210** | **816** | **445** | **62** | **3** | **1,705** (<code>QFlow.mk.inj</code>) | **45,489** (<code>TerminalMidpoint.factor</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
@@ -160,7 +113,7 @@ when the declaration carrying the note is `sorry`-free.
 
 <!-- END GENERATED: gaps -->
 
-## Changes to the source
+## Changes
 
 <!-- BEGIN GENERATED: changes -->
 

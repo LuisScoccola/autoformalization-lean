@@ -1,0 +1,108 @@
+# Metadata per formalized work, read by scripts/update_stats.py. One table per lean_lib.
+
+[ScoccolaPhd]
+title = "Locally Persistent Categories and Metric Properties of Interleaving Distances"
+author = "Luis N. Scoccola"
+kind = "PhD thesis, Western University"
+year = 2020
+source = "ScoccolaPhd/ScoccolaPhd.pdf"
+scope = "Chapters 2–6"
+namespace = "ScoccolaPhd"
+
+[[ScoccolaPhd.main]]
+label = "Theorem A (4.2.2)"
+name = "ScoccolaPhd.LPFunctor.quotientInterleavingDist_le_of_acyclic"
+
+[[ScoccolaPhd.main]]
+label = "Theorem B (4.1.4)"
+name = "ScoccolaPhd.quotientInterleavingDist_eq_inf_quotientInterleaved"
+
+[[ScoccolaPhd.main]]
+label = "Theorem B (4.1.4 with Lemma 4.1.5)"
+name = "ScoccolaPhd.quotientInterleavingDist_eq_inf_acyclicCover_of_powered"
+
+[[ScoccolaPhd.main]]
+label = "Theorem C (4.3.3)"
+name = "ScoccolaPhd.quotientInterleavingDist_complete"
+
+[[ScoccolaPhd.main]]
+label = "Theorem C (4.3.3 with Prop. 3.2.15 and Lemma 4.1.5)"
+name = "ScoccolaPhd.quotientInterleavingDist_complete_of_powered"
+
+[[ScoccolaPhd.main]]
+label = "Prop. 3.2.12 (weighted pullbacks)"
+name = "ScoccolaPhd.exists_weightedPullback"
+
+[[ScoccolaPhd.main]]
+label = "Prop. 3.2.15 (weighted sequential limits)"
+name = "ScoccolaPhd.hasWeightedSeqLimits_of_powered"
+
+[[ScoccolaPhd.main]]
+label = "Prop. 3.2.19 (terminal midpoints)"
+name = "ScoccolaPhd.hasTerminalMidpoints_of_powered"
+
+[[ScoccolaPhd.main]]
+label = "Theorem D (4.4.2)"
+name = "ScoccolaPhd.interleavingDist_intrinsic"
+
+[[ScoccolaPhd.main]]
+label = "Theorem D (4.4.2 with Prop. 3.2.19)"
+name = "ScoccolaPhd.interleavingDist_intrinsic_of_powered"
+
+[P2411_19319]
+title = "Decomposing zero-dimensional persistent homology over rooted tree quivers"
+author = "Riju Bindua, Thomas Brüstle, Luis Scoccola"
+kind = "[arXiv:2411.19319](https://arxiv.org/abs/2411.19319)"
+year = 2024
+namespace = "P2411_19319"
+
+[[P2411_19319.main]]
+label = "Theorem A(1)"
+name = "P2411_19319.theoremA_1"
+
+[[P2411_19319.main]]
+label = "Theorem A(2)"
+name = "P2411_19319.theoremA_2"
+
+[[P2411_19319.main]]
+label = "Theorem B"
+name = "P2411_19319.theoremB"
+
+[[P2411_19319.main]]
+label = "Theorem 4.6"
+name = "P2411_19319.theorem4_6"
+
+[[P2411_19319.main]]
+label = "Theorem D (corrected)"
+name = "P2411_19319.theoremD"
+
+[P2410_22242]
+title = "Computing Betti tables and minimal presentations of zero-dimensional persistent homology"
+author = "Yuan Luo, Dmitriy Morozov, Luis Scoccola"
+kind = "[arXiv:2410.22242](https://arxiv.org/abs/2410.22242)"
+year = 2024
+namespace = "P2410_22242"
+
+[[P2410_22242.main]]
+label = "Theorem A"
+name = "P2410_22242.FGraph.theoremA"
+
+[[P2410_22242.main]]
+label = "Theorem B"
+name = "P2410_22242.FGraph.theoremB"
+
+[[P2410_22242.main]]
+label = "Theorem C"
+name = "P2410_22242.FGraph.theoremC"
+
+[[P2410_22242.main]]
+label = "Theorem D, first claim"
+name = "P2410_22242.theoremD_1"
+
+[[P2410_22242.main]]
+label = "Theorem D, second claim"
+name = "P2410_22242.theoremD_2"
+
+[[P2410_22242.main]]
+label = "Theorem 5.8 (corrected)"
+name = "P2410_22242.theorem5_8"
