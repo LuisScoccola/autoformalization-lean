@@ -1,4 +1,4 @@
-import P2410_22242.Higher
+import P2410_22242.ExtIndep
 
 /-!
 # 2410.22242, Section 5.3: the theorem of Igusa and Zacharia
