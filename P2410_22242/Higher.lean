@@ -27,7 +27,7 @@ variable {P : Type} [PartialOrder P] {k : Type} [Field k]
 /-- Obligation of `simple`. -/
 theorem simple_le (p : P) (j : {q // p < q}) (i : Unit) (_ : Finsupp.single () (1 : k) i ≠ 0) :
     p ≤ j.1 := by
-  sorry
+  exact j.2.le
 
 variable (k) in
 /-- Section 5.3 (p. 18). The module `S_p`, the cokernel of `⊕_{q > p} P_q · {q} → P_p`,
@@ -40,7 +40,68 @@ open scoped Classical in
 /-- Section 5.3 (p. 18). `S_p(p) = k` and `S_p(r) = 0` for `r ≠ p`. -/
 theorem simple_finrank (p r : P) :
     Module.finrank k ((simple k p).obj r) = if r = p then 1 else 0 := by
-  sorry
+  classical
+  let f := freeMap (fun _ : Unit => p) (fun q : {q // p < q} => q.1)
+    (fun _ => Finsupp.single () (1 : k)) (simple_le p)
+  let e : (simple k p).obj r ≅ ModuleCat.of k
+      ((free k Unit (fun _ => p)).obj r ⧸ LinearMap.range (f.app r).hom) :=
+    PreservesCokernel.iso ((evaluation P (ModuleCat k)).obj r) f ≪≫
+      ModuleCat.cokernelIsoRangeQuotient (f.app r)
+  rw [e.toLinearEquiv.finrank_eq]
+  haveI : FiniteDimensional k ((free k Unit (fun _ => p)).obj r) :=
+    inferInstanceAs (FiniteDimensional k (Finsupp.supported k k {u : Unit | p ≤ r}))
+  by_cases hpr : p ≤ r
+  · have hdim : Module.finrank k ((free k Unit (fun _ => p)).obj r) = 1 := by
+      change Module.finrank k (Finsupp.supported k k {u : Unit | p ≤ r}) = 1
+      rw [show {u : Unit | p ≤ r} = Set.univ from Set.eq_univ_of_forall (fun _ => hpr),
+        Finsupp.supported_univ, finrank_top, Module.finrank_finsupp_self]
+      simp
+    by_cases hrp : r = p
+    · subst r
+      have hf : (f.app p).hom = 0 := by
+        apply LinearMap.ext
+        intro x
+        have hx : x = 0 := by
+          apply Subtype.ext
+          apply Finsupp.ext
+          intro q
+          by_contra hn
+          have hqp : q.1 ≤ p := x.2 (Finsupp.mem_support_iff.mpr hn)
+          exact (not_le_of_gt q.2) hqp
+        rw [hx, map_zero]
+        rfl
+      rw [Submodule.finrank_quotient, hf, LinearMap.range_zero, finrank_bot, Nat.sub_zero]
+      simpa only [ite_true] using hdim
+    · have hlt : p < r := lt_of_le_of_ne hpr (Ne.symm hrp)
+      have hf : LinearMap.range (f.app r).hom = ⊤ := by
+        apply LinearMap.range_eq_top.mpr
+        intro x
+        refine ⟨(x.1 ()) • gen {q // p < q} (fun q => q.1) ⟨r, hlt⟩, ?_⟩
+        rw [map_smul]
+        have hv := freeDesc_gen (free k Unit (fun _ => p))
+          (fun q : {q // p < q} => q.1)
+          (fun q => (⟨Finsupp.single () (1 : k),
+            freeMap_mem _ _ _ (simple_le p) q⟩ : (free k Unit (fun _ => p)).obj q.1))
+          ⟨r, hlt⟩
+        dsimp only [f, freeMap]
+        rw [hv]
+        have hs (a : k) (v : (free k Unit (fun _ => p)).obj r) :
+            (a • v).1 = a • v.1 := rfl
+        apply Subtype.ext
+        refine (hs (x.1 ()) ⟨Finsupp.single () 1, Finsupp.single_mem_supported k 1 hpr⟩).trans ?_
+        apply Finsupp.ext
+        intro u
+        cases u
+        simp only [Finsupp.smul_apply, Finsupp.single_eq_same, smul_eq_mul, mul_one]
+      rw [Submodule.finrank_quotient, hf]
+      simp [hrp]
+  · have hdim : Module.finrank k ((free k Unit (fun _ => p)).obj r) = 0 := by
+      change Module.finrank k (Finsupp.supported k k {u : Unit | p ≤ r}) = 0
+      rw [show {u : Unit | p ≤ r} = ∅ from (by ext; simp [hpr]),
+        Finsupp.supported_empty]
+      simp
+    have hrp : r ≠ p := by rintro rfl; exact hpr le_rfl
+    simp [Submodule.finrank_quotient, hdim, hrp]
 
 namespace Resolution
 
@@ -104,6 +165,31 @@ def redCohomDim : ℕ → ℕ
   | m + 1 => Module.finrank k (LinearMap.ker (coboundary k Q (m + 1)) ⧸
       (LinearMap.range (coboundary k Q m)).comap (LinearMap.ker (coboundary k Q (m + 1))).subtype)
 
+theorem redCohomDim_discrete [Fintype Q] [Nonempty Q]
+    (hd : ∀ a b : Q, ¬ a < b) : redCohomDim k Q 0 = Fintype.card Q - 1 := by
+  classical
+  letI : Subsingleton (Fin (0 + 1)) := inferInstanceAs (Subsingleton (Fin 1))
+  let e : Simplex Q 0 ≃ Q :=
+    { toFun := fun c => c.1 0
+      invFun := fun q => ⟨fun _ => q, Subsingleton.strictMono _⟩
+      left_inv := by intro c; apply Subtype.ext; funext i; exact congrArg c.1 (Subsingleton.elim _ _)
+      right_inv := fun _ => rfl }
+  letI : Fintype (Simplex Q 0) := Fintype.ofFinite _
+  letI : Nonempty (Simplex Q 0) := ⟨e.symm (Classical.arbitrary Q)⟩
+  letI : IsEmpty (Simplex Q 1) := ⟨fun c => hd (c.1 0) (c.1 1) (c.2 (by decide))⟩
+  have hz : coboundary k Q 0 = 0 := Subsingleton.elim _ _
+  have hker : LinearMap.ker (coboundary k Q 0) = ⊤ := by rw [hz, LinearMap.ker_zero]
+  have hinj : Function.Injective (augment k Q) := by
+    intro a b hab
+    exact congrFun hab (Classical.arbitrary (Simplex Q 0))
+  have hrange : Module.finrank k (LinearMap.range (augment k Q)) = 1 := by
+    rw [LinearMap.finrank_range_of_inj hinj, Module.finrank_self]
+  have hc := (Submodule.comapSubtypeEquivOfLe
+    (show LinearMap.range (augment k Q) ≤ LinearMap.ker (coboundary k Q 0) by
+      rw [hker]; exact le_top)).finrank_eq
+  rw [redCohomDim, Submodule.finrank_quotient, hc, hrange, hker, finrank_top,
+    Module.finrank_pi, Fintype.card_congr e]
+
 end OrderComplex
 
 section Igusa
@@ -119,7 +205,63 @@ theorem theorem5_8_counterexample :
     ¬ ∀ (P : Type) [PartialOrder P] [Fintype P] (x y : P), y < x → (∃ z, y < z ∧ z < x) →
       ∀ i, 2 ≤ i → ∀ C : Resolution (simple ℚ x), C.IsRes (i + 1) →
         C.extDim (simple ℚ y) i = redCohomDim ℚ {z // y < z ∧ z < x} (i - 2) := by
-  sorry
+  classical
+  intro h
+  let x : Finset (Fin 2) := Finset.univ
+  let y : Finset (Fin 2) := ∅
+  let f := freeMap (fun _ : Unit => x) (fun q : {q // x < q} => q.1)
+    (fun _ => Finsupp.single () (1 : ℚ)) (simple_le x)
+  have hmax : ∀ q : Finset (Fin 2), q ≤ x := by decide
+  have hf : f = 0 := by
+    apply free_hom_ext
+    intro q
+    exact False.elim ((not_le_of_gt q.2) (hmax q.1))
+  haveI : IsIso (cokernel.π f) := cokernel.π_of_zero hf
+  let C : Resolution (simple ℚ x) :=
+    { I := fun i => if i = 0 then Unit else Empty
+      g := fun _ _ => x
+      ε := cokernel.π f
+      d := fun _ => 0 }
+  have hz (i : ℕ) (hi : i ≠ 0) (s : Finset (Fin 2)) :
+      Subsingleton ((free ℚ (C.I i) (C.g i)).obj s) := by
+    dsimp [C]
+    rw [if_neg hi]
+    change Subsingleton (Finsupp.supported ℚ ℚ {i : Empty | x ≤ s})
+    infer_instance
+  have hε (s : Finset (Fin 2)) : Function.Bijective (C.ε.app s).hom := by
+    exact (asIso ((cokernel.π f).app s)).toLinearEquiv.bijective
+  have hC : C.IsRes 3 := by
+    refine ⟨?_, fun s => (hε s).2, ?_⟩
+    · intro i _
+      dsimp [C]
+      split <;> infer_instance
+    · intro i _ s
+      change LinearMap.range (0 : _ →ₗ[ℚ] _) = C.kerAt i s
+      rw [LinearMap.range_zero]
+      cases i with
+      | zero =>
+        change ⊥ = LinearMap.ker (C.ε.app s).hom
+        exact (LinearMap.ker_eq_bot.mpr (hε s).1).symm
+      | succ i =>
+        haveI := hz (i + 1) (by omega) s
+        exact Subsingleton.elim _ _
+  have hext : C.extDim (simple ℚ y) 2 = 0 := by
+    haveI : Subsingleton (free ℚ (C.I 2) (C.g 2) ⟶ simple ℚ y) := by
+      apply subsingleton_of_forall_eq 0
+      intro φ
+      apply free_hom_ext
+      intro i
+      exact Empty.elim (show Empty from i)
+    exact Module.finrank_zero_of_subsingleton
+  have hdisc : ∀ a b : {z : Finset (Fin 2) // y < z ∧ z < x}, ¬ a < b := by decide
+  have hcard : Fintype.card {z : Finset (Fin 2) // y < z ∧ z < x} = 2 := by decide
+  haveI : Nonempty {z : Finset (Fin 2) // y < z ∧ z < x} :=
+    ⟨⟨{0}, by decide⟩⟩
+  have hred : redCohomDim ℚ {z : Finset (Fin 2) // y < z ∧ z < x} 0 = 1 := by
+    rw [redCohomDim_discrete ℚ _ hdisc, hcard]
+  have hh := h (Finset (Fin 2)) x y (by decide) ⟨{0}, by decide⟩ 2 le_rfl C hC
+  rw [hext, show 2 - 2 = 0 from rfl, hred] at hh
+  exact Nat.zero_ne_one hh
 
 /-- **Gap (error).** Corrected form of Theorem 5.8 (p. 19). For a finite poset, `y < x` with
 `I(x, y) = {z : y < z < x}` nonempty, and `i ≥ 2`, `Ext^i(S_y, S_x) ≅ H̃^{i-2}(|I(x, y)|; k)`.
@@ -158,11 +300,102 @@ theorem lemma5_6 [Fintype P] (k : Type) [Field k] (p : P) :
 
 variable {k : Type} [Field k]
 
+theorem finite_free_cover [Finite P] (M : PMod P k)
+    (hM : ∀ r, FiniteDimensional k (M.obj r)) :
+    ∃ (I : Type) (_ : Finite I) (g : I → P) (f : free k I g ⟶ M), IsSurj f := by
+  classical
+  letI : Fintype P := Fintype.ofFinite P
+  letI : ∀ r, FiniteDimensional k (M.obj r) := hM
+  let I := Σ r : P, Fin (Module.finrank k (M.obj r))
+  let g : I → P := Sigma.fst
+  let b (r : P) := Module.finBasis k (M.obj r)
+  let f := freeDesc M g (fun i => b i.1 i.2)
+  refine ⟨I, inferInstance, g, f, ?_⟩
+  intro r x
+  refine ⟨∑ i, (b r).repr x i • gen I g ⟨r, i⟩, ?_⟩
+  rw [map_sum]
+  have hgen (i : Fin (Module.finrank k (M.obj r))) :
+      (f.app r).hom (gen I g ⟨r, i⟩) = b r i :=
+    freeDesc_gen M g (fun i => b i.1 i.2) ⟨r, i⟩
+  simp_rw [map_smul, hgen]
+  exact (b r).sum_repr x
+
 /-- Proof of Theorem D (p. 19): a pointwise finite-dimensional module over a finite poset is
 finitely `n`-resolvable for every `n`. -/
 theorem resolvable_of_finite [Finite P] (M : PMod P k) (hM : ∀ r, FiniteDimensional k (M.obj r))
     (n : ℕ) : Resolvable M n := by
-  sorry
+  classical
+  induction n generalizing M with
+  | zero =>
+    obtain ⟨I, hI, g, f, hf⟩ := finite_free_cover M hM
+    letI := hI
+    exact ⟨{ I := fun _ => I, g := fun _ => g, ε := f, d := fun _ => 0 },
+      fun _ _ => hI, hf, fun i hi => (Nat.not_lt_zero i hi).elim⟩
+  | succ n ih =>
+    obtain ⟨I, hI, g, f, hf⟩ := finite_free_cover M hM
+    letI := hI
+    have hk (s : P) : ∃ e : (kernel f).obj s ≅
+        ModuleCat.of k (LinearMap.ker (f.app s).hom),
+        (kernel.ι f).app s = e.hom ≫ ModuleCat.ofHom (LinearMap.ker (f.app s).hom).subtype := by
+      let E := (evaluation P (ModuleCat k)).obj s
+      let i1 : (kernel f).obj s ≅ kernel (f.app s) := PreservesKernel.iso E f
+      refine ⟨i1 ≪≫ ModuleCat.kernelIsoKer (f.app s), ?_⟩
+      have h1 : i1.inv ≫ (kernel.ι f).app s = kernel.ι (f.app s) :=
+        PreservesKernel.iso_inv_ι E f
+      rw [Iso.trans_hom, Category.assoc, ModuleCat.kernelIsoKer_hom_ker_subtype, ← h1]
+      exact (Iso.hom_inv_id_assoc i1 _).symm
+    have hK : ∀ s, FiniteDimensional k ((kernel f).obj s) := by
+      intro s
+      haveI : FiniteDimensional k ((free k I g).obj s) :=
+        inferInstanceAs (FiniteDimensional k (Finsupp.supported k k {i | g i ≤ s}))
+      obtain ⟨e, _⟩ := hk s
+      exact Module.Finite.equiv e.toLinearEquiv.symm
+    obtain ⟨D, hD⟩ := ih (kernel f) hK
+    let C : Resolution M :=
+      { I := fun i => match i with | 0 => I | i + 1 => D.I i
+        g := fun i => match i with | 0 => g | i + 1 => D.g i
+        ε := f
+        d := fun i => match i with | 0 => D.ε ≫ kernel.ι f | i + 1 => D.d i }
+    refine ⟨C, ?_, hf, ?_⟩
+    · intro i hi
+      cases i with
+      | zero => exact hI
+      | succ i => exact hD.1 i (by omega)
+    · intro i hi s
+      cases i with
+      | zero =>
+        change LinearMap.range ((D.ε ≫ kernel.ι f).app s).hom = LinearMap.ker (f.app s).hom
+        obtain ⟨e, he⟩ := hk s
+        ext x
+        constructor
+        · rintro ⟨a, rfl⟩
+          change (f.app s).hom (((kernel.ι f).app s).hom ((D.ε.app s).hom a)) = 0
+          rw [he]
+          exact (e.hom.hom ((D.ε.app s).hom a)).2
+        · intro hx
+          obtain ⟨v, hv⟩ := e.toLinearEquiv.surjective ⟨x, hx⟩
+          obtain ⟨a, ha⟩ := hD.2.1 s v
+          refine ⟨a, ?_⟩
+          change ((kernel.ι f).app s).hom ((D.ε.app s).hom a) = x
+          rw [ha, he]
+          exact congrArg Subtype.val hv
+      | succ i =>
+        have hh := hD.2.2 i (by omega) s
+        change LinearMap.range ((D.d i).app s).hom = C.kerAt (i + 1) s
+        rw [hh]
+        cases i with
+        | zero =>
+          change LinearMap.ker (D.ε.app s).hom =
+            LinearMap.ker ((D.ε ≫ kernel.ι f).app s).hom
+          obtain ⟨e, he⟩ := hk s
+          ext a
+          change (D.ε.app s).hom a = 0 ↔
+            ((kernel.ι f).app s).hom ((D.ε.app s).hom a) = 0
+          have hinj : Function.Injective ((kernel.ι f).app s).hom := by
+            rw [he]
+            exact (LinearMap.ker (f.app s).hom).subtype_injective.comp e.toLinearEquiv.injective
+          exact ⟨fun ha => by rw [ha, map_zero], fun ha => hinj (ha.trans (map_zero _).symm)⟩
+        | succ i => rfl
 
 /-- Proof of Theorem D (p. 19): Betti tables are additive with respect to direct sums. -/
 theorem betti_biprod {M N : PMod P k} {n : ℕ} (hM : Resolvable M n) (hN : Resolvable N n)
@@ -171,7 +404,47 @@ theorem betti_biprod {M N : PMod P k} {n : ℕ} (hM : Resolvable M n) (hN : Reso
 
 /-- Proof of Theorem D (p. 19): the higher Betti tables of `P_r` are zero. -/
 theorem betti_proj (r : P) {j : ℕ} (hj : 1 ≤ j) : betti (proj k r) j = 0 := by
-  sorry
+  classical
+  let C : Resolution (proj k r) :=
+    { I := fun i => if i = 0 then Unit else Empty
+      g := fun _ _ => r
+      ε := 𝟙 _
+      d := fun _ => 0 }
+  have hz (i : ℕ) (hi : i ≠ 0) (s : P) :
+      Subsingleton ((free k (C.I i) (C.g i)).obj s) := by
+    dsimp [C]
+    rw [if_neg hi]
+    change Subsingleton (Finsupp.supported k k {i : Empty | r ≤ s})
+    infer_instance
+  have hC : C.IsRes j := by
+    refine ⟨?_, ?_, ?_⟩
+    · intro i _
+      dsimp [C]
+      split <;> infer_instance
+    · intro s x
+      exact ⟨x, rfl⟩
+    · intro i _ s
+      change LinearMap.range (0 : _ →ₗ[k] _) = C.kerAt i s
+      rw [LinearMap.range_zero]
+      cases i with
+      | zero =>
+        change ⊥ = LinearMap.ker (LinearMap.id : _ →ₗ[k] _)
+        simp
+      | succ i =>
+        haveI := hz (i + 1) (by omega) s
+        exact Subsingleton.elim _ _
+  obtain ⟨D, hD⟩ := lemma2_14_exists ⟨C, hC⟩
+  rw [betti_eq_of_isMinRes hD j le_rfl]
+  funext s
+  have hle := lemma2_14_le hD hC j le_rfl s
+  have hempty : IsEmpty {i : C.I j // C.g j i = s} := by
+    dsimp [C]
+    rw [if_neg (by omega : j ≠ 0)]
+    infer_instance
+  have heq : fiberCard (C.g j) s = 0 := by
+    unfold fiberCard
+    exact Nat.card_of_isEmpty
+  exact Nat.eq_zero_of_le_zero (heq ▸ hle)
 
 end Graph
 
