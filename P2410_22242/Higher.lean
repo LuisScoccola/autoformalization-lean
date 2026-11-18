@@ -121,12 +121,78 @@ def extDim : ℕ → ℕ
 
 end Resolution
 
+theorem resolution_hom_ker_equiv {M : PMod P k} {n : ℕ} {C : Resolution M}
+    (hC : C.IsRes n) (hn : 1 ≤ n) (N : PMod P k) :
+    Nonempty ((M ⟶ N) ≃ₗ[k] LinearMap.ker (C.cobdry N 0)) := by
+  have hd : C.d 0 ≫ C.ε = 0 := by
+    ext r u
+    have hu : ((C.d 0).app r).hom u ∈ C.kerAt 0 r := by
+      rw [← hC.2.2 0 (by omega) r]
+      exact ⟨u, rfl⟩
+    exact hu
+  let L : (M ⟶ N) →ₗ[k] LinearMap.ker (C.cobdry N 0) :=
+    { toFun := fun ψ => ⟨C.ε ≫ ψ, by
+        change C.d 0 ≫ (C.ε ≫ ψ) = 0
+        rw [← Category.assoc, hd, zero_comp]⟩
+      map_add' := fun ψ χ => by
+        apply Subtype.ext
+        change C.ε ≫ (ψ + χ) = C.ε ≫ ψ + C.ε ≫ χ
+        simp only [Preadditive.comp_add]
+      map_smul' := fun a ψ => by
+        apply Subtype.ext
+        change C.ε ≫ (a • ψ) = a • (C.ε ≫ ψ)
+        simp only [Linear.comp_smul] }
+  refine ⟨LinearEquiv.ofBijective L ⟨?_, ?_⟩⟩
+  · intro ψ χ heq
+    have he : C.ε ≫ ψ = C.ε ≫ χ := congrArg Subtype.val heq
+    ext r x
+    obtain ⟨u, rfl⟩ := hC.2.1 r x
+    exact congrArg (fun f : free k (C.I 0) (C.g 0) ⟶ N => (f.app r).hom u) he
+  · intro φ
+    have hk (r : P) : LinearMap.ker (C.ε.app r).hom ≤ LinearMap.ker (φ.1.app r).hom := by
+      intro u hu
+      have hr : u ∈ LinearMap.range ((C.d 0).app r).hom := by
+        rw [hC.2.2 0 (by omega) r]
+        exact hu
+      obtain ⟨v, rfl⟩ := hr
+      have he : C.d 0 ≫ φ.1 = 0 := φ.2
+      exact congrArg (fun f : free k (C.I 1) (C.g 1) ⟶ N => (f.app r).hom v) he
+    let ψr (r : P) : M.obj r →ₗ[k] N.obj r :=
+      (C.ε.app r).hom.liftOfSurjective (hC.2.1 r) ⟨(φ.1.app r).hom, hk r⟩
+    have hψ (r : P) (u : (free k (C.I 0) (C.g 0)).obj r) :
+        ψr r ((C.ε.app r).hom u) = (φ.1.app r).hom u :=
+      LinearMap.equivOfSurjective_apply (hC.2.1 r) (hk r)
+    let ψ : M ⟶ N :=
+      { app := fun r => ModuleCat.ofHom (ψr r)
+        naturality := by
+          intro r s f
+          apply ModuleCat.hom_ext
+          apply LinearMap.ext
+          intro x
+          obtain ⟨u, rfl⟩ := hC.2.1 r x
+          change ψr s ((M.map f).hom ((C.ε.app r).hom u)) =
+            (N.map f).hom (ψr r ((C.ε.app r).hom u))
+          rw [← naturality_apply C.ε f u, hψ, hψ]
+          exact naturality_apply φ.1 f u }
+    refine ⟨ψ, Subtype.ext ?_⟩
+    ext r u
+    exact hψ r u
+
+theorem ext_indep_zero {M : PMod P k} {n : ℕ} {C C' : Resolution M}
+    (hC : C.IsRes n) (hC' : C'.IsRes n) (hn : 1 ≤ n) (N : PMod P k) :
+    C.extDim N 0 = C'.extDim N 0 := by
+  obtain ⟨e⟩ := resolution_hom_ker_equiv hC hn N
+  obtain ⟨e'⟩ := resolution_hom_ker_equiv hC' hn N
+  exact e.finrank_eq.symm.trans e'.finrank_eq
+
 /-- Section 5.3 (p. 19). The isomorphism type of `Ext^i(M, N)` does not depend on the projective
 resolution. Source: cited, [44]. -/
 theorem ext_indep {M : PMod P k} {n : ℕ} {C C' : Resolution M} (hC : C.IsRes n)
     (hC' : C'.IsRes n) (N : PMod P k) {i : ℕ} (hi : i < n) :
     C.extDim N i = C'.extDim N i := by
-  sorry
+  cases i with
+  | zero => exact ext_indep_zero hC hC' (by omega) N
+  | succ i => sorry
 
 theorem simple_finite (p r : P) : Module.Finite k ((simple k p).obj r) := by
   let f := freeMap (fun _ : Unit => p) (fun q : {q // p < q} => q.1)
@@ -273,6 +339,77 @@ theorem redCohomDim_discrete [Fintype Q] [Nonempty Q]
       rw [hker]; exact le_top)).finrank_eq
   rw [redCohomDim, Submodule.finrank_quotient, hc, hrange, hker, finrank_top,
     Module.finrank_pi, Fintype.card_congr e]
+
+theorem cohom_finrank_congr {k : Type} [Field k]
+    {A B C A' B' C' : Type} [AddCommGroup A] [AddCommGroup B] [AddCommGroup C]
+    [AddCommGroup A'] [AddCommGroup B'] [AddCommGroup C']
+    [Module k A] [Module k B] [Module k C] [Module k A'] [Module k B'] [Module k C']
+    [FiniteDimensional k B] [FiniteDimensional k B']
+    (f : A →ₗ[k] B) (g : B →ₗ[k] C) (f' : A' →ₗ[k] B') (g' : B' →ₗ[k] C')
+    (eA : A ≃ₗ[k] A') (eB : B ≃ₗ[k] B') (eC : C ≃ₗ[k] C')
+    (hf : ∀ a, eB (f a) = f' (eA a)) (hg : ∀ b, eC (g b) = g' (eB b)) :
+    Module.finrank k (LinearMap.ker g ⧸
+      (LinearMap.range f).comap (LinearMap.ker g).subtype) =
+    Module.finrank k (LinearMap.ker g' ⧸
+      (LinearMap.range f').comap (LinearMap.ker g').subtype) := by
+  have hk (b : B) : g b = 0 ↔ g' (eB b) = 0 := by
+    rw [← hg, ← eC.map_zero]
+    exact eC.injective.eq_iff.symm
+  let E : LinearMap.ker g ≃ₗ[k] LinearMap.ker g' :=
+    { toFun := fun b => ⟨eB b, (hk b).mp b.2⟩
+      invFun := fun b => ⟨eB.symm b, (hk (eB.symm b)).mpr (by simpa using b.2)⟩
+      left_inv := fun b => Subtype.ext (eB.symm_apply_apply b)
+      right_inv := fun b => Subtype.ext (eB.apply_symm_apply b)
+      map_add' := fun _ _ => Subtype.ext (eB.map_add _ _)
+      map_smul' := fun _ _ => Subtype.ext (eB.map_smul _ _) }
+  have hr (b : B) : b ∈ LinearMap.range f ↔ eB b ∈ LinearMap.range f' := by
+    constructor
+    · rintro ⟨a, rfl⟩
+      exact ⟨eA a, (hf a).symm⟩
+    · rintro ⟨a, ha⟩
+      refine ⟨eA.symm a, eB.injective ?_⟩
+      rw [hf, eA.apply_symm_apply, ha]
+  let F : (LinearMap.range f).comap (LinearMap.ker g).subtype ≃ₗ[k]
+      (LinearMap.range f').comap (LinearMap.ker g').subtype :=
+    { toFun := fun b => ⟨E b, (hr b.1).mp b.2⟩
+      invFun := fun b => ⟨E.symm b, (hr (E.symm b).1).mpr (by
+        change eB (E.symm b).1 ∈ LinearMap.range f'
+        have he := congrArg Subtype.val (E.apply_symm_apply b.1)
+        change eB (E.symm b).1 = b.1.1 at he
+        rw [he]
+        exact b.2)⟩
+      left_inv := fun b => Subtype.ext (E.symm_apply_apply b)
+      right_inv := fun b => Subtype.ext (E.apply_symm_apply b)
+      map_add' := fun _ _ => Subtype.ext (E.map_add _ _)
+      map_smul' := fun _ _ => Subtype.ext (E.map_smul _ _) }
+  rw [Submodule.finrank_quotient, Submodule.finrank_quotient, E.finrank_eq, F.finrank_eq]
+
+theorem redCohomDim_orderIso {R : Type} [Preorder R] [Finite Q] [Finite R]
+    (e : Q ≃o R) (m : ℕ) : redCohomDim k Q m = redCohomDim k R m := by
+  classical
+  let S (n : ℕ) : Simplex Q n ≃ Simplex R n :=
+    { toFun := fun c => ⟨e ∘ c.1, e.strictMono.comp c.2⟩
+      invFun := fun c => ⟨e.symm ∘ c.1, e.symm.strictMono.comp c.2⟩
+      left_inv := fun c => Subtype.ext (funext (fun i => e.symm_apply_apply (c.1 i)))
+      right_inv := fun c => Subtype.ext (funext (fun i => e.apply_symm_apply (c.1 i))) }
+  let E (n : ℕ) : (Simplex Q n → k) ≃ₗ[k] (Simplex R n → k) :=
+    LinearEquiv.funCongrLeft k k (S n).symm
+  have hd (n : ℕ) (a : Simplex Q n → k) :
+      E (n + 1) (coboundary k Q n a) = coboundary k R n (E n a) := by
+    funext c
+    simp [E, S, coboundary, face, LinearMap.sum_apply, Finset.sum_apply,
+      LinearMap.smul_apply, Function.comp_def]
+  haveI : Fintype Q := Fintype.ofFinite Q
+  haveI : Fintype R := Fintype.ofFinite R
+  cases m with
+  | zero =>
+    exact cohom_finrank_congr (augment k Q) (coboundary k Q 0)
+      (augment k R) (coboundary k R 0) (LinearEquiv.refl k k) (E 0) (E 1)
+      (fun _ => rfl) (hd 0)
+  | succ m =>
+    exact cohom_finrank_congr (coboundary k Q m) (coboundary k Q (m + 1))
+      (coboundary k R m) (coboundary k R (m + 1)) (E m) (E (m + 1)) (E (m + 2))
+      (hd m) (hd (m + 1))
 
 end OrderComplex
 
@@ -934,6 +1071,51 @@ theorem betti_proj (r : P) {j : ℕ} (hj : 1 ≤ j) : betti (proj k r) j = 0 := 
     exact Nat.card_of_isEmpty
   exact Nat.eq_zero_of_le_zero (heq ▸ hle)
 
+theorem h0_finite (G : FGraph P) (k : Type) [Field k] (r : P) :
+    FiniteDimensional k ((G.H0 k).obj r) := by
+  haveI : FiniteDimensional k ((G.C0 k).obj r) :=
+    inferInstanceAs (FiniteDimensional k (Finsupp.supported k k {v : G.V | G.fv v ≤ r}))
+  obtain ⟨e, _⟩ := (G.lemma3_1 k r).1
+  exact Module.Finite.equiv e.toLinearEquiv.symm
+
+theorem Gp_betti [Fintype P] (k : Type) [Field k] (p : P) {j : ℕ} (hj : 1 ≤ j) :
+    betti ((Gp p).H0 k) j = betti (simple k p) j := by
+  obtain ⟨e⟩ := lemma5_6 k p
+  rw [betti_congr e, betti_biprod
+    (resolvable_of_finite (simple k p) (simple_finite p) j)
+    (resolvable_of_finite (proj k p) (fun r =>
+      inferInstanceAs (FiniteDimensional k (Finsupp.supported k k {u : Unit | p ≤ r}))) j)
+    le_rfl, betti_proj p hj, add_zero]
+
+theorem betti_simple_interval [Fintype P] (k : Type) [Field k] {x y : P}
+    (hyx : y < x) (hI : ∃ z, y < z ∧ z < x) {i : ℕ} (hi : 2 ≤ i) :
+    betti (simple k y) i x = redCohomDim k {z // y < z ∧ z < x} (i - 2) := by
+  obtain ⟨C, hC⟩ := lemma2_14_exists
+    (resolvable_of_finite (simple k y) (simple_finite y) (i + 1))
+  exact (lemma5_7 hC (by omega) x).trans
+    (theorem5_8 hyx hI hi C (isRes_of_isMinRes hC))
+
+theorem bounded_interval_iso (Q : Type) [PartialOrder Q] :
+    Nonempty (Q ≃o {z : WithBot (WithTop Q) //
+      (⊥ : WithBot (WithTop Q)) < z ∧ z < ((⊤ : WithTop Q) : WithBot (WithTop Q))}) := by
+  classical
+  let f : Q → {z : WithBot (WithTop Q) //
+      (⊥ : WithBot (WithTop Q)) < z ∧ z < ((⊤ : WithTop Q) : WithBot (WithTop Q))} :=
+    fun q => ⟨((q : WithTop Q) : WithBot (WithTop Q)),
+      WithBot.bot_lt_coe _, WithBot.coe_lt_coe.mpr (WithTop.coe_lt_top q)⟩
+  have hf : Function.Bijective f := by
+    constructor
+    · intro a b h
+      simpa [f] using congrArg Subtype.val h
+    · rintro ⟨z, hz⟩
+      induction z using WithBot.recBotCoe with
+      | bot => exact (not_lt_bot hz.1).elim
+      | coe z =>
+        induction z using WithTop.recTopCoe with
+        | top => exact (lt_irrefl _ hz.2).elim
+        | coe z => exact ⟨z, rfl⟩
+  exact ⟨{ Equiv.ofBijective f hf with map_rel_iff' := by intros; simp [f] }⟩
+
 end Graph
 
 /-- Proof of Theorem D (p. 19). For every `m ≥ 1` there is a finite nonempty poset `Q` whose
@@ -944,6 +1126,26 @@ theorem exists_poset_cohom (m : ℕ) (hm : 1 ≤ m) :
     ∃ (Q : Type) (_ : PartialOrder Q) (_ : Fintype Q),
       Nonempty Q ∧ redCohomDim (ZMod 2) Q m ≠ redCohomDim ℚ Q m := by
   sorry
+
+theorem theoremD_1_degree_two :
+    Resolvable (k4.H0 (ZMod 2)) 2 ∧ Resolvable (k4.H0 ℚ) 2 ∧
+      betti (k4.H0 (ZMod 2)) 2 ≠ betti (k4.H0 ℚ) 2 := by
+  classical
+  letI : SmallCategory B3 := Preorder.smallCategory B3
+  obtain ⟨_, _, hb2, _⟩ := lemma5_5_corrected (ZMod 2)
+  obtain ⟨_, _, hbQ, _⟩ := lemma5_5_corrected ℚ
+  refine ⟨resolvable_of_finite _ (h0_finite k4 (ZMod 2)) 2,
+    resolvable_of_finite _ (h0_finite k4 ℚ) 2, ?_⟩
+  intro heq
+  have hh := congrFun heq (b3 true true true)
+  rw [hb2, hbQ] at hh
+  norm_num [delta, b3, ZMod.ringChar_zmod_n] at hh
+  have hs : (b3 true true true : B3) = b3 true true true := rfl
+  have hd : delta (b3 true true true) (b3 true true true) = 1 := by
+    exact if_pos hs
+  change delta (b3 true true true) (b3 true true true) = 0 at hh
+  rw [hd] at hh
+  exact Nat.one_ne_zero hh
 
 /-- Theorem D (p. 19), first claim. For every `j ≥ 2` there is a finite poset and a finite filtered
 graph whose `j`th Betti table of `H₀` depends on the characteristic of the field.
@@ -956,7 +1158,32 @@ theorem theoremD_1 (j : ℕ) (hj : 2 ≤ j) :
     ∃ (P : Type) (_ : PartialOrder P) (_ : Fintype P) (G : FGraph P),
       Resolvable (G.H0 (ZMod 2)) j ∧ Resolvable (G.H0 ℚ) j ∧
         betti (G.H0 (ZMod 2)) j ≠ betti (G.H0 ℚ) j := by
-  sorry
+  classical
+  by_cases hj2 : j = 2
+  · subst j
+    exact ⟨B3, inferInstance, inferInstance, k4, theoremD_1_degree_two⟩
+  · obtain ⟨Q, hQ, hF, hN, hcoh⟩ := exists_poset_cohom (j - 2) (by omega)
+    letI := hQ
+    letI := hF
+    letI := hN
+    let P := WithBot (WithTop Q)
+    let y : P := ⊥
+    let x : P := ((⊤ : WithTop Q) : WithBot (WithTop Q))
+    obtain ⟨e⟩ := bounded_interval_iso Q
+    have hI : ∃ z : P, y < z ∧ z < x :=
+      ⟨(e (Classical.arbitrary Q)).1, (e (Classical.arbitrary Q)).2⟩
+    have hyx : y < x := WithBot.bot_lt_coe _
+    refine ⟨P, inferInstance, inferInstance, Gp y,
+      resolvable_of_finite _ (h0_finite (Gp y) (ZMod 2)) j,
+      resolvable_of_finite _ (h0_finite (Gp y) ℚ) j, ?_⟩
+    intro heq
+    apply hcoh
+    have hh := congrFun heq x
+    rw [Gp_betti (ZMod 2) y (by omega), Gp_betti ℚ y (by omega)] at hh
+    rw [betti_simple_interval (ZMod 2) hyx hI hj,
+      betti_simple_interval ℚ hyx hI hj] at hh
+    exact (redCohomDim_orderIso (ZMod 2) Q e (j - 2)).trans
+      (hh.trans (redCohomDim_orderIso ℚ Q e (j - 2)).symm)
 
 /-- Theorem D (p. 19), second claim. If `k` and `k'` have the same characteristic and
 `H₀(G, f; k)` is finitely `n`-resolvable, then so is `H₀(G, f; k')`, with the same Betti tables in
@@ -967,6 +1194,19 @@ Results used: Proposition 5.2. -/
 theorem theoremD_2 {P : Type} [PartialOrder P] (G : FGraph P) {k k' : Type} [Field k]
     [Field k'] (hchar : ringChar k = ringChar k') (n : ℕ) (h : Resolvable (G.H0 k) n) :
     Resolvable (G.H0 k') n ∧ ∀ j ≤ n, betti (G.H0 k) j = betti (G.H0 k') j := by
-  sorry
+  classical
+  by_cases hn : n ≤ 1
+  · have hC := G.lemma3_1_isRes k'
+    refine ⟨⟨G.presentation k', fun i hi => hC.1 i (by omega), hC.2.1,
+      fun i hi => hC.2.2 i (by omega)⟩, ?_⟩
+    intro j hj
+    obtain ⟨h0, h1⟩ := G.theoremC k k'
+    rcases (show j = 0 ∨ j = 1 by omega) with rfl | rfl
+    · exact h0
+    · exact h1
+  · by_cases ha : Nonempty (Algebra k k')
+    · letI := Classical.choice ha
+      exact G.prop5_2 n h
+    · sorry
 
 end P2410_22242
