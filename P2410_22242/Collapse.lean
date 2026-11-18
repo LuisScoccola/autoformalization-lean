@@ -576,8 +576,9 @@ theorem collapse_vertex_contraction {e : G.E} (he : G.Collapsible e)
     by_cases hs : G.fe e = G.fv (G.src e)
     · apply Subtype.ext
       simp [removed, σ, hs, he.1.symm, gen]
-      change -(-Finsupp.single () (1 : k)) = Finsupp.single () 1
-      exact neg_neg _
+      all_goals
+        change -(-Finsupp.single () (1 : k)) = Finsupp.single () 1
+        exact neg_neg _
     · apply Subtype.ext
       simp [removed, σ, hs, he.1, gen]
 
