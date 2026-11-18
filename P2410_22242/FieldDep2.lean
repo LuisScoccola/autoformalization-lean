@@ -716,83 +716,6 @@ theorem iota_mono : Monotone iota := by
   cases x <;> cases y <;> simp [Q4.Le] at h <;>
     (intro i; fin_cases i <;> simp [iota, r4])
 
-/-- Lemma 5.4 (p. 18). For every left Kan extension `N_k` of `M_k` along `ι`, the zeroth and first
-Betti tables of `N_k` depend on the characteristic of `k`, as in Lemma 5.3. Results used:
-Lemma 5.3. -/
-theorem lemma5_4 (k : Type) [Field k] (N : PMod R4 k) (α : Q4.mk k ⟶ iota_mono.functor ⋙ N)
-    [N.IsLeftKanExtension α] :
-    Resolvable N 1 ∧
-      (ringChar k ≠ 2 →
-        betti N 0 = (fun r => delta (iota .a) r + delta (iota .b) r + delta (iota .c) r) ∧
-          betti N 1 = 0) ∧
-      (ringChar k = 2 →
-        betti N 0 = (fun r => delta (iota .a) r + delta (iota .b) r + delta (iota .c) r +
-          delta (iota .d) r) ∧ betti N 1 = delta (iota .d)) := by
-  sorry
-
-/-- Section 5.2 (p. 18). The grades of the edges `r = 0`, `s = 1`, `t = 2`, `u = 3`. -/
-def g55Fe : Fin 4 → R4
-  | 0 => r4 0 0 1 1
-  | 1 => r4 0 1 0 1
-  | 2 => r4 1 0 0 1
-  | 3 => r4 1 1 1 0
-
-/-- Obligation of `g55`. -/
-theorem g55_le (e : Fin 4) : r4 0 0 0 0 ≤ g55Fe e := by
-  intro i
-  fin_cases e <;> fin_cases i <;> simp [g55Fe, r4]
-
-/-- Section 5.2 (p. 18), Figure 2. The `ℝ⁴`-filtered graph with `V = {x, y}` (`x = false`,
-`y = true`), `E = {r, s, t, u}`, `∂` constantly `(x, y)`, vertices at `0`, and `f(r) = (0,0,1,1)`,
-`f(s) = (0,1,0,1)`, `f(t) = (1,0,0,1)`, `f(u) = (1,1,1,0)`. -/
-def g55 : FGraph R4 where
-  V := Bool
-  E := Fin 4
-  src _ := false
-  tgt _ := true
-  fv _ := r4 0 0 0 0
-  fe := g55Fe
-  le_src := g55_le
-  le_tgt := g55_le
-
-/-- Helper: a vertex labelling `φ` that is constant on edges of grade `≤ f(e)` other than `e`,
-and separates the ends of `e`, shows that `e` is not deletable. -/
-theorem not_deletable_of_sep {P : Type} [PartialOrder P] (G : FGraph P) (e : G.E) {α : Type}
-    (φ : G.V → α) (h1 : ∀ d, d ≠ e → G.fe d ≤ G.fe e → φ (G.src d) = φ (G.tgt d))
-    (h2 : φ (G.src e) ≠ φ (G.tgt e)) : ¬ G.Deletable e := by
-  intro h
-  let F : (G.delete e).pi0 (G.fe e) → α :=
-    Quot.lift (fun x => φ x.1) (by
-      intro a b hab
-      obtain ⟨d, hd, ha, hb⟩ := hab
-      have := h1 d.1 d.2 hd
-      simp only [FGraph.delete] at ha hb
-      rw [← ha, ← hb]; exact this)
-  exact h2 (congrArg F h)
-
-theorem g55Fe_ne (e : Fin 4) : g55Fe e ≠ r4 0 0 0 0 := by
-  intro h
-  have h' : ∀ i, g55Fe e i = r4 0 0 0 0 i := fun i => congrFun h i
-  fin_cases e
-  · have := h' 2; simp [g55Fe, r4] at this
-  · have := h' 1; simp [g55Fe, r4] at this
-  · have := h' 0; simp [g55Fe, r4] at this
-  · have := h' 0; simp [g55Fe, r4] at this
-
-theorem g55Fe_le_eq (d e : Fin 4) (h : g55Fe d ≤ g55Fe e) : d = e := by
-  have h' : ∀ i, g55Fe d i ≤ g55Fe e i := h
-  fin_cases d <;> fin_cases e <;> first | rfl | (exfalso; norm_num [g55Fe, r4, Fin.forall_fin_succ] at h')
-
-theorem g55_isMinimal : g55.IsMinimal := by
-  refine ⟨?_, ?_⟩
-  · rintro e ⟨_, h⟩
-    exact g55Fe_ne e (by simpa [g55] using h.elim id id)
-  · intro e
-    apply not_deletable_of_sep g55 e (fun v => v)
-    · intro d hd hle
-      exact absurd (g55Fe_le_eq d e hle) hd
-    · simp [g55]
-
 theorem r4_le_iff {a b : R4} : a ≤ b ↔ ∀ i, a i ≤ b i := Iff.rfl
 
 theorem le_of_join {a b c ρ : R4} (ha : a ≤ ρ) (hb : b ≤ ρ) (h : ∀ i, c i ≤ max (a i) (b i)) :
@@ -888,6 +811,955 @@ theorem lb_grade {P : Type} [PartialOrder P] (k : Type) [Field k] {X : PMod P k}
   apply Finset.sum_eq_zero
   intro j _
   rw [map_smul, map_smul, hfy, smul_zero]
+
+theorem fiberCard_eq_sum {P : Type} {I : Type} [Fintype I] (g : I → P) (r : P) :
+    fiberCard g r = ∑ i, delta (g i) r := by
+  classical
+  unfold fiberCard delta
+  rw [Nat.card_eq_fintype_card, Fintype.card_subtype, Finset.card_filter]
+  refine Finset.sum_congr rfl (fun i _ => ?_)
+  by_cases h : g i = r
+  · simp [h]
+  · simp [h, Ne.symm h]
+
+
+theorem q4_nat_ext {k : Type} [Field k] {F : PMod R4 k}
+    (ba : (Q4.mk k).obj Q4.a ⟶ F.obj (iota Q4.a)) (bb : (Q4.mk k).obj Q4.b ⟶ F.obj (iota Q4.b))
+    (bc : (Q4.mk k).obj Q4.c ⟶ F.obj (iota Q4.c)) (bd : (Q4.mk k).obj Q4.d ⟶ F.obj (iota Q4.d))
+    (ha : (Q4.mk k).map (homOfLE (Q4.le_d Q4.a)) ≫ bd = ba ≫ F.map (homOfLE (iota_mono (Q4.le_d Q4.a))))
+    (hb : (Q4.mk k).map (homOfLE (Q4.le_d Q4.b)) ≫ bd = bb ≫ F.map (homOfLE (iota_mono (Q4.le_d Q4.b))))
+    (hc : (Q4.mk k).map (homOfLE (Q4.le_d Q4.c)) ≫ bd = bc ≫ F.map (homOfLE (iota_mono (Q4.le_d Q4.c)))) :
+    ∃ β : Q4.mk k ⟶ iota_mono.functor ⋙ F,
+      β.app Q4.a = ba ∧ β.app Q4.b = bb ∧ β.app Q4.c = bc ∧ β.app Q4.d = bd := by
+  let b : ∀ y : Q4, (Q4.mk k).obj y ⟶ F.obj (iota y) := fun y => match y with
+    | Q4.a => ba
+    | Q4.b => bb
+    | Q4.c => bc
+    | Q4.d => bd
+  refine ⟨{ app := b, naturality := ?_ }, rfl, rfl, rfl, rfl⟩
+  intro x y f
+  have hf : x ≤ y := leOfHom f
+  have hf' : Q4.Le x y := hf
+  rcases hf' with rfl | rfl
+  · have : f = 𝟙 x := Subsingleton.elim _ _
+    subst this
+    simp
+  · by_cases hx : x = Q4.d
+    · subst hx
+      have : f = 𝟙 _ := Subsingleton.elim _ _
+      subst this
+      simp
+    · have : f = homOfLE (Q4.le_d x) := Subsingleton.elim _ _
+      subst this
+      cases x
+      · exact ha
+      · exact hb
+      · exact hc
+      · exact absurd rfl hx
+
+theorem kan_retract {k : Type} [Field k] (N : PMod R4 k) (α : Q4.mk k ⟶ iota_mono.functor ⋙ N)
+    [N.IsLeftKanExtension α] {F : PMod R4 k} (ε : F ⟶ N)
+    (β : Q4.mk k ⟶ iota_mono.functor ⋙ F)
+    (hβ : ∀ y, β.app y ≫ ε.app (iota y) = α.app y) :
+    ∃ ψ : N ⟶ F, (∀ y, α.app y ≫ ψ.app (iota y) = β.app y) ∧ ψ ≫ ε = 𝟙 N := by
+  refine ⟨Functor.descOfIsLeftKanExtension N α F β, fun y => ?_, ?_⟩
+  · exact Functor.descOfIsLeftKanExtension_fac_app N α F β y
+  · apply Functor.hom_ext_of_isLeftKanExtension N α
+    apply NatTrans.ext
+    funext y
+    have h1 := Functor.descOfIsLeftKanExtension_fac_app N α F β y
+    have h1' : α.app y ≫ (Functor.descOfIsLeftKanExtension N α F β).app (iota y) = β.app y := h1
+    change (α.app y ≫ (Functor.descOfIsLeftKanExtension N α F β).app (iota y)) ≫ ε.app (iota y) =
+      α.app y ≫ 𝟙 _
+    rw [h1', hβ y, Category.comp_id]
+
+theorem cok_exact {P : Type} [PartialOrder P] (k : Type) [Field k] {A B : PMod P k} (d : A ⟶ B)
+    (r : P) :
+    Function.Surjective ((cokernel.π d).app r).hom ∧
+      LinearMap.ker ((cokernel.π d).app r).hom = LinearMap.range (d.app r).hom := by
+  let E : PMod P k ⥤ ModuleCat.{0} k := (evaluation P (ModuleCat.{0} k)).obj r
+  let i1 : (cokernel d).obj r ≅ cokernel (d.app r) := PreservesCokernel.iso E d
+  let e : (cokernel d).obj r ≅ ModuleCat.of k (B.obj r ⧸ LinearMap.range (d.app r).hom) :=
+    i1 ≪≫ ModuleCat.cokernelIsoRangeQuotient (d.app r)
+  have h1 : (cokernel.π d).app r ≫ i1.hom = cokernel.π (d.app r) :=
+    PreservesCokernel.π_iso_hom E d
+  have h2 := ModuleCat.cokernel_π_cokernelIsoRangeQuotient_hom (d.app r)
+  have key : (cokernel.π d).app r ≫ e.hom =
+      ModuleCat.ofHom (LinearMap.range (d.app r).hom).mkQ := by
+    rw [Iso.trans_hom]
+    exact (Category.assoc _ _ _).symm.trans
+      ((congrArg (· ≫ (ModuleCat.cokernelIsoRangeQuotient (d.app r)).hom) h1).trans h2)
+  have hx : ∀ x, e.hom.hom (((cokernel.π d).app r).hom x) =
+      (LinearMap.range (d.app r).hom).mkQ x :=
+    fun x => LinearMap.congr_fun (congrArg ModuleCat.Hom.hom key) x
+  have einj : ∀ a b, e.hom.hom a = e.hom.hom b → a = b := by
+    intro a b hab
+    have c1 := LinearMap.congr_fun (congrArg ModuleCat.Hom.hom e.hom_inv_id) a
+    have c2 := LinearMap.congr_fun (congrArg ModuleCat.Hom.hom e.hom_inv_id) b
+    simp only [ModuleCat.hom_comp, LinearMap.comp_apply, ModuleCat.hom_id, LinearMap.id_apply] at c1 c2
+    rw [← c1, ← c2, hab]
+  constructor
+  · intro y
+    obtain ⟨q, hq⟩ := Submodule.mkQ_surjective _ (e.hom.hom y)
+    exact ⟨q, einj _ _ (by rw [hx, hq])⟩
+  · ext x
+    rw [LinearMap.mem_ker]
+    constructor
+    · intro h
+      have : (LinearMap.range (d.app r).hom).mkQ x = 0 := by rw [← hx, h, map_zero]
+      exact (Submodule.Quotient.mk_eq_zero _).1 this
+    · intro h
+      apply einj
+      rw [hx, map_zero]
+      exact (Submodule.Quotient.mk_eq_zero _).2 h
+
+theorem iota_d_not_le (y : Q4) (hy : y ≠ Q4.d) : ¬ iota Q4.d ≤ iota y := by
+  intro h
+  have h' : ∀ i, iota Q4.d i ≤ iota y i := h
+  cases y
+  · have := h' 0; norm_num [iota, r4] at this
+  · have := h' 1; norm_num [iota, r4] at this
+  · have := h' 2; norm_num [iota, r4] at this
+  · exact hy rfl
+
+
+theorem iota_le_d (y : Q4) : iota y ≤ iota Q4.d := iota_mono (Q4.le_d y)
+
+theorem G4_le_d (j : Fin 4) : (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) j ≤ iota Q4.d := by
+  fin_cases j
+  · exact iota_le_d Q4.a
+  · exact iota_le_d Q4.b
+  · exact iota_le_d Q4.c
+  · exact le_rfl
+
+theorem hom_ext_k {k : Type} [Field k] {X : ModuleCat.{0} k} (f g : ModuleCat.of k k ⟶ X)
+    (h : f.hom (1 : k) = g.hom (1 : k)) : f = g := by
+  apply ModuleCat.hom_ext
+  apply LinearMap.ext
+  intro w
+  have hw : w = w • (1 : k) := (mul_one w).symm.trans (smul_eq_mul w 1).symm
+  calc f.hom w = f.hom (w • (1 : k)) := congrArg _ hw
+    _ = w • f.hom 1 := map_smul _ _ _
+    _ = w • g.hom 1 := by rw [h]
+    _ = g.hom (w • (1 : k)) := (map_smul _ _ _).symm
+    _ = g.hom w := congrArg _ hw.symm
+
+theorem map_id_apply' {k : Type} [Field k] (N : PMod R4 k) (r : R4) (hh : r ≤ r) (z : N.obj r) :
+    (N.map (homOfLE hh)).hom z = z := by
+  have : homOfLE hh = 𝟙 r := rfl
+  rw [this, N.map_id]
+  rfl
+
+theorem exists_x_vec (k : Type) [Field k] (N : PMod R4 k)
+    (α : Q4.mk k ⟶ iota_mono.functor ⋙ N) :
+    ∃ x : ∀ j : Fin 4, N.obj ((![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) j),
+      x 0 = (α.app Q4.a).hom (1 : k) ∧ x 1 = (α.app Q4.b).hom (1 : k) ∧
+      x 2 = (α.app Q4.c).hom (1 : k) ∧ x 3 = (α.app Q4.d).hom (![1, 0, 0] : Fin 3 → k) :=
+  ⟨fun j => match j with
+    | ⟨0, _⟩ => (α.app Q4.a).hom (1 : k)
+    | ⟨1, _⟩ => (α.app Q4.b).hom (1 : k)
+    | ⟨2, _⟩ => (α.app Q4.c).hom (1 : k)
+    | ⟨3, _⟩ => (α.app Q4.d).hom (![1, 0, 0] : Fin 3 → k)
+    | ⟨n + 4, h⟩ => absurd h (by omega), rfl, rfl, rfl, rfl⟩
+
+theorem nat_y (k : Type) [Field k] (N : PMod R4 k) (α : Q4.mk k ⟶ iota_mono.functor ⋙ N)
+    (y : Q4) (w : (Q4.mk k).obj y) :
+    (α.app Q4.d).hom (((Q4.mk k).map (homOfLE (Q4.le_d y))).hom w) =
+      (N.map (homOfLE (iota_le_d y))).hom ((α.app y).hom w) :=
+  naturality_apply α (homOfLE (Q4.le_d y)) w
+
+theorem eps_d_eval (k : Type) [Field k] (N : PMod R4 k)
+    (α : Q4.mk k ⟶ iota_mono.functor ⋙ N)
+    (x : ∀ j : Fin 4, N.obj ((![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) j))
+    (h0 : x 0 = (α.app Q4.a).hom (1 : k)) (h1 : x 1 = (α.app Q4.b).hom (1 : k))
+    (h2 : x 2 = (α.app Q4.c).hom (1 : k))
+    (h3 : x 3 = (α.app Q4.d).hom (![1, 0, 0] : Fin 3 → k)) (l : Fin 4 →₀ k)
+    (hl : l ∈ Finsupp.supported k k {j | (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) j ≤ iota Q4.d}) :
+    ((freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x).app (iota Q4.d)).hom ⟨l, hl⟩ =
+      (α.app Q4.d).hom (![l 1 + l 2 + l 3, l 0 + l 1, l 0 + l 2] : Fin 3 → k) := by
+  rw [Q4.eval_free k N _ x (iota Q4.d) l hl, Fin.sum_univ_four,
+    Q4.descFamily_pos k N _ x (iota Q4.d) 0 (G4_le_d 0),
+    Q4.descFamily_pos k N _ x (iota Q4.d) 1 (G4_le_d 1),
+    Q4.descFamily_pos k N _ x (iota Q4.d) 2 (G4_le_d 2),
+    Q4.descFamily_pos k N _ x (iota Q4.d) 3 (G4_le_d 3)]
+  change l 0 • (N.map (homOfLE (iota_le_d Q4.a))).hom (x 0) +
+    l 1 • (N.map (homOfLE (iota_le_d Q4.b))).hom (x 1) +
+    l 2 • (N.map (homOfLE (iota_le_d Q4.c))).hom (x 2) +
+    l 3 • (N.map (homOfLE (le_refl (iota Q4.d)))).hom (x 3) = _
+  have na := nat_y k N α Q4.a (1 : k)
+  have nb := nat_y k N α Q4.b (1 : k)
+  have nc := nat_y k N α Q4.c (1 : k)
+  rw [Q4.hom_a k] at na
+  rw [Q4.hom_b k] at nb
+  rw [Q4.hom_c k] at nc
+  rw [h0, h1, h2, h3, map_id_apply', ← na, ← nb, ← nc]
+  let u0 : (Q4.mk k).obj Q4.d := (![0, 1, 1] : Fin 3 → k)
+  let u1 : (Q4.mk k).obj Q4.d := (![1, 1, 0] : Fin 3 → k)
+  let u2 : (Q4.mk k).obj Q4.d := (![1, 0, 1] : Fin 3 → k)
+  let u3 : (Q4.mk k).obj Q4.d := (![1, 0, 0] : Fin 3 → k)
+  let v : (Q4.mk k).obj Q4.d := (![l 1 + l 2 + l 3, l 0 + l 1, l 0 + l 2] : Fin 3 → k)
+  have hv' : (![l 1 + l 2 + l 3, l 0 + l 1, l 0 + l 2] : Fin 3 → k) =
+      l 0 • (![0, 1, 1] : Fin 3 → k) + l 1 • (![1, 1, 0] : Fin 3 → k) +
+        l 2 • (![1, 0, 1] : Fin 3 → k) + l 3 • (![1, 0, 0] : Fin 3 → k) := by
+    funext i
+    fin_cases i <;> simp <;> ring
+  have hv : v = l 0 • u0 + l 1 • u1 + l 2 • u2 + l 3 • u3 := hv'
+  have hv2 := congrArg (α.app Q4.d).hom hv
+  change (α.app Q4.d).hom v = _ at hv2
+  change _ = (α.app Q4.d).hom v
+  rw [hv2, map_add, map_add, map_add, map_smul, map_smul, map_smul, map_smul]
+
+
+theorem G3_le_d (j : Fin 3) : (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) j ≤ iota Q4.d := by
+  fin_cases j
+  · exact iota_le_d Q4.a
+  · exact iota_le_d Q4.b
+  · exact iota_le_d Q4.c
+
+theorem exists_x3 (k : Type) [Field k] (N : PMod R4 k)
+    (α : Q4.mk k ⟶ iota_mono.functor ⋙ N) :
+    ∃ x : ∀ j : Fin 3, N.obj ((![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) j),
+      x 0 = (α.app Q4.a).hom (1 : k) ∧ x 1 = (α.app Q4.b).hom (1 : k) ∧
+      x 2 = (α.app Q4.c).hom (1 : k) :=
+  ⟨fun j => match j with
+    | ⟨0, _⟩ => (α.app Q4.a).hom (1 : k)
+    | ⟨1, _⟩ => (α.app Q4.b).hom (1 : k)
+    | ⟨2, _⟩ => (α.app Q4.c).hom (1 : k)
+    | ⟨n + 3, h⟩ => absurd h (by omega), rfl, rfl, rfl⟩
+
+theorem kan_iso {k : Type} [Field k] (N : PMod R4 k) (α : Q4.mk k ⟶ iota_mono.functor ⋙ N)
+    [N.IsLeftKanExtension α] {F N' : PMod R4 k} (π : F ⟶ N') [Epi π] (e : N' ⟶ N)
+    (β : Q4.mk k ⟶ iota_mono.functor ⋙ N')
+    (hβ : ∀ y, β.app y ≫ e.app (iota y) = α.app y)
+    (hgen : ∀ ψ : N ⟶ N', (∀ y, α.app y ≫ ψ.app (iota y) = β.app y) → π ≫ e ≫ ψ = π) :
+    IsIso e := by
+  obtain ⟨ψ, hψ, hψe⟩ := kan_retract N α e β hβ
+  have h1 : e ≫ ψ = 𝟙 N' := by
+    apply (cancel_epi π).1
+    rw [Category.comp_id]
+    exact hgen ψ hψ
+  exact ⟨⟨ψ, h1, hψe⟩⟩
+
+theorem exists_lam (k : Type) [Field k] (h2 : (2 : k) ≠ 0) :
+    ∃ lam : (Fin 3 → k) →ₗ[k] (Fin 3 →₀ k), ∀ w, lam w 0 = (w 1 + w 2 - w 0) / 2 ∧
+      lam w 1 = (w 0 + w 1 - w 2) / 2 ∧ lam w 2 = (w 0 + w 2 - w 1) / 2 := by
+  refine ⟨{ toFun := fun w => Finsupp.single 0 ((w 1 + w 2 - w 0) / 2) +
+              Finsupp.single 1 ((w 0 + w 1 - w 2) / 2) + Finsupp.single 2 ((w 0 + w 2 - w 1) / 2),
+            map_add' := ?_, map_smul' := ?_ }, ?_⟩
+  · intro w w'
+    refine Finsupp.ext (fun i => ?_)
+    fin_cases i <;> simp [Finsupp.single_apply] <;> ring
+  · intro c w
+    refine Finsupp.ext (fun i => ?_)
+    fin_cases i <;> simp [Finsupp.single_apply] <;> ring
+  · intro w
+    refine ⟨?_, ?_, ?_⟩ <;> simp [Finsupp.single_apply]
+
+theorem eps3_d_eval (k : Type) [Field k] (N : PMod R4 k)
+    (α : Q4.mk k ⟶ iota_mono.functor ⋙ N)
+    (x : ∀ j : Fin 3, N.obj ((![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) j))
+    (h0 : x 0 = (α.app Q4.a).hom (1 : k)) (h1 : x 1 = (α.app Q4.b).hom (1 : k))
+    (h2 : x 2 = (α.app Q4.c).hom (1 : k)) (l : Fin 3 →₀ k)
+    (hl : l ∈ Finsupp.supported k k {j | (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) j ≤ iota Q4.d}) :
+    ((freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) x).app (iota Q4.d)).hom ⟨l, hl⟩ =
+      (α.app Q4.d).hom (![l 1 + l 2, l 0 + l 1, l 0 + l 2] : Fin 3 → k) := by
+  rw [Q4.eval_free k N _ x (iota Q4.d) l hl, Fin.sum_univ_three,
+    Q4.descFamily_pos k N _ x (iota Q4.d) 0 (G3_le_d 0),
+    Q4.descFamily_pos k N _ x (iota Q4.d) 1 (G3_le_d 1),
+    Q4.descFamily_pos k N _ x (iota Q4.d) 2 (G3_le_d 2)]
+  change l 0 • (N.map (homOfLE (iota_le_d Q4.a))).hom (x 0) +
+    l 1 • (N.map (homOfLE (iota_le_d Q4.b))).hom (x 1) +
+    l 2 • (N.map (homOfLE (iota_le_d Q4.c))).hom (x 2) = _
+  have na := nat_y k N α Q4.a (1 : k)
+  have nb := nat_y k N α Q4.b (1 : k)
+  have nc := nat_y k N α Q4.c (1 : k)
+  rw [Q4.hom_a k] at na
+  rw [Q4.hom_b k] at nb
+  rw [Q4.hom_c k] at nc
+  rw [h0, h1, h2, ← na, ← nb, ← nc]
+  let u0 : (Q4.mk k).obj Q4.d := (![0, 1, 1] : Fin 3 → k)
+  let u1 : (Q4.mk k).obj Q4.d := (![1, 1, 0] : Fin 3 → k)
+  let u2 : (Q4.mk k).obj Q4.d := (![1, 0, 1] : Fin 3 → k)
+  let v : (Q4.mk k).obj Q4.d := (![l 1 + l 2, l 0 + l 1, l 0 + l 2] : Fin 3 → k)
+  have hv' : (![l 1 + l 2, l 0 + l 1, l 0 + l 2] : Fin 3 → k) =
+      l 0 • (![0, 1, 1] : Fin 3 → k) + l 1 • (![1, 1, 0] : Fin 3 → k) +
+        l 2 • (![1, 0, 1] : Fin 3 → k) := by
+    funext i
+    fin_cases i <;> simp <;> ring
+  have hv : v = l 0 • u0 + l 1 • u1 + l 2 • u2 := hv'
+  have hv2 := congrArg (α.app Q4.d).hom hv
+  change (α.app Q4.d).hom v = _ at hv2
+  change _ = (α.app Q4.d).hom v
+  rw [hv2, map_add, map_add, map_smul, map_smul, map_smul]
+
+
+theorem minCover_free_id {P : Type} [PartialOrder P] (k : Type) [Field k] {I : Type} [Finite I]
+    (g : I → P) : IsMinCover (𝟙 (free k I g)) (fun _ => ⊤) := by
+  refine FGraph.minCover_of_radical_kernel k (𝟙 (free k I g)) (fun _ => ⊤) ?_ ?_
+  · intro r
+    exact LinearMap.range_eq_top.2 (fun y => ⟨y, rfl⟩)
+  · intro i s _ x hx
+    have hx0 : x = 0 := hx
+    subst hx0
+    first | rfl | simp
+
+theorem free_res {P : Type} [PartialOrder P] (k : Type) [Field k] {I : Type} [Finite I]
+    (g : I → P) : ∃ C : Resolution (free k I g), C.IsMinRes 1 ∧
+      fiberCard (C.g 0) = fiberCard g ∧ fiberCard (C.g 1) = 0 := by
+  refine ⟨{ I := fun i => match i with | 0 => I | _ + 1 => PEmpty,
+            g := fun i => match i with | 0 => g | _ + 1 => fun x => PEmpty.elim x,
+            ε := 𝟙 (free k I g),
+            d := fun i => 0 }, ?_, rfl, ?_⟩
+  · refine ⟨?_, ?_, ?_⟩
+    · intro i hi
+      match i with
+      | 0 => exact (inferInstance : Finite I)
+      | 1 => exact (inferInstance : Finite PEmpty.{1})
+    · exact minCover_free_id k g
+    · intro i hi
+      have hi0 : i = 0 := by omega
+      subst hi0
+      refine ⟨(inferInstance : Finite PEmpty.{1}), ?_, ?_⟩
+      · intro r
+        have hk : LinearMap.ker (((𝟙 (free k I g) : free k I g ⟶ free k I g)).app r).hom = ⊥ :=
+          LinearMap.ker_eq_bot.2 (fun a b hab => hab)
+        refine Eq.trans ?_ hk.symm
+        simp
+      · intro J _ h f' hc
+        show Nat.card PEmpty.{1} ≤ _
+        simp
+  · funext r
+    show Nat.card {i : PEmpty // PEmpty.elim i = r} = 0
+    exact Nat.card_of_isEmpty
+
+theorem q4_nat_of_elems {k : Type} [Field k] {F : PMod R4 k}
+    (va : F.obj (iota Q4.a)) (vb : F.obj (iota Q4.b)) (vc : F.obj (iota Q4.c))
+    (bd : (Fin 3 → k) →ₗ[k] F.obj (iota Q4.d))
+    (ha : bd (![0, 1, 1] : Fin 3 → k) = (F.map (homOfLE (iota_le_d Q4.a))).hom va)
+    (hb : bd (![1, 1, 0] : Fin 3 → k) = (F.map (homOfLE (iota_le_d Q4.b))).hom vb)
+    (hc : bd (![1, 0, 1] : Fin 3 → k) = (F.map (homOfLE (iota_le_d Q4.c))).hom vc) :
+    ∃ β : Q4.mk k ⟶ iota_mono.functor ⋙ F,
+      (β.app Q4.a).hom (1 : k) = va ∧ (β.app Q4.b).hom (1 : k) = vb ∧
+      (β.app Q4.c).hom (1 : k) = vc ∧ ∀ w : Fin 3 → k, (β.app Q4.d).hom w = bd w := by
+  have ha' : (Q4.mk k).map (homOfLE (Q4.le_d Q4.a)) ≫
+      (ModuleCat.ofHom bd : (Q4.mk k).obj Q4.d ⟶ F.obj (iota Q4.d)) =
+      (ModuleCat.ofHom (LinearMap.toSpanSingleton k _ va) : (Q4.mk k).obj Q4.a ⟶ F.obj (iota Q4.a)) ≫
+        F.map (homOfLE (iota_mono (Q4.le_d Q4.a))) := by
+    apply hom_ext_k
+    have e1 := Q4.hom_a k (1 : k)
+    change bd (((Q4.mk k).map (homOfLE (Q4.le_d Q4.a))).hom (1 : k)) =
+      (F.map (homOfLE (iota_mono (Q4.le_d Q4.a)))).hom ((LinearMap.toSpanSingleton k _ va) (1 : k))
+    rw [e1, ha]
+    simp
+  have hb' : (Q4.mk k).map (homOfLE (Q4.le_d Q4.b)) ≫
+      (ModuleCat.ofHom bd : (Q4.mk k).obj Q4.d ⟶ F.obj (iota Q4.d)) =
+      (ModuleCat.ofHom (LinearMap.toSpanSingleton k _ vb) : (Q4.mk k).obj Q4.b ⟶ F.obj (iota Q4.b)) ≫
+        F.map (homOfLE (iota_mono (Q4.le_d Q4.b))) := by
+    apply hom_ext_k
+    have e1 := Q4.hom_b k (1 : k)
+    change bd (((Q4.mk k).map (homOfLE (Q4.le_d Q4.b))).hom (1 : k)) =
+      (F.map (homOfLE (iota_mono (Q4.le_d Q4.b)))).hom ((LinearMap.toSpanSingleton k _ vb) (1 : k))
+    rw [e1, hb]
+    simp
+  have hc' : (Q4.mk k).map (homOfLE (Q4.le_d Q4.c)) ≫
+      (ModuleCat.ofHom bd : (Q4.mk k).obj Q4.d ⟶ F.obj (iota Q4.d)) =
+      (ModuleCat.ofHom (LinearMap.toSpanSingleton k _ vc) : (Q4.mk k).obj Q4.c ⟶ F.obj (iota Q4.c)) ≫
+        F.map (homOfLE (iota_mono (Q4.le_d Q4.c))) := by
+    apply hom_ext_k
+    have e1 := Q4.hom_c k (1 : k)
+    change bd (((Q4.mk k).map (homOfLE (Q4.le_d Q4.c))).hom (1 : k)) =
+      (F.map (homOfLE (iota_mono (Q4.le_d Q4.c)))).hom ((LinearMap.toSpanSingleton k _ vc) (1 : k))
+    rw [e1, hc]
+    simp
+  obtain ⟨β, h1, h2, h3, h4⟩ := q4_nat_ext _ _ _ _ ha' hb' hc'
+  refine ⟨β, ?_, ?_, ?_, ?_⟩
+  · rw [h1]; exact one_smul k _
+  · rw [h2]; exact one_smul k _
+  · rw [h3]; exact one_smul k _
+  · intro w; rw [h4]; rfl
+
+
+theorem odd_beta (k : Type) [Field k] (h2 : (2 : k) ≠ 0) :
+    ∃ β : Q4.mk k ⟶ iota_mono.functor ⋙ free k (Fin 3) (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4),
+      (β.app Q4.a).hom (1 : k) = (gen (Fin 3) (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) 0 : (free k (Fin 3) (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4)).obj (iota Q4.a)) ∧
+      (β.app Q4.b).hom (1 : k) = (gen (Fin 3) (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) 1 : (free k (Fin 3) (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4)).obj (iota Q4.b)) ∧
+      (β.app Q4.c).hom (1 : k) = (gen (Fin 3) (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) 2 : (free k (Fin 3) (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4)).obj (iota Q4.c)) ∧
+      ∀ w : Fin 3 → k, ((β.app Q4.d).hom w).1 0 = (w 1 + w 2 - w 0) / 2 ∧
+        ((β.app Q4.d).hom w).1 1 = (w 0 + w 1 - w 2) / 2 ∧
+        ((β.app Q4.d).hom w).1 2 = (w 0 + w 2 - w 1) / 2 := by
+  obtain ⟨lam, hlam⟩ := exists_lam k h2
+  let bd : (Fin 3 → k) →ₗ[k] ↑((free k (Fin 3) (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4)).obj (iota Q4.d)) :=
+    LinearMap.codRestrict (Finsupp.supported k k {j | (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) j ≤ iota Q4.d}) lam
+      (fun w => (Finsupp.mem_supported k _).2 (fun j _ => G3_le_d j))
+  have hbd : ∀ w, (bd w).1 = lam w := fun w => rfl
+  have e2 : (2 : k) * (1 / 2) = 1 := by field_simp
+  obtain ⟨β, h1, h2', h3, h4⟩ := q4_nat_of_elems
+    (gen (Fin 3) (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) 0 : (free k (Fin 3) (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4)).obj (iota Q4.a))
+    (gen (Fin 3) (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) 1 : (free k (Fin 3) (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4)).obj (iota Q4.b))
+    (gen (Fin 3) (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) 2 : (free k (Fin 3) (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4)).obj (iota Q4.c)) bd
+    (by
+      refine Subtype.ext (Finsupp.ext (fun i => ?_))
+      rw [hbd]
+      fin_cases i
+      · show lam _ (0 : Fin 3) = (Finsupp.single (0 : Fin 3) (1 : k)) (0 : Fin 3)
+        rw [(hlam _).1]
+        simp [Finsupp.single_apply, h2]
+        first | done | (field_simp; norm_num)
+      · show lam _ (1 : Fin 3) = (Finsupp.single (0 : Fin 3) (1 : k)) (1 : Fin 3)
+        rw [(hlam _).2.1]
+        simp [Finsupp.single_apply, h2]
+        first | done | (field_simp; norm_num)
+      · show lam _ (2 : Fin 3) = (Finsupp.single (0 : Fin 3) (1 : k)) (2 : Fin 3)
+        rw [(hlam _).2.2]
+        simp [Finsupp.single_apply, h2]
+        first | done | (field_simp; norm_num))
+    (by
+      refine Subtype.ext (Finsupp.ext (fun i => ?_))
+      rw [hbd]
+      fin_cases i
+      · show lam _ (0 : Fin 3) = (Finsupp.single (1 : Fin 3) (1 : k)) (0 : Fin 3)
+        rw [(hlam _).1]
+        simp [Finsupp.single_apply, h2]
+        first | done | (field_simp; norm_num)
+      · show lam _ (1 : Fin 3) = (Finsupp.single (1 : Fin 3) (1 : k)) (1 : Fin 3)
+        rw [(hlam _).2.1]
+        simp [Finsupp.single_apply, h2]
+        first | done | (field_simp; norm_num)
+      · show lam _ (2 : Fin 3) = (Finsupp.single (1 : Fin 3) (1 : k)) (2 : Fin 3)
+        rw [(hlam _).2.2]
+        simp [Finsupp.single_apply, h2]
+        first | done | (field_simp; norm_num))
+    (by
+      refine Subtype.ext (Finsupp.ext (fun i => ?_))
+      rw [hbd]
+      fin_cases i
+      · show lam _ (0 : Fin 3) = (Finsupp.single (2 : Fin 3) (1 : k)) (0 : Fin 3)
+        rw [(hlam _).1]
+        simp [Finsupp.single_apply, h2]
+        first | done | (field_simp; norm_num)
+      · show lam _ (1 : Fin 3) = (Finsupp.single (2 : Fin 3) (1 : k)) (1 : Fin 3)
+        rw [(hlam _).2.1]
+        simp [Finsupp.single_apply, h2]
+        first | done | (field_simp; norm_num)
+      · show lam _ (2 : Fin 3) = (Finsupp.single (2 : Fin 3) (1 : k)) (2 : Fin 3)
+        rw [(hlam _).2.2]
+        simp [Finsupp.single_apply, h2]
+        first | done | (field_simp; norm_num))
+  refine ⟨β, h1, h2', h3, fun w => ?_⟩
+  have := h4 w
+  rw [this]
+  exact hlam w
+
+
+theorem odd_iso (k : Type) [Field k] (h2 : (2 : k) ≠ 0) (N : PMod R4 k)
+    (α : Q4.mk k ⟶ iota_mono.functor ⋙ N) [N.IsLeftKanExtension α] :
+    ∃ x : ∀ j : Fin 3, N.obj ((![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) j), IsIso (freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) x) := by
+  obtain ⟨x, h0, h1, h2'⟩ := exists_x3 k N α
+  obtain ⟨β, b0, b1, b2, bd⟩ := odd_beta k h2
+  refine ⟨x, ?_⟩
+  have hx : ∀ j, ((freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) x).app ((![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) j)).hom (gen (Fin 3) (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) j) = x j :=
+    fun j => freeDesc_gen N _ x j
+  refine kan_iso N α (𝟙 (free k (Fin 3) (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4))) (freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) x) β ?_ ?_
+  · intro y
+    cases y with
+    | a =>
+      apply hom_ext_k
+      show ((freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) x).app (iota Q4.a)).hom ((β.app Q4.a).hom (1 : k)) = _
+      rw [b0]
+      exact (hx 0).trans h0
+    | b =>
+      apply hom_ext_k
+      show ((freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) x).app (iota Q4.b)).hom ((β.app Q4.b).hom (1 : k)) = _
+      rw [b1]
+      exact (hx 1).trans h1
+    | c =>
+      apply hom_ext_k
+      show ((freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) x).app (iota Q4.c)).hom ((β.app Q4.c).hom (1 : k)) = _
+      rw [b2]
+      exact (hx 2).trans h2'
+    | d =>
+      apply ModuleCat.hom_ext
+      apply LinearMap.ext
+      intro (w : Fin 3 → k)
+      obtain ⟨d0, d1, d2⟩ := bd w
+      show ((freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) x).app (iota Q4.d)).hom ((β.app Q4.d).hom w) = (α.app Q4.d).hom w
+      refine (eps3_d_eval k N α x h0 h1 h2' _ ((β.app Q4.d).hom w).2).trans ?_
+      have hvec : (![((β.app Q4.d).hom w).1 1 + ((β.app Q4.d).hom w).1 2,
+          ((β.app Q4.d).hom w).1 0 + ((β.app Q4.d).hom w).1 1,
+          ((β.app Q4.d).hom w).1 0 + ((β.app Q4.d).hom w).1 2] : Fin 3 → k) = w := by
+        funext i
+        have e2 : (2 : k) * (1 / 2) = 1 := by field_simp
+        fin_cases i <;> simp [d0, d1, d2] <;> field_simp <;> ring
+      exact congrArg (α.app Q4.d).hom hvec
+  · intro ψ hψ
+    apply free_hom_ext
+    intro j
+    show (ψ.app ((![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) j)).hom (((freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) x).app ((![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) j)).hom (gen (Fin 3) (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) j)) =
+      gen (Fin 3) (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) j
+    refine (congrArg (ψ.app ((![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) j)).hom (hx j)).trans ?_
+    fin_cases j
+    · refine (congrArg (ψ.app (iota Q4.a)).hom h0).trans ?_
+      exact (congrArg (fun f => f.hom (1 : k)) (hψ Q4.a)).trans b0
+    · refine (congrArg (ψ.app (iota Q4.b)).hom h1).trans ?_
+      exact (congrArg (fun f => f.hom (1 : k)) (hψ Q4.b)).trans b1
+    · refine (congrArg (ψ.app (iota Q4.c)).hom h2').trans ?_
+      exact (congrArg (fun f => f.hom (1 : k)) (hψ Q4.c)).trans b2
+
+theorem odd_exists (k : Type) [Field k] (h2 : (2 : k) ≠ 0) (N : PMod R4 k)
+    (α : Q4.mk k ⟶ iota_mono.functor ⋙ N) [N.IsLeftKanExtension α] :
+    ∃ C : Resolution N, C.IsMinRes 1 ∧
+      fiberCard (C.g 0) = (fun r => delta (iota Q4.a) r + delta (iota Q4.b) r +
+        delta (iota Q4.c) r) ∧ fiberCard (C.g 1) = 0 := by
+  obtain ⟨x, hiso⟩ := odd_iso k h2 N α
+  obtain ⟨C, hC, h0, h1⟩ := free_res k ((![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4))
+  obtain ⟨C', hC', hg⟩ := transport_minres (asIso (freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c] : Fin 3 → R4) x)) C hC
+  refine ⟨C', hC', ?_, ?_⟩
+  · funext r
+    rw [hg 0, h0, fiberCard_eq_sum, Fin.sum_univ_three]
+    rfl
+  · rw [hg 1, h1]
+
+
+theorem cok_iso_cov {P : Type} [PartialOrder P] (k : Type) [Field k] {A B N : PMod P k}
+    (d : A ⟶ B) (ε : B ⟶ N) (hz : d ≫ ε = 0) [IsIso (cokernel.desc d ε hz)] :
+    (∀ r, Function.Surjective (ε.app r).hom) ∧
+      ∀ r, LinearMap.range (d.app r).hom = LinearMap.ker (ε.app r).hom := by
+  obtain ⟨e, hπ, hiso⟩ : ∃ e : cokernel d ⟶ N, cokernel.π d ≫ e = ε ∧ IsIso e :=
+    ⟨cokernel.desc d ε hz, cokernel.π_desc d ε hz, inferInstance⟩
+  constructor
+  · intro r y
+    obtain ⟨z, hz'⟩ := (cok_exact k d r).1 (((inv e).app r).hom y)
+    refine ⟨z, ?_⟩
+    rw [← comp_eq_apply hπ r z, hz']
+    exact (comp_eq_apply (IsIso.inv_hom_id e) r y).trans rfl
+  · intro r
+    rw [← (cok_exact k d r).2]
+    ext v
+    simp only [LinearMap.mem_ker]
+    constructor
+    · intro hv
+      rw [← comp_eq_apply hπ r v, hv, map_zero]
+    · intro hv
+      rw [← comp_eq_apply hπ r v] at hv
+      have := comp_eq_apply (IsIso.hom_inv_id e) r (((cokernel.π d).app r).hom v)
+      rw [hv, map_zero] at this
+      exact this.symm
+
+theorem even_hA (k : Type) [Field k] :
+    ∀ (j : Unit) (i : Fin 4), (fun _ : Unit => ((Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k)) : Fin 4 →₀ k)) j i ≠ 0 →
+      ((![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) : Fin 4 → R4) i ≤ ((fun _ : Unit => iota Q4.d) : Unit → R4) j :=
+  fun _ i _ => G4_le_d i
+
+theorem d0_val (k : Type) [Field k] (s : R4) (l : Unit →₀ k)
+    (hl : l ∈ Finsupp.supported k k {j | ((fun _ : Unit => iota Q4.d) : Unit → R4) j ≤ s}) :
+    ((((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))).app s).hom ⟨l, hl⟩).1 = l () • ((Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k)) : Fin 4 →₀ k) := by
+  have := freeMap_val k (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ => ((Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k)) : Fin 4 →₀ k)) (even_hA k) s l hl
+  refine this.trans ?_
+  rw [Fintype.sum_unique]
+  all_goals rfl
+
+theorem even_ker_form (k : Type) [Field k] (s : R4) (v : (free k (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4)).obj s)
+    (hv : v ∈ LinearMap.range (((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))).app s).hom) :
+    ∃ c : k, v.1 = c • ((Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k)) : Fin 4 →₀ k) ∧ (c ≠ 0 → iota Q4.d ≤ s) := by
+  obtain ⟨⟨l, hl⟩, rfl⟩ := hv
+  refine ⟨l (), d0_val k s l hl, fun hc => ?_⟩
+  by_contra hn
+  exact hc (Q4.supp_zero k ((fun _ : Unit => iota Q4.d)) s l hl () hn)
+
+theorem even_lb (k : Type) [Field k] (N : PMod R4 k) (x : ∀ j : Fin 4, N.obj ((![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) j))
+    (hker : ∀ r, LinearMap.range (((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))).app r).hom = LinearMap.ker ((freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x).app r).hom)
+    {J : Type} [Finite J] (h : J → R4) (f' : free k J h ⟶ free k (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4))
+    (hc : ∀ r, LinearMap.range (f'.app r).hom = LinearMap.ker ((freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x).app r).hom) :
+    ∃ j, h j = iota Q4.d := by
+  let φ : (free k (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4)).obj (iota Q4.d) →ₗ[k] k :=
+    (Finsupp.lapply (0 : Fin 4)).comp
+      (Submodule.subtype (Finsupp.supported k k {i | ((![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) : Fin 4 → R4) i ≤ iota Q4.d}))
+  have hφ : ∀ (σ : R4) (hσ : σ ≤ iota Q4.d), σ ≠ iota Q4.d →
+      ∀ v ∈ LinearMap.ker ((freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x).app σ).hom,
+      φ (((free k (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4)).map (homOfLE hσ)).hom v) = 0 := by
+    intro σ hσ hne v hv
+    obtain ⟨c, hc1, hc2⟩ := even_ker_form k σ v (by rw [hker]; exact hv)
+    have hc0 : c = 0 := by
+      by_contra hcn
+      exact hne (le_antisymm hσ (hc2 hcn))
+    show v.1 0 = 0
+    rw [hc1, hc0]
+    simp [Finsupp.single_apply]
+  have hl : (Finsupp.single () (1 : k) : Unit →₀ k) ∈
+      Finsupp.supported k k {j | ((fun _ : Unit => iota Q4.d) : Unit → R4) j ≤ iota Q4.d} :=
+    Finsupp.single_mem_supported k 1 (show ((fun _ : Unit => iota Q4.d) : Unit → R4) () ≤ iota Q4.d from le_rfl)
+  have hw : (((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))).app (iota Q4.d)).hom ⟨Finsupp.single () (1 : k), hl⟩ ∈
+      LinearMap.ker ((freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x).app (iota Q4.d)).hom := by
+    rw [← hker]
+    exact LinearMap.mem_range_self _ _
+  refine lb_grade k h f' (fun r => LinearMap.ker ((freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x).app r).hom) hc
+    (iota Q4.d) φ hφ _ hw ?_
+  show ((((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))).app (iota Q4.d)).hom ⟨Finsupp.single () (1 : k), hl⟩).1 0 ≠ 0
+  rw [d0_val k _ _ hl]
+  simp [Finsupp.single_apply]
+
+theorem even_min1 (k : Type) [Field k] (N : PMod R4 k) (x : ∀ j : Fin 4, N.obj ((![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) j))
+    (hker : ∀ r, LinearMap.range (((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))).app r).hom = LinearMap.ker ((freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x).app r).hom) :
+    IsMinCover ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))) (fun r => LinearMap.ker ((freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x).app r).hom) := by
+  refine ⟨(inferInstance : Finite Unit), hker, ?_⟩
+  intro J _ h f' hc
+  obtain ⟨j, _⟩ := even_lb k N x hker h f' hc
+  have : Nonempty J := ⟨j⟩
+  show Nat.card Unit ≤ Nat.card J
+  rw [Nat.card_unique]
+  exact Nat.card_pos
+
+theorem even_min0 (k : Type) [Field k] (N : PMod R4 k) (x : ∀ j : Fin 4, N.obj ((![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) j))
+    (hsurj : ∀ r, Function.Surjective ((freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x).app r).hom)
+    (hker : ∀ r, LinearMap.range (((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))).app r).hom = LinearMap.ker ((freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x).app r).hom) :
+    IsCover (freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x) := by
+  show IsMinCover (freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x) (fun _ => ⊤)
+  refine FGraph.minCover_of_radical_kernel k (freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x) (fun _ => ⊤) ?_ ?_
+  · intro r
+    exact LinearMap.range_eq_top.2 (hsurj r)
+  · intro i s hi v hv
+    subst hi
+    obtain ⟨c, hc1, hc2⟩ := even_ker_form k _ v (by rw [hker]; exact LinearMap.mem_ker.2 hv)
+    rw [hc1]
+    by_cases hc : c = 0
+    · subst hc
+      simp
+    · have hle := hc2 hc
+      fin_cases i
+      · exact absurd hle (iota_d_not_le Q4.a (by decide))
+      · exact absurd hle (iota_d_not_le Q4.b (by decide))
+      · exact absurd hle (iota_d_not_le Q4.c (by decide))
+      · simp [Finsupp.single_apply]
+
+theorem exists_lam4 (k : Type) [Field k] :
+    ∃ lam : (Fin 3 → k) →ₗ[k] (Fin 4 →₀ k), ∀ w, lam w 0 = 0 ∧ lam w 1 = w 1 ∧ lam w 2 = w 2 ∧
+      lam w 3 = w 0 - w 1 - w 2 := by
+  refine ⟨{ toFun := fun w => Finsupp.single 1 (w 1) + Finsupp.single 2 (w 2) +
+              Finsupp.single 3 (w 0 - w 1 - w 2),
+            map_add' := ?_, map_smul' := ?_ }, ?_⟩
+  · intro w w'
+    refine Finsupp.ext (fun i => ?_)
+    fin_cases i <;> simp [Finsupp.single_apply] <;> ring
+  · intro c w
+    refine Finsupp.ext (fun i => ?_)
+    fin_cases i <;> simp [Finsupp.single_apply] <;> ring
+  · intro w
+    refine ⟨?_, ?_, ?_, ?_⟩ <;> simp [Finsupp.single_apply]
+
+theorem pi_d_eq (k : Type) [Field k] (u u' : (free k (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4)).obj (iota Q4.d)) (c : k)
+    (h : ∀ i : Fin 4, u.1 i - u'.1 i = c * ((Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k)) : Fin 4 →₀ k) i) :
+    ((cokernel.π ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k)))).app (iota Q4.d)).hom u =
+      ((cokernel.π ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k)))).app (iota Q4.d)).hom u' := by
+  have hl : (Finsupp.single () c : Unit →₀ k) ∈
+      Finsupp.supported k k {j | ((fun _ : Unit => iota Q4.d) : Unit → R4) j ≤ iota Q4.d} :=
+    Finsupp.single_mem_supported k c (show ((fun _ : Unit => iota Q4.d) : Unit → R4) () ≤ iota Q4.d from le_rfl)
+  have e1 : ((((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))).app (iota Q4.d)).hom ⟨Finsupp.single () c, hl⟩).1 = u.1 - u'.1 := by
+    rw [d0_val k _ _ hl, Finsupp.single_eq_same]
+    refine Finsupp.ext (fun i => ?_)
+    rw [Finsupp.smul_apply, Finsupp.sub_apply, h i, smul_eq_mul]
+  have hmem : u - u' ∈ LinearMap.range (((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))).app (iota Q4.d)).hom :=
+    ⟨⟨Finsupp.single () c, hl⟩, Subtype.ext e1⟩
+  have hk : u - u' ∈ LinearMap.ker ((cokernel.π ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k)))).app (iota Q4.d)).hom := by
+    rw [(cok_exact k ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))) (iota Q4.d)).2]
+    exact hmem
+  have hk0 : ((cokernel.π ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k)))).app (iota Q4.d)).hom (u - u') = 0 := hk
+  rw [map_sub] at hk0
+  exact sub_eq_zero.1 hk0
+
+theorem even_beta (k : Type) [Field k] (h2c : (2 : k) = 0) :
+    ∃ β : Q4.mk k ⟶ iota_mono.functor ⋙ cokernel ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))),
+      (β.app Q4.a).hom (1 : k) = ((cokernel.π ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k)))).app (iota Q4.a)).hom
+        (gen (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) 0 : (free k (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4)).obj (iota Q4.a)) ∧
+      (β.app Q4.b).hom (1 : k) = ((cokernel.π ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k)))).app (iota Q4.b)).hom
+        (gen (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) 1 : (free k (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4)).obj (iota Q4.b)) ∧
+      (β.app Q4.c).hom (1 : k) = ((cokernel.π ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k)))).app (iota Q4.c)).hom
+        (gen (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) 2 : (free k (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4)).obj (iota Q4.c)) ∧
+      ∀ w : Fin 3 → k, ∃ l : Fin 4 →₀ k,
+        ∃ hl : l ∈ Finsupp.supported k k {j | ((![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) : Fin 4 → R4) j ≤ iota Q4.d},
+          (β.app Q4.d).hom w = ((cokernel.π ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k)))).app (iota Q4.d)).hom ⟨l, hl⟩ ∧
+          l 0 = 0 ∧ l 1 = w 1 ∧ l 2 = w 2 ∧ l 3 = w 0 - w 1 - w 2 := by
+  obtain ⟨lam, hlam⟩ := exists_lam4 k
+  let bd : (Fin 3 → k) →ₗ[k] ↑((cokernel ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k)))).obj (iota Q4.d)) :=
+    (((cokernel.π ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k)))).app (iota Q4.d)).hom).comp
+      (LinearMap.codRestrict (Finsupp.supported k k {j | ((![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) : Fin 4 → R4) j ≤ iota Q4.d}) lam
+        (fun w => (Finsupp.mem_supported k _).2 (fun j _ => G4_le_d j)))
+  have hbd : ∀ w, bd w = ((cokernel.π ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k)))).app (iota Q4.d)).hom
+      ⟨lam w, (Finsupp.mem_supported k _).2 (fun j _ => G4_le_d j)⟩ := fun w => rfl
+  have ha : bd (![0, 1, 1] : Fin 3 → k) = ((cokernel ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k)))).map (homOfLE (iota_le_d Q4.a))).hom
+      (((cokernel.π ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k)))).app (iota Q4.a)).hom
+        (gen (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) 0 : (free k (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4)).obj (iota Q4.a))) := by
+    refine (hbd _).trans ((pi_d_eq k _ _ 1 ?_).trans (naturality_apply (cokernel.π ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))))
+      (homOfLE (iota_le_d Q4.a)) (gen (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) 0 : (free k (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4)).obj (iota Q4.a))))
+    intro i
+    obtain ⟨l0, l1, l2, l3⟩ := hlam (![0, 1, 1] : Fin 3 → k)
+    show (lam (![0, 1, 1] : Fin 3 → k)) i - (Finsupp.single (0 : Fin 4) (1 : k)) i =
+      1 * ((Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k)) : Fin 4 →₀ k) i
+    fin_cases i <;> simp [Finsupp.single_apply, l0, l1, l2, l3] <;>
+      first | done | ring1 | linear_combination (-1 : k) * h2c | linear_combination h2c
+  have hb : bd (![1, 1, 0] : Fin 3 → k) = ((cokernel ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k)))).map (homOfLE (iota_le_d Q4.b))).hom
+      (((cokernel.π ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k)))).app (iota Q4.b)).hom
+        (gen (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) 1 : (free k (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4)).obj (iota Q4.b))) := by
+    refine (hbd _).trans ((pi_d_eq k _ _ 0 ?_).trans (naturality_apply (cokernel.π ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))))
+      (homOfLE (iota_le_d Q4.b)) (gen (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) 1 : (free k (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4)).obj (iota Q4.b))))
+    intro i
+    obtain ⟨l0, l1, l2, l3⟩ := hlam (![1, 1, 0] : Fin 3 → k)
+    show (lam (![1, 1, 0] : Fin 3 → k)) i - (Finsupp.single (1 : Fin 4) (1 : k)) i =
+      0 * ((Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k)) : Fin 4 →₀ k) i
+    fin_cases i <;> simp [Finsupp.single_apply, l0, l1, l2, l3] <;>
+      first | done | ring1 | linear_combination (-1 : k) * h2c | linear_combination h2c
+  have hc : bd (![1, 0, 1] : Fin 3 → k) = ((cokernel ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k)))).map (homOfLE (iota_le_d Q4.c))).hom
+      (((cokernel.π ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k)))).app (iota Q4.c)).hom
+        (gen (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) 2 : (free k (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4)).obj (iota Q4.c))) := by
+    refine (hbd _).trans ((pi_d_eq k _ _ 0 ?_).trans (naturality_apply (cokernel.π ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))))
+      (homOfLE (iota_le_d Q4.c)) (gen (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) 2 : (free k (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4)).obj (iota Q4.c))))
+    intro i
+    obtain ⟨l0, l1, l2, l3⟩ := hlam (![1, 0, 1] : Fin 3 → k)
+    show (lam (![1, 0, 1] : Fin 3 → k)) i - (Finsupp.single (2 : Fin 4) (1 : k)) i =
+      0 * ((Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k)) : Fin 4 →₀ k) i
+    fin_cases i <;> simp [Finsupp.single_apply, l0, l1, l2, l3] <;>
+      first | done | ring1 | linear_combination (-1 : k) * h2c | linear_combination h2c
+  obtain ⟨β, h1, h2', h3, h4⟩ := q4_nat_of_elems (F := cokernel ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))))
+    (((cokernel.π ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k)))).app (iota Q4.a)).hom
+      (gen (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) 0 : (free k (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4)).obj (iota Q4.a)))
+    (((cokernel.π ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k)))).app (iota Q4.b)).hom
+      (gen (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) 1 : (free k (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4)).obj (iota Q4.b)))
+    (((cokernel.π ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k)))).app (iota Q4.c)).hom
+      (gen (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) 2 : (free k (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4)).obj (iota Q4.c))) bd ha hb hc
+  refine ⟨β, h1, h2', h3, fun w => ?_⟩
+  obtain ⟨l0, l1, l2, l3⟩ := hlam w
+  exact ⟨lam w, (Finsupp.mem_supported k _).2 (fun j _ => G4_le_d j),
+    (h4 w).trans (hbd w), l0, l1, l2, l3⟩
+
+theorem eps_S_zero (k : Type) [Field k] (h2c : (2 : k) = 0) (N : PMod R4 k)
+    (α : Q4.mk k ⟶ iota_mono.functor ⋙ N) (x : ∀ j : Fin 4, N.obj ((![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) j))
+    (h0 : x 0 = (α.app Q4.a).hom (1 : k)) (h1 : x 1 = (α.app Q4.b).hom (1 : k))
+    (h2 : x 2 = (α.app Q4.c).hom (1 : k))
+    (h3 : x 3 = (α.app Q4.d).hom (![1, 0, 0] : Fin 3 → k))
+    (hS : ((Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k)) : Fin 4 →₀ k) ∈ Finsupp.supported k k {i | ((![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) : Fin 4 → R4) i ≤ iota Q4.d}) :
+    ((freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x).app (iota Q4.d)).hom ⟨(Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k)), hS⟩ = 0 := by
+  rw [eps_d_eval k N α x h0 h1 h2 h3 _ hS]
+  have c0 : ((Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k)) : Fin 4 →₀ k) 0 = 1 := by simp [Finsupp.single_apply]
+  have c1 : ((Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k)) : Fin 4 →₀ k) 1 = 1 := by simp [Finsupp.single_apply]
+  have c2 : ((Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k)) : Fin 4 →₀ k) 2 = 1 := by simp [Finsupp.single_apply]
+  have c3 : ((Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k)) : Fin 4 →₀ k) 3 = 0 := by simp [Finsupp.single_apply]
+  rw [c0, c1, c2, c3]
+  have e : (1 : k) + 1 = 0 := by linear_combination h2c
+  have hv : (![1 + 1 + 0, 1 + 1, 1 + 1] : Fin 3 → k) = 0 := by
+    funext i
+    fin_cases i <;> simp [e, h2c]
+  rw [hv]
+  exact map_zero _
+
+theorem even_comp_zero (k : Type) [Field k] (h2c : (2 : k) = 0) (N : PMod R4 k)
+    (α : Q4.mk k ⟶ iota_mono.functor ⋙ N) (x : ∀ j : Fin 4, N.obj ((![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) j))
+    (h0 : x 0 = (α.app Q4.a).hom (1 : k)) (h1 : x 1 = (α.app Q4.b).hom (1 : k))
+    (h2 : x 2 = (α.app Q4.c).hom (1 : k))
+    (h3 : x 3 = (α.app Q4.d).hom (![1, 0, 0] : Fin 3 → k)) :
+    ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))) ≫ freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x = 0 := by
+  apply free_hom_ext
+  intro j
+  have hS : ((Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k)) : Fin 4 →₀ k) ∈ Finsupp.supported k k {i | ((![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) : Fin 4 → R4) i ≤ iota Q4.d} :=
+    (Finsupp.mem_supported k _).2 (fun i _ => G4_le_d i)
+  have hgen : (((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))).app (iota Q4.d)).hom
+      (gen Unit ((fun _ : Unit => iota Q4.d)) j : (free k Unit ((fun _ : Unit => iota Q4.d))).obj (iota Q4.d)) = ⟨(Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k)), hS⟩ :=
+    Subtype.ext (freeMap_gen_val k (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ => ((Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k)) : Fin 4 →₀ k)) (even_hA k) j)
+  show ((freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x).app (iota Q4.d)).hom ((((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))).app (iota Q4.d)).hom
+    (gen Unit ((fun _ : Unit => iota Q4.d)) j : (free k Unit ((fun _ : Unit => iota Q4.d))).obj (iota Q4.d))) = 0
+  rw [hgen]
+  exact eps_S_zero k h2c N α x h0 h1 h2 h3 hS
+
+theorem even_iso (k : Type) [Field k] (h2c : (2 : k) = 0) (N : PMod R4 k)
+    (α : Q4.mk k ⟶ iota_mono.functor ⋙ N) [N.IsLeftKanExtension α]
+    (x : ∀ j : Fin 4, N.obj ((![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) j))
+    (h0 : x 0 = (α.app Q4.a).hom (1 : k)) (h1 : x 1 = (α.app Q4.b).hom (1 : k))
+    (h2 : x 2 = (α.app Q4.c).hom (1 : k))
+    (h3 : x 3 = (α.app Q4.d).hom (![1, 0, 0] : Fin 3 → k))
+    (hz : ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))) ≫ freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x = 0) :
+    IsIso (cokernel.desc ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))) (freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x) hz) := by
+  obtain ⟨β, b0, b1, b2, bdw⟩ := even_beta k h2c
+  have hπe := cokernel.π_desc ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))) (freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x) hz
+  have hx : ∀ j, ((freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x).app ((![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) j)).hom (gen (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) j) = x j :=
+    fun j => freeDesc_gen N _ x j
+  refine kan_iso N α (cokernel.π ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k)))) (cokernel.desc ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))) (freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x) hz) β ?_ ?_
+  · intro y
+    cases y with
+    | a =>
+      apply hom_ext_k
+      show ((cokernel.desc ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))) (freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x) hz).app (iota Q4.a)).hom
+        ((β.app Q4.a).hom (1 : k)) = _
+      rw [b0]
+      exact (comp_eq_apply hπe (iota Q4.a) (gen (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) 0)).trans ((hx 0).trans h0)
+    | b =>
+      apply hom_ext_k
+      show ((cokernel.desc ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))) (freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x) hz).app (iota Q4.b)).hom
+        ((β.app Q4.b).hom (1 : k)) = _
+      rw [b1]
+      exact (comp_eq_apply hπe (iota Q4.b) (gen (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) 1)).trans ((hx 1).trans h1)
+    | c =>
+      apply hom_ext_k
+      show ((cokernel.desc ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))) (freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x) hz).app (iota Q4.c)).hom
+        ((β.app Q4.c).hom (1 : k)) = _
+      rw [b2]
+      exact (comp_eq_apply hπe (iota Q4.c) (gen (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) 2)).trans ((hx 2).trans h2)
+    | d =>
+      apply ModuleCat.hom_ext
+      apply LinearMap.ext
+      intro (w : Fin 3 → k)
+      obtain ⟨l, hl, hw, l0, l1, l2, l3⟩ := bdw w
+      show ((cokernel.desc ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))) (freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x) hz).app (iota Q4.d)).hom
+        ((β.app Q4.d).hom w) = (α.app Q4.d).hom w
+      rw [hw]
+      refine (comp_eq_apply hπe (iota Q4.d) ⟨l, hl⟩).trans ?_
+      refine (eps_d_eval k N α x h0 h1 h2 h3 l hl).trans ?_
+      have hvec : (![l 1 + l 2 + l 3, l 0 + l 1, l 0 + l 2] : Fin 3 → k) = w := by
+        funext i
+        fin_cases i <;> simp [l0, l1, l2, l3] <;> ring
+      exact congrArg (α.app Q4.d).hom hvec
+  · intro ψ hψ
+    apply free_hom_ext
+    intro j
+    show (ψ.app ((![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) j)).hom (((cokernel.desc ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))) (freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x) hz).app ((![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) j)).hom
+      (((cokernel.π ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k)))).app ((![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) j)).hom (gen (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) j))) =
+      ((cokernel.π ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k)))).app ((![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) j)).hom (gen (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) j)
+    rw [comp_eq_apply hπe, hx j]
+    fin_cases j
+    · refine (congrArg (ψ.app (iota Q4.a)).hom h0).trans ?_
+      exact (congrArg (fun f => f.hom (1 : k)) (hψ Q4.a)).trans b0
+    · refine (congrArg (ψ.app (iota Q4.b)).hom h1).trans ?_
+      exact (congrArg (fun f => f.hom (1 : k)) (hψ Q4.b)).trans b1
+    · refine (congrArg (ψ.app (iota Q4.c)).hom h2).trans ?_
+      exact (congrArg (fun f => f.hom (1 : k)) (hψ Q4.c)).trans b2
+    · refine (congrArg (ψ.app (iota Q4.d)).hom h3).trans ?_
+      refine (congrArg (fun f => f.hom (![1, 0, 0] : Fin 3 → k)) (hψ Q4.d)).trans ?_
+      obtain ⟨l, hl, hw, l0, l1, l2, l3⟩ := bdw (![1, 0, 0] : Fin 3 → k)
+      rw [hw]
+      have hq : (⟨l, hl⟩ : (free k (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4)).obj (iota Q4.d)) =
+          (gen (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) 3 : (free k (Fin 4) (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4)).obj (iota Q4.d)) := by
+        refine Subtype.ext (Finsupp.ext (fun i => ?_))
+        show l i = (Finsupp.single (3 : Fin 4) (1 : k)) i
+        fin_cases i <;> simp [Finsupp.single_apply, l0, l1, l2, l3]
+      exact congrArg ((cokernel.π ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k)))).app (iota Q4.d)).hom hq
+
+theorem even_exists (k : Type) [Field k] (h2c : (2 : k) = 0) (N : PMod R4 k)
+    (α : Q4.mk k ⟶ iota_mono.functor ⋙ N) [N.IsLeftKanExtension α] :
+    ∃ C : Resolution N, C.IsMinRes 1 ∧
+      fiberCard (C.g 0) = (fun r => delta (iota Q4.a) r + delta (iota Q4.b) r +
+        delta (iota Q4.c) r + delta (iota Q4.d) r) ∧
+      fiberCard (C.g 1) = delta (iota Q4.d) := by
+  obtain ⟨x, h0, h1, h2, h3⟩ := exists_x_vec k N α
+  have hz := even_comp_zero k h2c N α x h0 h1 h2 h3
+  have hiso := even_iso k h2c N α x h0 h1 h2 h3 hz
+  obtain ⟨hsurj, hker⟩ := cok_iso_cov k ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k))) (freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x) hz
+  refine ⟨{ I := fun i => match i with | 0 => Fin 4 | 1 => Unit | _ + 2 => PEmpty,
+            g := fun i => match i with
+              | 0 => ((![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) : Fin 4 → R4) | 1 => ((fun _ : Unit => iota Q4.d) : Unit → R4)
+              | _ + 2 => fun x => PEmpty.elim x,
+            ε := freeDesc N (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) x,
+            d := fun i => match i with
+              | 0 => ((freeMap (![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) (fun _ : Unit => iota Q4.d) (fun _ : Unit => (Finsupp.single (0 : Fin 4) (1 : k) + Finsupp.single (1 : Fin 4) (1 : k) + Finsupp.single (2 : Fin 4) (1 : k))) (even_hA k)))
+              | _ + 1 => 0 }, ?_, ?_, ?_⟩
+  · refine ⟨?_, ?_, ?_⟩
+    · intro i hi
+      match i with
+      | 0 => exact (inferInstance : Finite (Fin 4))
+      | 1 => exact (inferInstance : Finite Unit)
+    · exact even_min0 k N x hsurj hker
+    · intro i hi
+      have hi0 : i = 0 := by omega
+      subst hi0
+      exact even_min1 k N x hker
+  · funext r
+    show fiberCard ((![iota Q4.a, iota Q4.b, iota Q4.c, iota Q4.d] : Fin 4 → R4) : Fin 4 → R4) r = _
+    rw [fiberCard_eq_sum, Fin.sum_univ_four]
+    rfl
+  · funext r
+    show fiberCard ((fun _ : Unit => iota Q4.d) : Unit → R4) r = delta (iota Q4.d) r
+    rw [fiberCard_eq_sum, Fintype.sum_unique]
+
+/-- Lemma 5.4 (p. 18). For every left Kan extension `N_k` of `M_k` along `ι`, the zeroth and first
+Betti tables of `N_k` depend on the characteristic of `k`, as in Lemma 5.3. Results used:
+Lemma 5.3. -/
+theorem lemma5_4 (k : Type) [Field k] (N : PMod R4 k) (α : Q4.mk k ⟶ iota_mono.functor ⋙ N)
+    [N.IsLeftKanExtension α] :
+    Resolvable N 1 ∧
+      (ringChar k ≠ 2 →
+        betti N 0 = (fun r => delta (iota .a) r + delta (iota .b) r + delta (iota .c) r) ∧
+          betti N 1 = 0) ∧
+      (ringChar k = 2 →
+        betti N 0 = (fun r => delta (iota .a) r + delta (iota .b) r + delta (iota .c) r +
+          delta (iota .d) r) ∧ betti N 1 = delta (iota .d)) := by
+  by_cases h : ringChar k = 2
+  · obtain ⟨C, hC, h0, h1⟩ := even_exists k (Q4.two_eq_zero_of_char k h) N α
+    refine ⟨⟨C, isRes_of_isMinRes' hC⟩, fun h' => absurd h h', fun _ => ?_⟩
+    rw [betti_eq_of_isMinRes hC 0 (by omega), betti_eq_of_isMinRes hC 1 le_rfl]
+    exact ⟨h0, h1⟩
+  · obtain ⟨C, hC, h0, h1⟩ := odd_exists k (Q4.two_ne_zero_of_char k h) N α
+    refine ⟨⟨C, isRes_of_isMinRes' hC⟩, fun _ => ?_, fun h' => absurd h' h⟩
+    rw [betti_eq_of_isMinRes hC 0 (by omega), betti_eq_of_isMinRes hC 1 le_rfl]
+    exact ⟨h0, h1⟩
+
+/-- Section 5.2 (p. 18). The grades of the edges `r = 0`, `s = 1`, `t = 2`, `u = 3`. -/
+def g55Fe : Fin 4 → R4
+  | 0 => r4 0 0 1 1
+  | 1 => r4 0 1 0 1
+  | 2 => r4 1 0 0 1
+  | 3 => r4 1 1 1 0
+
+/-- Obligation of `g55`. -/
+theorem g55_le (e : Fin 4) : r4 0 0 0 0 ≤ g55Fe e := by
+  intro i
+  fin_cases e <;> fin_cases i <;> simp [g55Fe, r4]
+
+/-- Section 5.2 (p. 18), Figure 2. The `ℝ⁴`-filtered graph with `V = {x, y}` (`x = false`,
+`y = true`), `E = {r, s, t, u}`, `∂` constantly `(x, y)`, vertices at `0`, and `f(r) = (0,0,1,1)`,
+`f(s) = (0,1,0,1)`, `f(t) = (1,0,0,1)`, `f(u) = (1,1,1,0)`. -/
+def g55 : FGraph R4 where
+  V := Bool
+  E := Fin 4
+  src _ := false
+  tgt _ := true
+  fv _ := r4 0 0 0 0
+  fe := g55Fe
+  le_src := g55_le
+  le_tgt := g55_le
+
+/-- Helper: a vertex labelling `φ` that is constant on edges of grade `≤ f(e)` other than `e`,
+and separates the ends of `e`, shows that `e` is not deletable. -/
+theorem not_deletable_of_sep {P : Type} [PartialOrder P] (G : FGraph P) (e : G.E) {α : Type}
+    (φ : G.V → α) (h1 : ∀ d, d ≠ e → G.fe d ≤ G.fe e → φ (G.src d) = φ (G.tgt d))
+    (h2 : φ (G.src e) ≠ φ (G.tgt e)) : ¬ G.Deletable e := by
+  intro h
+  let F : (G.delete e).pi0 (G.fe e) → α :=
+    Quot.lift (fun x => φ x.1) (by
+      intro a b hab
+      obtain ⟨d, hd, ha, hb⟩ := hab
+      have := h1 d.1 d.2 hd
+      simp only [FGraph.delete] at ha hb
+      rw [← ha, ← hb]; exact this)
+  exact h2 (congrArg F h)
+
+theorem g55Fe_ne (e : Fin 4) : g55Fe e ≠ r4 0 0 0 0 := by
+  intro h
+  have h' : ∀ i, g55Fe e i = r4 0 0 0 0 i := fun i => congrFun h i
+  fin_cases e
+  · have := h' 2; simp [g55Fe, r4] at this
+  · have := h' 1; simp [g55Fe, r4] at this
+  · have := h' 0; simp [g55Fe, r4] at this
+  · have := h' 0; simp [g55Fe, r4] at this
+
+theorem g55Fe_le_eq (d e : Fin 4) (h : g55Fe d ≤ g55Fe e) : d = e := by
+  have h' : ∀ i, g55Fe d i ≤ g55Fe e i := h
+  fin_cases d <;> fin_cases e <;> first | rfl | (exfalso; norm_num [g55Fe, r4, Fin.forall_fin_succ] at h')
+
+theorem g55_isMinimal : g55.IsMinimal := by
+  refine ⟨?_, ?_⟩
+  · rintro e ⟨_, h⟩
+    exact g55Fe_ne e (by simpa [g55] using h.elim id id)
+  · intro e
+    apply not_deletable_of_sep g55 e (fun v => v)
+    · intro d hd hle
+      exact absurd (g55Fe_le_eq d e hle) hd
+    · simp [g55]
 
 theorem g55_del1_val (k : Type) [Field k] (ρ : R4) (l : Fin 4 →₀ k)
     (hl : l ∈ Finsupp.supported k k {j | g55Fe j ≤ ρ}) :
@@ -1060,16 +1932,6 @@ theorem g55_j01 (ρ : R4) (h1 : r4 0 1 1 1 ≤ ρ) (h2 : r4 1 0 1 1 ≤ ρ) : r4
   simp [r4] at a0 a1 a2 a3 b0 b1 b2 b3
   intro i
   fin_cases i <;> simp [r4] <;> linarith
-
-theorem fiberCard_eq_sum {P : Type} {I : Type} [Fintype I] (g : I → P) (r : P) :
-    fiberCard g r = ∑ i, delta (g i) r := by
-  classical
-  unfold fiberCard delta
-  rw [Nat.card_eq_fintype_card, Fintype.card_subtype, Finset.card_filter]
-  refine Finset.sum_congr rfl (fun i _ => ?_)
-  by_cases h : g i = r
-  · simp [h]
-  · simp [h, Ne.symm h]
 
 theorem g55_cov1 (k : Type) [Field k] (ρ : R4) :
     LinearMap.range ((freeMap g55Fe (![r4 0 1 1 1, r4 1 0 1 1, r4 1 1 0 1, r4 1 1 1 1] : Fin 4 → R4) (![(Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((1) : Fin 4) (1 : k)), (Finsupp.single ((0) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((1) : Fin 4) (1 : k) - Finsupp.single ((2) : Fin 4) (1 : k)), (Finsupp.single ((3) : Fin 4) (1 : k) - Finsupp.single ((0) : Fin 4) (1 : k))] : Fin 4 → Fin 4 →₀ k) (g55_hA1 k)).app ρ).hom = LinearMap.ker ((g55.del1 k).app ρ).hom := by
