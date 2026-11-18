@@ -254,6 +254,230 @@ end Resolution
 
 end Minimality
 
+open scoped TensorProduct in
+theorem free_scalar_equiv {P : Type} [PartialOrder P]
+    {k k' : Type} [Field k] [Field k'] [Algebra k k'] {I : Type} (g : I → P) (s : P) :
+    ∃ e : (k' ⊗[k] (free k I g).obj s) ≃ₗ[k'] (free k' I g).obj s,
+      ∀ a x i, (e (a ⊗ₜ[k] x)).1 i = algebraMap k k' (x.1 i) * a := by
+  classical
+  let f := Finsupp.supportedEquivFinsupp (M := k) (R := k) {i | g i ≤ s}
+  let f' := Finsupp.supportedEquivFinsupp (M := k') (R := k') {i | g i ≤ s}
+  let e : (k' ⊗[k] (free k I g).obj s) ≃ₗ[k'] (free k' I g).obj s :=
+    (LinearEquiv.baseChange k k' _ _ f).trans
+    ((TensorProduct.finsuppScalarRight k k' k' {i | g i ≤ s}).trans f'.symm)
+  refine ⟨e, ?_⟩
+  intro a x i
+  by_cases hi : g i ≤ s
+  · have heq : f' (e (a ⊗ₜ[k] x)) =
+        TensorProduct.finsuppScalarRight k k' k' {i | g i ≤ s} (a ⊗ₜ[k] f x) := by
+      change f' (f'.symm _) = _
+      rw [LinearEquiv.apply_symm_apply]
+      exact congrArg _ (LinearEquiv.baseChange_tmul k k' _ _ a x)
+    have h := congrArg (fun y => y ⟨i, hi⟩) heq
+    have hf : f x ⟨i, hi⟩ = x.1 i := by rfl
+    change (e (a ⊗ₜ[k] x)).1 i = _ at h
+    simpa only [TensorProduct.finsuppScalarRight_apply_tmul_apply, hf, Algebra.smul_def] using h
+  · have hx : x.1 i = 0 := (Finsupp.mem_supported' k x.1).mp x.2 i hi
+    have hy : (e (a ⊗ₜ[k] x)).1 i = 0 :=
+      (Finsupp.mem_supported' k' (e (a ⊗ₜ[k] x)).1).mp (e (a ⊗ₜ[k] x)).2 i hi
+    rw [hy, hx, map_zero, zero_mul]
+
+open scoped TensorProduct in
+theorem free_scalar_equiv_natural {P : Type} [PartialOrder P]
+    {k k' : Type} [Field k] [Field k'] [Algebra k k'] {I : Type} (g : I → P) :
+    ∃ e : ∀ s, (k' ⊗[k] (free k I g).obj s) ≃ₗ[k'] (free k' I g).obj s,
+      (∀ s a x i, (e s (a ⊗ₜ[k] x)).1 i = algebraMap k k' (x.1 i) * a) ∧
+      ∀ (s t : P) (h : s ⟶ t) v,
+        e t (((free k I g).map h).hom.baseChange k' v) =
+          ((free k' I g).map h).hom (e s v) := by
+  classical
+  choose e he using fun s => free_scalar_equiv (k := k) (k' := k') g s
+  refine ⟨e, he, ?_⟩
+  intro s t h v
+  induction v using TensorProduct.inductionOn with
+  | tmul a x =>
+    rw [LinearMap.baseChange_tmul]
+    apply Subtype.ext
+    apply Finsupp.ext
+    intro i
+    rw [he]
+    change algebraMap k k' (x.1 i) * a = (e s (a ⊗ₜ[k] x)).1 i
+    exact (he s a x i).symm
+  | add x y hx hy =>
+    rw [map_add, map_add, map_add, map_add, hx, hy]
+
+open scoped TensorProduct in
+theorem free_scalar_morphism {P : Type} [PartialOrder P]
+    {k k' : Type} [Field k] [Field k'] [Algebra k k'] {I : Type} (g : I → P) {X : PMod P k} {X' : PMod P k'}
+    (eI : ∀ s, (k' ⊗[k] (free k I g).obj s) ≃ₗ[k'] (free k' I g).obj s)
+    (eJ : ∀ s, (k' ⊗[k] X.obj s) ≃ₗ[k'] X'.obj s)
+    (hI : ∀ (s t : P) (a : s ⟶ t) v,
+      eI t (((free k I g).map a).hom.baseChange k' v) = ((free k' I g).map a).hom (eI s v))
+    (hJ : ∀ (s t : P) (a : s ⟶ t) v,
+      eJ t ((X.map a).hom.baseChange k' v) = (X'.map a).hom (eJ s v))
+    (φ : free k I g ⟶ X) :
+    ∃ φ' : free k' I g ⟶ X', ∀ s v,
+      (φ'.app s).hom (eI s v) = eJ s ((φ.app s).hom.baseChange k' v) := by
+  let φ' : free k' I g ⟶ X' :=
+    { app := fun s => ModuleCat.ofHom
+        ((eJ s).toLinearMap.comp (((φ.app s).hom.baseChange k').comp (eI s).symm.toLinearMap))
+      naturality := by
+        intro s t a
+        apply ModuleCat.hom_ext
+        apply LinearMap.ext
+        intro z
+        obtain ⟨v, rfl⟩ := (eI s).surjective z
+        change eJ t ((φ.app t).hom.baseChange k'
+          ((eI t).symm (((free k' I g).map a).hom (eI s v)))) =
+            (X'.map a).hom
+              (eJ s ((φ.app s).hom.baseChange k' ((eI s).symm (eI s v))))
+        rw [LinearEquiv.symm_apply_apply, ← hI, LinearEquiv.symm_apply_apply, ← hJ]
+        congr 1
+        induction v using TensorProduct.inductionOn with
+        | tmul c x =>
+          simp only [LinearMap.baseChange_tmul]
+          exact congrArg (fun y => c ⊗ₜ[k] y) (naturality_apply φ a x)
+        | add x y hx hy => simp only [map_add, hx, hy] }
+  refine ⟨φ', ?_⟩
+  intro s v
+  change eJ s ((φ.app s).hom.baseChange k' ((eI s).symm (eI s v))) = _
+  rw [LinearEquiv.symm_apply_apply]
+
+open scoped TensorProduct in
+theorem free_scalar_kernel_rad {P : Type} [PartialOrder P]
+    {k k' : Type} [Field k] [Field k'] [Algebra k k'] {I : Type} (g : I → P) (s : P)
+    (e : (k' ⊗[k] (free k I g).obj s) ≃ₗ[k'] (free k' I g).obj s)
+    (he : ∀ a x i, (e (a ⊗ₜ[k] x)).1 i = algebraMap k k' (x.1 i) * a)
+    {X : Type} [AddCommGroup X] [Module k X]
+    (f : (free k I g).obj s →ₗ[k] X) (i : I)
+    (hrad : ∀ x, f x = 0 → x.1 i = 0)
+    (v : k' ⊗[k] (free k I g).obj s) (hv : f.baseChange k' v = 0) :
+    (e v).1 i = 0 := by
+  have hmem : v ∈ LinearMap.ker (TensorProduct.AlgebraTensorModule.lTensor k' k' f) := hv
+  rw [Module.Flat.ker_lTensor_eq] at hmem
+  obtain ⟨w, rfl⟩ := hmem
+  clear hv
+  induction w using TensorProduct.inductionOn with
+  | tmul a x =>
+    change (e (a ⊗ₜ[k] (x : (free k I g).obj s))).1 i = 0
+    rw [he, hrad x x.2, map_zero, zero_mul]
+  | add x y hx hy =>
+    rw [map_add, map_add]
+    change (e (((TensorProduct.AlgebraTensorModule.lTensor k' k') f.ker.subtype) x)).1 i +
+      (e (((TensorProduct.AlgebraTensorModule.lTensor k' k') f.ker.subtype) y)).1 i = 0
+    rw [hx, hy, add_zero]
+
+open scoped TensorProduct in
+theorem free_scalar_exact {P : Type} [PartialOrder P]
+    {k k' : Type} [Field k] [Field k'] [Algebra k k'] {I J : Type} (g : I → P) (h : J → P)
+    {X : PMod P k} {X' : PMod P k'}
+    (eI : ∀ s, (k' ⊗[k] (free k I g).obj s) ≃ₗ[k'] (free k' I g).obj s)
+    (eJ : ∀ s, (k' ⊗[k] (free k J h).obj s) ≃ₗ[k'] (free k' J h).obj s)
+    (eL : ∀ s, (k' ⊗[k] X.obj s) ≃ₗ[k'] X'.obj s)
+    (φ : free k I g ⟶ free k J h) (ψ : free k J h ⟶ X)
+    (φ' : free k' I g ⟶ free k' J h) (ψ' : free k' J h ⟶ X')
+    (hφ : ∀ s v, (φ'.app s).hom (eI s v) = eJ s ((φ.app s).hom.baseChange k' v))
+    (hψ : ∀ s v, (ψ'.app s).hom (eJ s v) = eL s ((ψ.app s).hom.baseChange k' v))
+    (hex : ∀ s, LinearMap.range (φ.app s).hom = LinearMap.ker (ψ.app s).hom) :
+    ∀ s, LinearMap.range (φ'.app s).hom = LinearMap.ker (ψ'.app s).hom := by
+  intro s
+  have h0 : Function.Exact (φ.app s).hom (ψ.app s).hom := by
+    intro y
+    change y ∈ LinearMap.ker (ψ.app s).hom ↔ y ∈ LinearMap.range (φ.app s).hom
+    rw [hex s]
+  have h1 := Module.Flat.lTensor_exact k' h0
+  ext y
+  obtain ⟨v, rfl⟩ := (eJ s).surjective y
+  rw [LinearMap.mem_ker, hψ]
+  constructor
+  · rintro ⟨x, hx⟩
+    obtain ⟨u, rfl⟩ := (eI s).surjective x
+    rw [hφ] at hx
+    have huv := (eJ s).injective hx
+    have hzero : (ψ.app s).hom.baseChange k' v = 0 :=
+      (h1 v).2 ⟨u, huv⟩
+    rw [hzero, map_zero]
+  · intro hv
+    have hzero : (ψ.app s).hom.baseChange k' v = 0 :=
+      (eL s).injective (hv.trans (map_zero (eL s)).symm)
+    obtain ⟨u, hu⟩ := (h1 v).1 hzero
+    exact ⟨eI s u, (hφ s u).trans (congrArg (eJ s) hu)⟩
+
+open scoped TensorProduct in
+theorem free_scalar_minCover {P : Type} [PartialOrder P]
+    {k k' : Type} [Field k] [Field k'] [Algebra k k'] {I : Type} (g : I → P) {X : PMod P k} {X' : PMod P k'}
+    (eI : ∀ s, (k' ⊗[k] (free k I g).obj s) ≃ₗ[k'] (free k' I g).obj s)
+    (eJ : ∀ s, (k' ⊗[k] X.obj s) ≃ₗ[k'] X'.obj s)
+    (heI : ∀ s a x i, (eI s (a ⊗ₜ[k] x)).1 i = algebraMap k k' (x.1 i) * a)
+    (φ : free k I g ⟶ X) (φ' : free k' I g ⟶ X')
+    (hφ : ∀ s v, (φ'.app s).hom (eI s v) = eJ s ((φ.app s).hom.baseChange k' v))
+    (N : ∀ s, Submodule k (X.obj s)) (hmin : IsMinCover φ N)
+    (N' : ∀ s, Submodule k' (X'.obj s)) (hcov : Covers φ' N') :
+    IsMinCover φ' N' := by
+  have := hmin.1
+  apply FGraph.minCover_of_radical_kernel k' φ' N' hcov
+  intro i s hi x hx
+  obtain ⟨v, rfl⟩ := (eI s).surjective x
+  have hv : (φ.app s).hom.baseChange k' v = 0 := by
+    rw [hφ] at hx
+    exact (eJ s).injective (hx.trans (map_zero (eJ s)).symm)
+  exact free_scalar_kernel_rad g s (eI s) (heI s) (φ.app s).hom i
+    (fun y hy => ker_le_rad hmin i s hi y hy) v hv
+
+open scoped TensorProduct in
+theorem h0_scalar_equiv_natural {P : Type} [PartialOrder P]
+    {k k' : Type} [Field k] [Field k'] [Algebra k k'] (G : FGraph P) :
+    ∃ e : ∀ s, (k' ⊗[k] (G.H0 k).obj s) ≃ₗ[k'] (G.H0 k').obj s,
+      (∀ s a v hv, e s (a ⊗ₜ[k] G.vertexClass k s v hv) =
+        a • G.vertexClass k' s v hv) ∧
+      ∀ (s t : P) (h : s ⟶ t) v,
+        e t (((G.H0 k).map h).hom.baseChange k' v) =
+          ((G.H0 k').map h).hom (e s v) := by
+  classical
+  choose b hb using G.lemma2_1 k
+  choose b' hb' using G.lemma2_1 k'
+  let e : ∀ s, (k' ⊗[k] (G.H0 k).obj s) ≃ₗ[k'] (G.H0 k').obj s := fun s =>
+    (LinearEquiv.baseChange k k' _ _ (b s).symm).trans
+      ((TensorProduct.finsuppScalarRight k k' k' (G.pi0 s)).trans (b' s))
+  have he : ∀ s a v hv, e s (a ⊗ₜ[k] G.vertexClass k s v hv) =
+      a • G.vertexClass k' s v hv := by
+    intro s a v hv
+    rw [← hb s v hv]
+    change b' s (TensorProduct.finsuppScalarRight k k' k' (G.pi0 s)
+      ((LinearEquiv.baseChange k k' _ _ (b s).symm) (a ⊗ₜ[k] b s _))) = _
+    rw [LinearEquiv.baseChange_tmul, LinearEquiv.symm_apply_apply,
+      ← TensorProduct.finsuppScalarRight_symm_apply_single
+        (R := k) (S := k') (M := k') (ι := G.pi0 s) (G.comp s v hv) a,
+      LinearEquiv.apply_symm_apply]
+    have hsingle : Finsupp.single (G.comp s v hv) a =
+        a • Finsupp.single (G.comp s v hv) (1 : k') := by simp
+    rw [hsingle, map_smul, hb']
+  refine ⟨e, he, ?_⟩
+  intro s t h v
+  induction v using TensorProduct.inductionOn with
+  | tmul a x =>
+    rw [LinearMap.baseChange_tmul]
+    obtain ⟨z, rfl⟩ := (b s).surjective x
+    induction z using Finsupp.induction_linear with
+    | zero => simp only [map_zero, TensorProduct.tmul_zero]
+    | add z w hz hw => simp only [map_add, TensorProduct.tmul_add, hz, hw]
+    | single c r =>
+      induction c using Quot.ind with
+      | _ v =>
+        change e t (a ⊗ₜ[k] ((G.H0 k).map h).hom
+          (b s (Finsupp.single (G.comp s v.1 v.2) r))) =
+            ((G.H0 k').map h).hom (e s (a ⊗ₜ[k] b s (Finsupp.single (G.comp s v.1 v.2) r)))
+        have hsingle : Finsupp.single (G.comp s v.1 v.2) r =
+            r • Finsupp.single (G.comp s v.1 v.2) (1 : k) := by simp
+        have hh : homOfLE (leOfHom h) = h := Subsingleton.elim _ _
+        have hk := G.lemma2_1_natural k (leOfHom h) v.1 v.2
+        have hk' := G.lemma2_1_natural k' (leOfHom h) v.1 v.2
+        rw [hh] at hk hk'
+        rw [hsingle, map_smul, hb, map_smul, hk]
+        rw [← TensorProduct.smul_tmul, ← TensorProduct.smul_tmul,
+          he, he, map_smul, hk']
+  | add x y hx hy => rw [map_add, map_add, map_add, map_add, hx, hy]
+
 namespace FGraph
 
 variable {P : Type} [PartialOrder P]
@@ -264,7 +488,40 @@ degrees `≤ n`. Results used: Lemma 5.1, Lemma 3.1, Lemma 2.14. -/
 theorem prop5_2 (G : FGraph P) {k k' : Type} [Field k] [Field k'] [Algebra k k'] (n : ℕ)
     (h : Resolvable (G.H0 k) n) :
     Resolvable (G.H0 k') n ∧ ∀ j ≤ n, betti (G.H0 k) j = betti (G.H0 k') j := by
-  sorry
+  classical
+  obtain ⟨C, hC⟩ := lemma2_14_exists h
+  choose e he hen using fun i => free_scalar_equiv_natural (k := k) (k' := k') (C.g i)
+  obtain ⟨eH, hH, hHn⟩ := h0_scalar_equiv_natural (k := k) (k' := k') G
+  obtain ⟨ε', hε⟩ := free_scalar_morphism (C.g 0) (e 0) eH (hen 0) hHn C.ε
+  choose d' hd using fun i => free_scalar_morphism (C.g (i + 1)) (e (i + 1)) (e i)
+    (hen (i + 1)) (hen i) (C.d i)
+  let D : Resolution (G.H0 k') := { I := C.I, g := C.g, ε := ε', d := d' }
+  have hD : D.IsMinRes n := by
+    refine ⟨hC.1, ?_, ?_⟩
+    · apply free_scalar_minCover (C.g 0) (e 0) eH (he 0) C.ε ε' hε
+        (fun _ => ⊤) hC.2.1 (fun _ => ⊤)
+      intro s
+      apply LinearMap.range_eq_top.mpr
+      intro y
+      obtain ⟨v, rfl⟩ := (eH s).surjective y
+      obtain ⟨u, hu⟩ := LinearMap.baseChange_surjective k'
+        (LinearMap.range_eq_top.mp (hC.2.1.2.1 s)) v
+      exact ⟨e 0 s u, (hε s u).trans (congrArg (eH s) hu)⟩
+    · intro i hi
+      apply free_scalar_minCover (C.g (i + 1)) (e (i + 1)) (e i) (he (i + 1))
+        (C.d i) (d' i) (hd i) (C.kerAt i) (hC.2.2 i hi) (D.kerAt i)
+      cases i with
+      | zero =>
+        exact free_scalar_exact (C.g 1) (C.g 0) (e 1) (e 0) eH
+          (C.d 0) C.ε (d' 0) ε' (hd 0) hε (hC.2.2 0 hi).2.1
+      | succ i =>
+        exact free_scalar_exact (C.g (i + 1 + 1)) (C.g (i + 1))
+          (e (i + 1 + 1)) (e (i + 1)) (e i)
+          (C.d (i + 1)) (C.d i) (d' (i + 1)) (d' i)
+          (hd (i + 1)) (hd i) (hC.2.2 (i + 1) hi).2.1
+  refine ⟨⟨D, isRes_of_isMinRes hD⟩, ?_⟩
+  intro j hj
+  rw [betti_eq_of_isMinRes hC j hj, betti_eq_of_isMinRes hD j hj]
 
 /-- Theorem C (p. 17). The `0`th and `1`st Betti tables of `H₀(G, f; k)` do not depend on the
 field `k`. Results used: Theorem 3.8, Lemma 3.5, Lemma 3.6, Lemma 3.7. -/
