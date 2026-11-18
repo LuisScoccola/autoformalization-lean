@@ -601,6 +601,272 @@ theorem alg4Step_minWitness (hG : G.IsMinimal) (o : G.LexOrder) (d : G.E)
     not_le_of_gt (EReal.coe_lt_coe_iff.mpr hlt)
   simp [alg4Step, hs, hne, witGrade]
 
+theorem alg4_wy_le_iff (o : G.LexOrder) (d : G.E)
+    (w : List (G.E × Bool)) (hw : MinWitness o d w) (S : List G.E)
+    (hS : ∀ e, e ∈ S ↔ o.rank e < o.rank d) (r : ℝ) :
+    wy d w ≤ r ↔ (G.fe d).2 ≤ r ∧ G.mergeTime S (G.src d) (G.tgt d) ≤ (r : EReal) := by
+  constructor
+  · intro hr
+    refine ⟨(le_wy d w).trans hr, (G.mergeTime_le_iff _ _ _ _).mpr ?_⟩
+    have hc := G.alg4_walk_eqvGen (fun e => e ∈ S ∧ (G.fe e).2 ≤ r) hw.1.1
+      (fun p hp => ⟨(hS p.1).mpr (hw.1.2 p hp), (mem_le_wy d hp).trans hr⟩)
+    simpa only [exists_and_left, and_assoc] using hc
+  · rintro ⟨hd, hs⟩
+    have hc := (G.mergeTime_le_iff _ _ _ _).mp hs
+    have hc' : Relation.EqvGen (fun x y => ∃ e,
+        (o.rank e < o.rank d ∧ (G.fe e).2 ≤ r) ∧ G.src e = x ∧ G.tgt e = y)
+        (G.src d) (G.tgt d) := by
+      apply Relation.EqvGen.mono (fun x y hrel => ?_) _ _ hc
+      obtain ⟨e, he, hfe, hsrc, htgt⟩ := hrel
+      exact ⟨e, ⟨(hS e).mp he, hfe⟩, hsrc, htgt⟩
+    obtain ⟨v, hv, hA⟩ := G.alg4_walk_of_eqvGen _ _ _ hc'
+    exact (hw.2 v ⟨hv, fun p hp => (hA p hp).1⟩).trans
+      (G.alg4_wy_le d v r hd (fun p hp => (hA p hp).2))
+
+theorem alg4Step_witness_b01 (o : G.LexOrder) (d : G.E)
+    (w : List (G.E × Bool)) (hw : MinWitness o d w) (st : G.Alg4State)
+    (hS : ∀ e, e ∈ st.kept ↔ o.rank e < o.rank d) :
+    (G.alg4Step st d).b01 = st.b01 ++ [witGrade d w] := by
+  classical
+  have hle : G.mergeTime st.kept (G.src d) (G.tgt d) ≤ (wy d w : EReal) :=
+    ((G.alg4_wy_le_iff o d w hw st.kept hS _).mp le_rfl).2
+  by_cases hs : G.mergeTime st.kept (G.src d) (G.tgt d) ≤ ((G.fe d).2 : EReal)
+  · have hy : wy d w = (G.fe d).2 := le_antisymm
+      ((G.alg4_wy_le_iff o d w hw st.kept hS _).mpr ⟨le_rfl, hs⟩) (le_wy d w)
+    simp [alg4Step, hs, witGrade, hy]
+  · have hs' : G.mergeTime st.kept (G.src d) (G.tgt d) = (wy d w : EReal) := by
+      apply le_antisymm hle
+      generalize ht : G.mergeTime st.kept (G.src d) (G.tgt d) = t at *
+      induction t using EReal.rec with
+      | bot => exact False.elim (hs bot_le)
+      | coe r =>
+        have hyr : (G.fe d).2 ≤ r := (EReal.coe_lt_coe_iff.mp (lt_of_not_ge hs)).le
+        exact EReal.coe_le_coe_iff.mpr
+          ((G.alg4_wy_le_iff o d w hw st.kept hS r).mpr ⟨hyr, ht.le⟩)
+      | top => exact le_top
+    have hy : ¬ wy d w ≤ (G.fe d).2 := by simpa [hs'] using hs
+    simp [alg4Step, hs', hy, witGrade]
+
+theorem alg4_mergeTime_prefix (A : List G.E) (v w : G.V) :
+    G.mergeTime (G.alg4 A).kept v w = G.mergeTime A v w := by
+  have hc (r : ℝ) : G.mergeTime (G.alg4 A).kept v w ≤ (r : EReal) ↔
+      G.mergeTime A v w ≤ (r : EReal) := by
+    rw [G.mergeTime_le_iff, G.mergeTime_le_iff]
+    exact (G.alg4_connectivity A r v w).symm
+  apply le_antisymm
+  · by_contra h
+    obtain ⟨r, hr, hr'⟩ := EReal.lt_iff_exists_real_btwn.mp (lt_of_not_ge h)
+    exact hr'.not_ge ((hc r).mpr hr.le)
+  · by_contra h
+    obtain ⟨r, hr, hr'⟩ := EReal.lt_iff_exists_real_btwn.mp (lt_of_not_ge h)
+    exact hr'.not_ge ((hc r).mp hr.le)
+
+theorem alg4_fold_b01_witness (o : G.LexOrder) [DecidablePred (CycleCreating o)]
+    (wit : {d // CycleCreating o d} → List (G.E × Bool))
+    (hwit : ∀ d, MinWitness o d.1 (wit d)) (A B : List G.E)
+    (hord : (A ++ B).Pairwise (fun e d => o.rank e < o.rank d))
+    (hfull : ∀ e, e ∈ A ++ B) :
+    (G.alg4 (A ++ B)).b01 = (G.alg4 A).b01 ++
+      B.filterMap (fun d => if h : CycleCreating o d then some (witGrade d (wit ⟨d, h⟩)) else none) := by
+  classical
+  induction B generalizing A with
+  | nil => simp
+  | cons d B ih =>
+    have hS : ∀ e, e ∈ A ↔ o.rank e < o.rank d := by
+      intro e
+      constructor
+      · intro he
+        exact (List.pairwise_append.mp hord).2.2 e he d (by simp)
+      · intro he
+        rcases List.mem_append.mp (hfull e) with heA | heB
+        · exact heA
+        · rcases List.mem_cons.mp heB with rfl | heB
+          · exact False.elim (lt_irrefl _ he)
+          · have hde := (List.pairwise_cons.mp (List.pairwise_append.mp hord).2.1).1 e heB
+            exact False.elim ((he.trans hde).false)
+    let st : G.Alg4State := ⟨A, (G.alg4 A).b1, (G.alg4 A).b2, (G.alg4 A).b01⟩
+    have hmt := G.alg4_mergeTime_prefix A (G.src d) (G.tgt d)
+    have hstep : (G.alg4 (A ++ [d])).b01 = (G.alg4 A).b01 ++
+        ([d].filterMap (fun e => if h : CycleCreating o e then some (witGrade e (wit ⟨e, h⟩)) else none)) := by
+      have heq : (G.alg4 (A ++ [d])).b01 = (G.alg4Step st d).b01 := by
+        simp only [alg4, List.foldl_append, List.foldl_cons, List.foldl_nil]
+        change (G.alg4Step (G.alg4 A) d).b01 = _
+        simp only [st, alg4Step]
+        rw [hmt]
+        split_ifs <;> rfl
+      rw [heq]
+      by_cases hd : CycleCreating o d
+      · simpa [hd, st] using G.alg4Step_witness_b01 o d (wit ⟨d, hd⟩) (hwit ⟨d, hd⟩) st hS
+      · have ht := (G.alg4_mergeTime_top_iff o d A hS).mpr hd
+        simp [alg4Step, st, ht, hd]
+    have hi := ih (A ++ [d]) (by simpa [List.append_assoc] using hord)
+      (by simpa [List.append_assoc] using hfull)
+    rw [hstep] at hi
+    simp only [List.append_assoc] at hi
+    rw [← List.filterMap_append] at hi
+    simpa only [List.singleton_append] using hi
+
+theorem alg4_b01_count_witness (o : G.LexOrder) [DecidablePred (CycleCreating o)]
+    (wit : {d // CycleCreating o d} → List (G.E × Bool))
+    (hwit : ∀ d, MinWitness o d.1 (wit d)) (L : List G.E) (hL : L.Nodup)
+    (hfull : ∀ e, e ∈ L) (hord : L.Pairwise (fun e d => o.rank e < o.rank d)) (r : ℝ × ℝ) :
+    (G.alg4 L).b01.count r =
+      ∑ d : {d // CycleCreating o d}, delta (witGrade d.1 (wit d)) r := by
+  classical
+  have hlist := G.alg4_fold_b01_witness o wit hwit [] L (by simpa using hord)
+    (by simpa using hfull)
+  simp only [List.nil_append, alg4, List.foldl_nil, List.nil_append] at hlist
+  have hcount (A : List G.E) :
+      (A.filterMap (fun d => if h : CycleCreating o d then some (witGrade d (wit ⟨d, h⟩)) else none)).count r =
+        (A.map (fun d => if h : CycleCreating o d then delta (witGrade d (wit ⟨d, h⟩)) r else 0)).sum := by
+    induction A with
+    | nil => simp
+    | cons d A ih =>
+      by_cases hd : CycleCreating o d
+      · by_cases he : witGrade d (wit ⟨d, hd⟩) = r
+        · simp [hd, he, delta, ih, Nat.add_comm]
+        · simp [hd, he, Ne.symm he, delta, ih]
+      · simp [hd, ih]
+  change (G.alg4 L).b01 = _ at hlist
+  rw [hlist, hcount, ← List.sum_toFinset _ hL]
+  have hset : L.toFinset = Finset.univ := by ext e; simp [hfull]
+  rw [hset]
+  have hsub := Finset.sum_subtype (p := CycleCreating o) (F := inferInstance)
+    (Finset.univ.filter (CycleCreating o)) (by simp)
+    (fun d => if h : CycleCreating o d then delta (witGrade d (wit ⟨d, h⟩)) r else 0)
+  rw [Finset.sum_filter] at hsub
+  have hleft : (∑ d, if h : CycleCreating o d then delta (witGrade d (wit ⟨d, h⟩)) r else 0) =
+      (∑ d, if CycleCreating o d then
+        (if h : CycleCreating o d then delta (witGrade d (wit ⟨d, h⟩)) r else 0) else 0) := by
+    apply Finset.sum_congr rfl
+    intro d _
+    by_cases hd : CycleCreating o d <;> simp [hd]
+  refine hleft.trans (hsub.trans ?_)
+  apply Finset.sum_congr rfl
+  intro d _
+  simp [d.property]
+
+theorem alg4_rank_pairwise (L : List G.E) (hL : L.Nodup) (o : G.LexOrder)
+    (ho : ∀ e, (o.rank e).val = L.idxOf e) :
+    L.Pairwise (fun e d => o.rank e < o.rank d) := by
+  classical
+  apply List.pairwise_iff_getElem.mpr
+  intro i j hi hj hij
+  change (o.rank L[i]).val < (o.rank L[j]).val
+  rw [ho, ho, hL.idxOf_getElem, hL.idxOf_getElem]
+  exact hij
+
+theorem alg4Step_replay (st : G.Alg4State) (e : G.E)
+    (h : (G.alg4 st.kept).kept = st.kept ∧ (G.alg4 st.kept).b2 = st.b2) :
+    (G.alg4 (G.alg4Step st e).kept).kept = (G.alg4Step st e).kept ∧
+      (G.alg4 (G.alg4Step st e).kept).b2 = (G.alg4Step st e).b2 := by
+  classical
+  have happ (A : List G.E) : G.alg4 (A ++ [e]) = G.alg4Step (G.alg4 A) e := by
+    simp [alg4, List.foldl_append]
+  by_cases hs : G.mergeTime st.kept (G.src e) (G.tgt e) ≤ ((G.fe e).2 : EReal)
+  · simpa [alg4Step, hs] using h
+  · by_cases ht : G.mergeTime st.kept (G.src e) (G.tgt e) < ⊤
+    · simp [alg4Step, hs, ht, happ, h.1, h.2]
+    · simp [alg4Step, hs, ht, happ, h.1, h.2]
+
+theorem alg4_fold_replay (L : List G.E) (st : G.Alg4State)
+    (h : (G.alg4 st.kept).kept = st.kept ∧ (G.alg4 st.kept).b2 = st.b2) :
+    (G.alg4 (L.foldl G.alg4Step st).kept).kept = (L.foldl G.alg4Step st).kept ∧
+      (G.alg4 (L.foldl G.alg4Step st).kept).b2 = (L.foldl G.alg4Step st).b2 := by
+  induction L generalizing st with
+  | nil => exact h
+  | cons e L ih => exact ih _ (G.alg4Step_replay st e h)
+
+theorem alg4_replay (L : List G.E) :
+    (G.alg4 (G.alg4 L).kept).b2 = (G.alg4 L).b2 :=
+  (G.alg4_fold_replay L ⟨[], [], [], []⟩ ⟨rfl, rfl⟩).2
+
+theorem alg4_fold_b2_eq_b01 (hG : G.EdgeMinimal) (B : List G.E) (st : G.Alg4State)
+    (hn : (st.kept ++ B).Nodup) (hs : G.LexSorted (st.kept ++ B))
+    (heq : st.b2 = st.b01) :
+    (B.foldl G.alg4Step st).b2 = (B.foldl G.alg4Step st).b01 := by
+  classical
+  induction B generalizing st with
+  | nil => exact heq
+  | cons e B ih =>
+    have hnmem : e ∉ st.kept := by
+      intro he
+      exact (List.nodup_append.mp hn).2.2 e he e (by simp) rfl
+    have hnot : ¬ G.mergeTime st.kept (G.src e) (G.tgt e) ≤ ((G.fe e).2 : EReal) := by
+      intro hle
+      have hc := (G.mergeTime_le_iff _ _ _ _).mp hle
+      obtain ⟨w, hw, hA⟩ := G.alg4_walk_of_eqvGen
+        (fun d => d ∈ st.kept ∧ (G.fe d).2 ≤ (G.fe e).2) _ _ (by
+          simpa only [exists_and_left, and_assoc] using hc)
+      apply hG e
+      apply G.isWalk_comp_delete e (G.fe e) hw _ (G.le_src e) (G.le_tgt e)
+      intro p hp
+      have hmem := (hA p hp).1
+      have hx := (List.pairwise_append.mp hs).2.2 p.1 hmem e (by simp)
+      exact ⟨fun h => hnmem (h ▸ hmem),
+        ⟨hx.elim le_of_lt (fun h => h.1.le), (hA p hp).2⟩⟩
+    have hkeep : (G.alg4Step st e).kept = st.kept ++ [e] := by
+      simp only [alg4Step, hnot, ↓reduceIte]
+      split_ifs <;> rfl
+    have heq' : (G.alg4Step st e).b2 = (G.alg4Step st e).b01 := by
+      simp only [alg4Step, hnot, ↓reduceIte]
+      split_ifs <;> simp [heq]
+    exact ih _ (by simpa [hkeep, List.append_assoc] using hn)
+      (by simpa [hkeep, List.append_assoc] using hs) heq'
+
+theorem alg4_b2_eq_b01 (hG : G.EdgeMinimal) (L : List G.E) (hL : L.Nodup)
+    (hs : G.LexSorted L) : (G.alg4 L).b2 = (G.alg4 L).b01 := by
+  exact G.alg4_fold_b2_eq_b01 hG L ⟨[], [], [], []⟩ (by simpa using hL)
+    (by simpa using hs) rfl
+
+theorem alg4_restrict_mergeTime (S : Set G.E) (A : List (G.restrict S).E) (v w : G.V) :
+    (G.restrict S).mergeTime A v w = G.mergeTime (A.map Subtype.val) v w := by
+  unfold mergeTime
+  congr 1
+  ext t
+  simp only [Set.mem_ofPred_eq]
+  have hr : (fun (x y : G.V) => ∃ d ∈ A, (((G.restrict S).fe d).2 : EReal) ≤ t ∧
+      (G.restrict S).src d = x ∧ (G.restrict S).tgt d = y) =
+      (fun (x y : G.V) => ∃ d ∈ A.map Subtype.val, ((G.fe d).2 : EReal) ≤ t ∧
+        G.src d = x ∧ G.tgt d = y) := by
+    funext x y
+    apply propext
+    constructor
+    · rintro ⟨d, hd, hfe, hx, hy⟩
+      exact ⟨d.1, List.mem_map.mpr ⟨d, hd, rfl⟩, hfe, hx, hy⟩
+    · rintro ⟨d, hd, hfe, hx, hy⟩
+      obtain ⟨e, he, rfl⟩ := List.mem_map.mp hd
+      exact ⟨e, he, hfe, hx, hy⟩
+  exact iff_of_eq (congrArg (fun R : G.V → G.V → Prop => Relation.EqvGen R v w) hr)
+
+theorem alg4_fold_restrict (S : Set G.E) (L : List (G.restrict S).E)
+    (st : (G.restrict S).Alg4State) (st' : G.Alg4State)
+    (hk : st.kept.map Subtype.val = st'.kept) (hb : st.b2 = st'.b2) :
+    (L.foldl (G.restrict S).alg4Step st).kept.map Subtype.val =
+      ((L.map Subtype.val).foldl G.alg4Step st').kept ∧
+    (L.foldl (G.restrict S).alg4Step st).b2 =
+      ((L.map Subtype.val).foldl G.alg4Step st').b2 := by
+  classical
+  induction L generalizing st st' with
+  | nil => exact ⟨hk, hb⟩
+  | cons e L ih =>
+    have hm := G.alg4_restrict_mergeTime S st.kept ((G.restrict S).src e) ((G.restrict S).tgt e)
+    rw [hk] at hm
+    have hstep : ((G.restrict S).alg4Step st e).kept.map Subtype.val =
+        (G.alg4Step st' e.1).kept ∧
+        ((G.restrict S).alg4Step st e).b2 = (G.alg4Step st' e.1).b2 := by
+      simp only [alg4Step, hm]
+      split_ifs <;> simp_all [restrict]
+      all_goals
+        change (st.kept ++ [e]).map Subtype.val = st'.kept ++ [e.1]
+        exact (@List.map_append (G.restrict S).E G.E Subtype.val st.kept [e]).trans
+          (congrArg (fun A => A ++ [e.1]) hk)
+    exact ih _ _ hstep.1 hstep.2
+
+theorem alg4_restrict_b2 (S : Set G.E) (L : List (G.restrict S).E) :
+    ((G.restrict S).alg4 L).b2 = (G.alg4 (L.map Subtype.val)).b2 :=
+  (G.alg4_fold_restrict S L ⟨[], [], [], []⟩ ⟨[], [], [], []⟩ rfl rfl).2
+
 theorem alg4Cost_le : G.alg4Cost ≤ 20 * G.size * (Nat.log 2 G.size + 1) := by
   have hcost := (G.prop4_5 ℚ).2.2
   have hv : Fintype.card G.V ≤ G.size := by simp [size]
@@ -651,6 +917,108 @@ theorem alg4_resolvable_congr {P : Type} [PartialOrder P] {M N : PMod P k}
   obtain ⟨C, hC⟩ := lemma2_14_exists h
   obtain ⟨C', hC', _⟩ := transport_minres e C hC
   exact ⟨C', isRes_of_isMinRes hC'⟩
+
+theorem alg4_h1_betti (o : G.LexOrder) [DecidablePred (CycleCreating o)]
+    (wit : {d // CycleCreating o d} → List (G.E × Bool))
+    (hwit : ∀ d, MinWitness o d.1 (wit d)) :
+    (∀ n, Resolvable (G.H1 k) n) ∧
+      betti (G.H1 k) 0 =
+        (fun r => ∑ d : {d // CycleCreating o d}, delta (witGrade d.1 (wit d)) r) ∧
+      (∀ i, 1 ≤ i → betti (G.H1 k) i = 0) := by
+  let : SmallCategory (ℝ × ℝ) := Preorder.smallCategory _
+  classical
+  let κ := G.kappa k o wit (fun d => (hwit d).1)
+  have hinj : IsInj κ := kappa_injective k o wit (fun d => (hwit d).1)
+  have hcov : Covers κ (G.kerDel1 k) := by
+    intro r
+    ext x
+    constructor
+    · rintro ⟨a, rfl⟩
+      change ((G.del1 k).app r).hom _ = 0
+      apply Subtype.ext
+      have hδ := bif_freeMap_val k G.fv G.fe (G.bdry k) (G.bdry_grade k)
+        (((G.kappa k o wit (fun d => (hwit d).1)).app r).hom a)
+      have hκ := bif_freeMap_val k G.fe _ (kappaCol k o wit)
+        (kappaCol_grade k o wit (fun d => (hwit d).1)) a
+      change (((G.del1 k).app r).hom _).1 = _ at hδ
+      change _ = (0 : G.V →₀ k)
+      exact hδ.trans ((congrArg (Finsupp.linearCombination k (G.bdry k)) hκ).trans
+        (kappa_linearCombination_boundary k o wit (fun d => (hwit d).1) a.1))
+    · intro hx
+      have hδ := bif_freeMap_val k G.fv G.fe (G.bdry k) (G.bdry_grade k) x
+      change (((G.del1 k).app r).hom x).1 = _ at hδ
+      have hz : Finsupp.linearCombination k (G.bdry k) x.1 = 0 := by
+        rw [← hδ]
+        exact congrArg Subtype.val (show ((G.del1 k).app r).hom x = 0 from hx)
+      obtain ⟨a, ha, hac⟩ := kappa_spans_kernel k o wit hwit r x.1 hz
+        (fun e he => x.2 (Finsupp.mem_support_iff.mpr he))
+      let A : (free k {d // CycleCreating o d} (fun d => witGrade d.1 (wit d))).obj r :=
+        ⟨a, fun d hd => ha d (Finsupp.mem_support_iff.mp hd)⟩
+      refine ⟨A, Subtype.ext ?_⟩
+      exact (bif_freeMap_val k G.fe _ (kappaCol k o wit)
+        (kappaCol_grade k o wit (fun d => (hwit d).1)) A).trans hac
+  have hz : κ ≫ G.del1 k = 0 := comp_zero_of_covers_kernel k (G.del1 k) κ hcov
+  let T := kernel.lift (G.del1 k) κ hz
+  have hTcov : Covers T (fun _ => ⊤) := (covers_kernel_lift_iff k (G.del1 k) κ hz).mpr hcov
+  have heq (r : ℝ × ℝ) (x : _) :
+      ((kernel.ι (G.del1 k)).app r).hom ((T.app r).hom x) = (κ.app r).hom x :=
+    comp_eq_apply (kernel.lift_ι (G.del1 k) κ hz) r x
+  have hbij (r : ℝ × ℝ) : Function.Bijective (T.app r).hom := by
+    refine ⟨?_, LinearMap.range_eq_top.mp (hTcov r)⟩
+    intro x y h
+    apply hinj r
+    exact (heq r x).symm.trans
+      ((congrArg (fun z => ((kernel.ι (G.del1 k)).app r).hom z) h).trans (heq r y))
+  have : ∀ r, IsIso (T.app r) := fun r => (ConcreteCategory.isIso_iff_bijective _).mpr (hbij r)
+  have : IsIso T := NatIso.isIso_of_isIso_app T
+  let e := asIso T
+  obtain ⟨C, hC, hg0, hgpos⟩ := bif_free_min_res k
+    (fun d : {d // CycleCreating o d} => witGrade d.1 (wit d))
+  have hres (n : ℕ) : Resolvable (G.H1 k) n := by
+    obtain ⟨D, hD, _⟩ := transport_minres e C (hC n)
+    exact ⟨D, isRes_of_isMinRes hD⟩
+  have hb (i : ℕ) : betti (G.H1 k) i = fiberCard (C.g i) := by
+    obtain ⟨D, hD, hg⟩ := transport_minres e C (hC i)
+    exact (betti_eq_of_isMinRes hD i le_rfl).trans (hg i)
+  refine ⟨hres, ?_, ?_⟩
+  · rw [hb, hg0]
+    funext r
+    change Nat.card {d : {d // CycleCreating o d} // witGrade d.1 (wit d) = r} = _
+    rw [Nat.card_eq_fintype_card]
+    simp only [Fintype.card_subtype, delta, eq_comm, Finset.card_filter]
+    apply Finset.sum_congr
+    · ext d
+      simp
+    · intro d hd
+      by_cases he : r = witGrade d.1 (wit d) <;> simp [he]
+  · intro i hi
+    cases i with
+    | zero => omega
+    | succ i => exact (hb (i + 1)).trans (hgpos i)
+
+theorem alg4_h1_output (L : List G.E) (hL : L.Nodup) (hfull : ∀ e, e ∈ L)
+    (hs : G.LexSorted L) :
+    (∀ n, Resolvable (G.H1 k) n) ∧
+      betti (G.H1 k) 0 = (fun r => (G.alg4 L).b01.count r) ∧
+      (∀ i, 1 ≤ i → betti (G.H1 k) i = 0) := by
+  classical
+  obtain ⟨o, ho⟩ := G.alg4_exists_lexOrder L hL hfull hs
+  let wit : {d // CycleCreating o d} → List (G.E × Bool) :=
+    fun d => Classical.choose (exists_minWitness o d.2)
+  have hwit : ∀ d, MinWitness o d.1 (wit d) :=
+    fun d => Classical.choose_spec (exists_minWitness o d.2)
+  obtain ⟨hr, hb, hz⟩ := G.alg4_h1_betti k o wit hwit
+  refine ⟨hr, hb.trans ?_, hz⟩
+  funext r
+  exact (G.alg4_b01_count_witness o wit hwit L hL hfull (G.alg4_rank_pairwise L hL o ho) r).symm
+
+theorem alg4_betti2_minimal (hG : G.IsMinimal) (L : List G.E) (hL : L.Nodup)
+    (hfull : ∀ e, e ∈ L) (hs : G.LexSorted L) :
+    betti (G.H0 k) 2 = (fun r => (G.alg4 L).b2.count r) := by
+  have hb := (G.betti_H0_add_two k hG 0).2
+  have hb1 := (G.alg4_h1_output k L hL hfull hs).2.1
+  rw [← G.alg4_b2_eq_b01 hG.2 L hL hs] at hb1
+  exact hb.trans hb1
 
 theorem alg4_restrict_comp_eq (S : Set G.E) (r : ℝ × ℝ) (v w : G.V)
     (hv : G.fv v ≤ r) (hw : G.fv w ≤ r)
@@ -705,6 +1073,30 @@ theorem alg4_h0_iso (L : List G.E) (hL : ∀ e, e ∈ L) (hs : G.LexSorted L) :
     change (f.app _).hom ((g.app _).hom _) = _
     exact (congrArg (f.app _).hom (hg _ v le_rfl)).trans (hf _ v le_rfl)
 
+theorem alg4_betti2 (hG : G.VertexMinimal) (L : List G.E) (hL : L.Nodup)
+    (hfull : ∀ e, e ∈ L) (hs : G.LexSorted L) :
+    betti (G.H0 k) 2 = (fun r => (G.alg4 L).b2.count r) := by
+  classical
+  let K := (G.alg4 L).kept
+  let H := G.restrict {e | e ∈ K}
+  have hsK : G.LexSorted K := hs.sublist (G.alg4_kept_sublist L)
+  have hsA : H.LexSorted K.attach := by
+    have hmap : G.LexSorted (K.attach.map Subtype.val) := by simpa using hsK
+    exact List.pairwise_map.mp hmap
+  have hb := H.alg4_betti2_minimal k (G.alg4_isMinimal hG L hs) K.attach
+    (G.alg4_kept_nodup L hL).attach (by
+      change ∀ e : {e // e ∈ K}, e ∈ K.attach
+      simp) hsA
+  have hbridge := G.alg4_restrict_b2 {e | e ∈ K} K.attach
+  have hmap : K.attach.map Subtype.val = K := by simp
+  have hbridge' : (H.alg4 K.attach).b2 = (G.alg4 K).b2 :=
+    hbridge.trans (congrArg (fun A : List G.E => (G.alg4 A).b2) hmap)
+  have hreplay := G.alg4_replay L
+  change (G.alg4 K).b2 = (G.alg4 L).b2 at hreplay
+  have hout : (H.alg4 K.attach).b2 = (G.alg4 L).b2 := hbridge'.trans hreplay
+  obtain ⟨hi⟩ := G.alg4_h0_iso k L hfull hs
+  exact (betti_congr hi 2).trans (hb.trans (by rw [hout]))
+
 open scoped Classical in
 /-- Theorem B (p. 15). Let `(G', f)` be the output of Algorithm 2 and `L` its edges in
 lexicographic order. Algorithm 4 computes the Betti tables of `H₀(G, f)` and `H₁(G, f)` and a
@@ -735,13 +1127,16 @@ theorem theoremB (C₁ : G.CollapseForest) (h₁ : G.IsAlg1Run C₁)
     (betti_congr hi0 1).trans (C₂.contract.alg4_betti1 k hvm L hL hs)
   have hz0 : ∀ i, 3 ≤ i → betti (G.H0 k) i = 0 :=
     fun i hi => (betti_congr hi0 i).trans (hzK i hi)
-  have h :
-      (∀ n, Resolvable (G.H1 k) n) ∧
-      betti (G.H0 k) 2 = (fun r => (C₂.contract.alg4 L).b2.count r) ∧
-      betti (G.H1 k) 0 = (fun r => (C₂.contract.alg4 L).b01.count r) ∧
-      (∀ i, 1 ≤ i → betti (G.H1 k) i = 0) := by
-    sorry
-  obtain ⟨hr1, hb2, hb01, hz1⟩ := h
+  obtain ⟨hr1', hb01', hz1'⟩ := C₂.contract.alg4_h1_output k L hL hL' hs
+  let hi1 := hHE.2.some
+  have hr1 : ∀ n, Resolvable (G.H1 k) n :=
+    fun n => alg4_resolvable_congr k hi1.symm (hr1' n)
+  have hb01 : betti (G.H1 k) 0 = (fun r => (C₂.contract.alg4 L).b01.count r) :=
+    (betti_congr hi1 0).trans hb01'
+  have hz1 : ∀ i, 1 ≤ i → betti (G.H1 k) i = 0 :=
+    fun i hi => (betti_congr hi1 i).trans (hz1' i hi)
+  have hb2 : betti (G.H0 k) 2 = (fun r => (C₂.contract.alg4 L).b2.count r) :=
+    (betti_congr hHE.1.some 2).trans (C₂.contract.alg4_betti2 k hvm L hL hL' hs)
   exact ⟨hr0, hr1, hb0, hb1, hb2, hz0, hb01, hz1,
     ⟨hi0⟩, C₂.contract.alg4_presentation k hvm L hs, G.alg4Cost_le⟩
 
