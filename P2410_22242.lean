@@ -9,3 +9,8 @@ import P2410_22242.Multicritical
 import P2410_22242.FieldIndep
 import P2410_22242.FieldDep2
 import P2410_22242.Higher
+import P2410_22242.ExtIndep
+import P2410_22242.Igusa
+import P2410_22242.GpGraphs
+import P2410_22242.PosetCohom
+import P2410_22242.TheoremD
