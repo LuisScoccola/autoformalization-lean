@@ -311,6 +311,255 @@ theorem singleton_finset_antichain : ∀ a b : {s : Finset Bool // s.card = 1}, 
   rw [a.2, b.2] at hlt
   omega
 
+set_option maxHeartbeats 0 in
+theorem suspension_cochain_data {k Q B : Type} [Field k] [Preorder Q] [Preorder B]
+    (hd : ∀ a b : B, ¬ a < b) :
+    ∃ (A : ∀ m, (Simplex (Q ⊕ₗ B) m → k) → (Simplex Q m → k))
+      (R : ∀ m, B → (Simplex (Q ⊕ₗ B) (m + 1) → k) → (Simplex Q m → k))
+      (E : ∀ m, (Simplex Q (m + 1) → k) → (B → Simplex Q m → k) →
+        (Simplex (Q ⊕ₗ B) (m + 1) → k)),
+      (∀ m f, A (m + 1) (coboundary k _ m f) = coboundary k Q m (A m f)) ∧
+      (∀ m b f, R (m + 1) b (coboundary k _ (m + 1) f) =
+        coboundary k Q m (R m b f) + (-1 : k) ^ (m + 2) • A (m + 1) f) ∧
+      (∀ m x y, A (m + 1) (E m x y) = x) ∧
+      (∀ m x y b, R m b (E m x y) = y b) ∧
+      (∀ m f g, A (m + 1) f = A (m + 1) g →
+        (∀ b, R m b f = R m b g) → f = g) ∧
+      (∀ m f g, A m (f + g) = A m f + A m g) ∧
+      (∀ m b f g, R m b (f + g) = R m b f + R m b g) ∧
+      (∀ m, A m 0 = 0) ∧ (∀ m b, R m b 0 = 0) := by
+  classical
+  let I : ∀ m, Simplex Q m → Simplex (Q ⊕ₗ B) m := fun m c =>
+    ⟨fun i => Sum.inlₗ (c.1 i), fun _ _ hij => Sum.Lex.inl_lt_inl_iff.mpr (c.2 hij)⟩
+  let S : ∀ m, Simplex Q m → B → Simplex (Q ⊕ₗ B) (m + 1) := fun m c b =>
+    ⟨Fin.snoc (fun i => Sum.inlₗ (c.1 i)) (Sum.inrₗ b), by
+      intro i j hij
+      induction j using Fin.lastCases with
+      | last =>
+        obtain ⟨i, rfl⟩ := Fin.eq_castSucc_of_ne_last (Fin.ne_of_lt hij)
+        simp only [Fin.snoc_castSucc, Fin.snoc_last]
+        exact Sum.Lex.inl_lt_inr _ _
+      | cast j =>
+        obtain ⟨i, rfl⟩ := Fin.eq_castSucc_of_ne_last
+          (Fin.ne_of_lt (lt_of_lt_of_le hij (Fin.le_last _)))
+        simp only [Fin.snoc_castSucc]
+        exact Sum.Lex.inl_lt_inl_iff.mpr (c.2 (Fin.castSucc_lt_castSucc_iff.mp hij))⟩
+  have hI (m : ℕ) (j : Fin (m + 2)) (c : Simplex Q (m + 1)) :
+      face j (I (m + 1) c) = I m (face j c) := rfl
+  have hSlast (m : ℕ) (c : Simplex Q m) (b : B) :
+      face (Fin.last (m + 1)) (S m c b) = I m c := by
+    apply Subtype.ext
+    funext i
+    simp [face, S, I]
+  have hSface (m : ℕ) (j : Fin (m + 2)) (c : Simplex Q (m + 1)) (b : B) :
+      face j.castSucc (S (m + 1) c b) = S m (face j c) b := by
+    apply Subtype.ext
+    funext i
+    induction i using Fin.lastCases with
+    | last => simp [face, S]
+    | cast i => simp [face, S, Fin.castSucc_succAbove_castSucc]
+  let T : ∀ m, (Simplex Q (m + 1) ⊕ (Simplex Q m × B)) →
+      Simplex (Q ⊕ₗ B) (m + 1) := fun m => Sum.elim (I (m + 1)) (fun p => S m p.1 p.2)
+  have hTinj (m : ℕ) : Function.Injective (T m) := by
+    intro x y h
+    cases x with
+    | inl x =>
+      cases y with
+      | inl y =>
+        congr 1
+        apply Subtype.ext
+        funext i
+        exact Sum.inl_injective (congrArg (fun c => ofLex (c.1 i)) h)
+      | inr y =>
+        have hh := congrArg (fun c => ofLex (c.1 (Fin.last (m + 1)))) h
+        simp [T, I, S] at hh
+    | inr x =>
+      cases y with
+      | inl y =>
+        have hh := congrArg (fun c => ofLex (c.1 (Fin.last (m + 1)))) h
+        simp [T, I, S] at hh
+      | inr y =>
+        congr 1
+        apply Prod.ext
+        · apply Subtype.ext
+          funext i
+          have hh := congrArg (fun c => ofLex (c.1 i.castSucc)) h
+          simpa [T, S] using hh
+        · have hh := congrArg (fun c => ofLex (c.1 (Fin.last (m + 1)))) h
+          simpa [T, S] using hh
+  have hTsurj (m : ℕ) : Function.Surjective (T m) := by
+    intro c
+    rcases suspension_simplex_cases hd m c with ⟨d, h⟩ | ⟨d, b, h, hb⟩
+    · exact ⟨Sum.inl d, Subtype.ext (funext (fun i => (h i).symm))⟩
+    · refine ⟨Sum.inr (d, b), ?_⟩
+      apply Subtype.ext
+      funext i
+      induction i using Fin.lastCases with
+      | last => simpa [T, S] using hb.symm
+      | cast i => simpa [T, S] using (h i).symm
+  let A : ∀ m, (Simplex (Q ⊕ₗ B) m → k) → (Simplex Q m → k) :=
+    fun m f c => f (I m c)
+  let R : ∀ m, B → (Simplex (Q ⊕ₗ B) (m + 1) → k) → (Simplex Q m → k) :=
+    fun m b f c => f (S m c b)
+  let E : ∀ m, (Simplex Q (m + 1) → k) → (B → Simplex Q m → k) →
+      (Simplex (Q ⊕ₗ B) (m + 1) → k) :=
+    fun m x y => Function.extend (T m) (Sum.elim x (fun p => y p.2 p.1)) 0
+  have hEI (m : ℕ) (x : Simplex Q (m + 1) → k) (y : B → Simplex Q m → k)
+      (c : Simplex Q (m + 1)) : E m x y (I (m + 1) c) = x c :=
+    (hTinj m).extend_apply _ _ (Sum.inl c)
+  have hES (m : ℕ) (x : Simplex Q (m + 1) → k) (y : B → Simplex Q m → k)
+      (c : Simplex Q m) (b : B) : E m x y (S m c b) = y b c :=
+    (hTinj m).extend_apply _ _ (Sum.inr (c, b))
+  refine ⟨A, R, E, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · intro m f
+    funext c
+    simp only [A, coboundary, LinearMap.sum_apply, Finset.sum_apply,
+      LinearMap.smul_apply, Pi.smul_apply, LinearMap.funLeft_apply, smul_eq_mul, hI]
+  · intro m b f
+    funext c
+    simp only [R, A, coboundary, LinearMap.sum_apply, Finset.sum_apply,
+      LinearMap.smul_apply, Pi.smul_apply, LinearMap.funLeft_apply, smul_eq_mul,
+      Pi.add_apply]
+    rw [Fin.sum_univ_castSucc]
+    simp only [hSface, hSlast, Fin.val_castSucc, Fin.val_last]
+  · intro m x y
+    exact funext (hEI m x y)
+  · intro m x y b
+    exact funext (fun c => hES m x y c b)
+  · intro m f g hA hR
+    funext c
+    obtain ⟨x, rfl⟩ := hTsurj m c
+    cases x with
+    | inl x => exact congrFun hA x
+    | inr x => exact congrFun (hR x.2) x.1
+  · intros; rfl
+  · intros; rfl
+  · intros; rfl
+  · intros; rfl
+
+set_option maxHeartbeats 0 in
+theorem suspension_cohom_pos {k Q B : Type} [Field k] [PartialOrder Q]
+    [PartialOrder B] [Finite Q] [Finite B] (hd : ∀ a b : B, ¬ a < b)
+    (a b : B) (hab : a ≠ b) (n : ℕ)
+    (h : 0 < redCohomDim k Q (n + 1)) :
+    0 < redCohomDim k (Q ⊕ₗ B) (n + 2) := by
+  classical
+  let : Finite (Q ⊕ₗ B) := inferInstanceAs (Finite (Q ⊕ B))
+  obtain ⟨A, R, E, hA, hR, hEA, hER, hext, _, _, hA0, hR0⟩ :=
+    suspension_cochain_data (k := k) (Q := Q) hd
+  obtain ⟨φ, hφ, hnφ⟩ := (redCohomDim_succ_pos_iff n).mp h
+  let y : B → Simplex Q (n + 1) → k := fun u => if u = b then φ else 0
+  let Φ := E (n + 1) 0 y
+  have hΦA : A (n + 2) Φ = 0 := hEA _ _ _
+  have hΦR (u : B) : R (n + 1) u Φ = y u := hER _ _ _ _
+  have hΦ : coboundary k (Q ⊕ₗ B) (n + 2) Φ = 0 := by
+    apply hext (n + 2)
+    · rw [hA, hΦA, map_zero, hA0]
+    · intro u
+      rw [hR, hΦR, hΦA, smul_zero, add_zero, hR0]
+      by_cases hu : u = b
+      · simpa [y, hu] using hφ
+      · simp [y, hu]
+  apply (redCohomDim_succ_pos_iff (n + 1)).mpr
+  refine ⟨Φ, hΦ, ?_⟩
+  rintro ⟨Ψ, hΨ⟩
+  apply hnφ
+  refine ⟨R n b Ψ - R n a Ψ, ?_⟩
+  have hb := congrArg (R (n + 1) b) hΨ
+  have ha := congrArg (R (n + 1) a) hΨ
+  rw [hR, hΦR] at hb ha
+  simp [y, hab] at hb ha
+  rw [map_sub]
+  funext c
+  have hbc := congrFun hb c
+  have hac := congrFun ha c
+  simp only [Pi.add_apply, Pi.sub_apply, Pi.zero_apply] at *
+  linear_combination hbc - hac
+
+set_option maxHeartbeats 0 in
+theorem suspension_cohom_zero {k Q B : Type} [Field k] [PartialOrder Q]
+    [PartialOrder B] [Finite Q] [Finite B] (hd : ∀ a b : B, ¬ a < b)
+    (a b : B) (hab : a ≠ b) (hB : ∀ u : B, u = a ∨ u = b) (n : ℕ)
+    (h : redCohomDim k Q (n + 1) = 0) :
+    redCohomDim k (Q ⊕ₗ B) (n + 2) = 0 := by
+  classical
+  let : Finite (Q ⊕ₗ B) := inferInstanceAs (Finite (Q ⊕ B))
+  obtain ⟨A, R, E, hA, hR, hEA, hER, hext, _, _, hA0, hR0⟩ :=
+    suspension_cochain_data (k := k) (Q := Q) hd
+  rw [redCohomDim_succ_eq_zero_iff (n + 1)]
+  apply le_antisymm ?_ (LinearMap.range_le_ker_iff.mpr (coboundary_sq (n + 1)))
+  intro Φ hΦ
+  change coboundary k (Q ⊕ₗ B) (n + 2) Φ = 0 at hΦ
+  have hc (u : B) : coboundary k Q (n + 1) (R (n + 1) u Φ) +
+      (-1 : k) ^ (n + 3) • A (n + 2) Φ = 0 := by
+    have hh := congrArg (R (n + 2) u) hΦ
+    rw [hR, hR0] at hh
+    exact hh
+  have hdiff : coboundary k Q (n + 1) (R (n + 1) b Φ - R (n + 1) a Φ) = 0 := by
+    rw [map_sub]
+    have ha := hc a
+    have hb := hc b
+    exact sub_eq_zero.mpr (add_right_cancel (hb.trans ha.symm))
+  have hker := (redCohomDim_succ_eq_zero_iff n).mp h
+  have hmem : R (n + 1) b Φ - R (n + 1) a Φ ∈
+      LinearMap.range (coboundary k Q n) := by
+    rw [← hker]
+    exact hdiff
+  obtain ⟨χ, hχ⟩ := hmem
+  let x : Simplex Q (n + 1) → k := (-1 : k) ^ (n + 2) • R (n + 1) a Φ
+  let y : B → Simplex Q n → k := fun u => if u = b then χ else 0
+  let Ψ := E n x y
+  have hx : coboundary k Q (n + 1) x = A (n + 2) Φ := by
+    rw [show x = (-1 : k) ^ (n + 2) • R (n + 1) a Φ from rfl, map_smul]
+    have ha := hc a
+    funext c
+    have hh := congrFun ha c
+    simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, Pi.zero_apply, pow_succ] at hh ⊢
+    have hs : ((-1 : k) ^ (n + 2)) ^ 2 = 1 := by
+      rw [← pow_mul, Nat.mul_comm, pow_mul]
+      simp
+    have hh' : coboundary k Q (n + 1) (R (n + 1) a Φ) c =
+        (-1 : k) ^ (n + 2) * A (n + 2) Φ c := by
+      linear_combination hh
+    rw [hh']
+    linear_combination hs * A (n + 2) Φ c
+  refine ⟨Ψ, ?_⟩
+  apply hext (n + 1)
+  · rw [hA, hEA, hx]
+  · intro u
+    rw [hR, hER, hEA]
+    have hs : (-1 : k) ^ (n + 2) • x = R (n + 1) a Φ := by
+      dsimp [x]
+      rw [smul_smul, ← pow_two, ← pow_mul, Nat.mul_comm, pow_mul]
+      simp
+    rw [hs]
+    rcases hB u with rfl | rfl
+    · simp [y, hab]
+    · simp only [y, ↓reduceIte]
+      rw [hχ]
+      abel
+
+theorem exists_poset_cohom_data (n : ℕ) :
+    ∃ (Q : Type) (_ : PartialOrder Q) (_ : Fintype Q),
+      Nonempty Q ∧ 0 < redCohomDim (ZMod 2) Q (n + 1) ∧
+        redCohomDim ℚ Q (n + 1) = 0 := by
+  classical
+  induction n with
+  | zero => exact exists_poset_cohom_one_data
+  | succ n ih =>
+    obtain ⟨Q, hQ, hF, hN, hpos, hzero⟩ := ih
+    let : PartialOrder Q := hQ
+    let : Fintype Q := hF
+    let B := {s : Finset Bool // s.card = 1}
+    let a : B := ⟨{false}, by decide⟩
+    let b : B := ⟨{true}, by decide⟩
+    have hab : a ≠ b := by decide
+    have hB : ∀ u : B, u = a ∨ u = b := by decide
+    let : Fintype (Q ⊕ₗ B) := inferInstanceAs (Fintype (Q ⊕ B))
+    refine ⟨Q ⊕ₗ B, inferInstance, inferInstance, ⟨Sum.inlₗ (Classical.choice hN)⟩, ?_, ?_⟩
+    · exact suspension_cohom_pos singleton_finset_antichain a b hab n hpos
+    · exact suspension_cohom_zero singleton_finset_antichain a b hab hB n hzero
+
 /-- Proof of Theorem D (p. 19). For every `m ≥ 1` there is a finite nonempty poset `Q` whose
 reduced cohomology in degree `m` has different dimensions over `𝔽₂` and over `ℚ`. It replaces the
 face poset of a triangulation of `ℝP^{m+1}`. Source: cited, [51, Theorem 7] and
@@ -319,13 +568,11 @@ theorem exists_poset_cohom (m : ℕ) (hm : 1 ≤ m) :
     ∃ (Q : Type) (_ : PartialOrder Q) (_ : Fintype Q),
       Nonempty Q ∧ redCohomDim (ZMod 2) Q m ≠ redCohomDim ℚ Q m := by
   obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_le hm
-  induction n with
-  | zero => simpa using exists_poset_cohom_one
-  | succ n ih =>
-    obtain ⟨Q, hQ, hF, hN, hcoh⟩ := ih (by omega)
-    let : PartialOrder Q := hQ
-    let : Fintype Q := hF
-    let : Nonempty Q := hN
-    sorry
+  obtain ⟨Q, hQ, hF, hN, hpos, hzero⟩ := exists_poset_cohom_data n
+  refine ⟨Q, hQ, hF, hN, ?_⟩
+  have hne : redCohomDim (ZMod 2) Q (n + 1) ≠ redCohomDim ℚ Q (n + 1) := by
+    rw [hzero]
+    exact Nat.ne_of_gt hpos
+  simpa [Nat.add_comm] using hne
 
 end P2410_22242
