@@ -285,6 +285,208 @@ theorem kappaCol_linearCombination_injective (o : G.LexOrder)
     simpa [kappaCol_pivot k o wit hwit] using heq
   exact Finsupp.mem_support_iff.mp hd hz
 
+theorem bif_freeMap_val {P : Type} [PartialOrder P] {I J : Type}
+    (g : I → P) (h : J → P) (A : J → I →₀ k)
+    (hA : ∀ j i, A j i ≠ 0 → g i ≤ h j) {r : P}
+    (x : (free k J h).obj r) :
+    ((freeMap g h A hA).app r |>.hom <| x).1 = Finsupp.linearCombination k A x.1 := by
+  have heq : (Submodule.subtype (Finsupp.supported k k {i | g i ≤ r})).comp
+      ((freeMap g h A hA).app r).hom =
+      (Finsupp.linearCombination k A).comp
+        (Submodule.subtype (Finsupp.supported k k {j | h j ≤ r})) := by
+    apply free_ext k h r
+    intro j hj
+    change (((freeMap g h A hA).app r).hom
+      (((free k J h).map (homOfLE hj)).hom (gen J h j))).1 = _
+    rw [app_map_gen]
+    have hg : ((freeMap g h A hA).app (h j)).hom (gen J h j) =
+        ⟨A j, freeMap_mem g h A hA j⟩ := freeDesc_gen _ _ _ j
+    rw [hg]
+    change A j = Finsupp.linearCombination k A (Finsupp.single j 1)
+    simp
+  exact LinearMap.congr_fun heq x
+
+theorem kappa_injective (o : G.LexOrder)
+    (wit : {d // CycleCreating o d} → List (G.E × Bool))
+    (hwit : ∀ d, Witness o d.1 (wit d)) : IsInj (G.kappa k o wit hwit) := by
+  let : SmallCategory (ℝ × ℝ) := Preorder.smallCategory _
+  intro r x y h
+  apply Subtype.ext
+  apply kappaCol_linearCombination_injective k o wit hwit
+  have hx := bif_freeMap_val k G.fe _ (kappaCol k o wit) (kappaCol_grade k o wit hwit) x
+  have hy := bif_freeMap_val k G.fe _ (kappaCol k o wit) (kappaCol_grade k o wit hwit) y
+  exact hx.symm.trans ((congrArg Subtype.val h).trans hy)
+
+theorem walk_of_eqvGen (S : G.E → Prop) {x y : G.V}
+    (h : Relation.EqvGen (fun x y => ∃ e, S e ∧ G.src e = x ∧ G.tgt e = y) x y) :
+    ∃ w, G.IsWalk x y w ∧ ∀ p ∈ w, S p.1 := by
+  induction h with
+  | rel x y h =>
+    obtain ⟨e, he, hx, hy⟩ := h
+    exact ⟨[(e, true)], by simp [IsWalk, hx, hy], by simpa using he⟩
+  | refl x => exact ⟨[], rfl, by simp⟩
+  | symm x y h ih =>
+    obtain ⟨w, hw, he⟩ := ih
+    refine ⟨w.reverse.map (fun p => (p.1, !p.2)), isWalk_reverse hw, ?_⟩
+    intro p hp
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+    exact he q (List.mem_reverse.mp hq)
+  | trans x y z hxy hyz ihxy ihyz =>
+    obtain ⟨u, hu, heu⟩ := ihxy
+    obtain ⟨v, hv, hev⟩ := ihyz
+    exact ⟨u ++ v, isWalk_append hu hv, fun p hp =>
+      (List.mem_append.mp hp).elim (heu p) (hev p)⟩
+
+theorem wy_le (d : G.E) (w : List (G.E × Bool)) (y : ℝ)
+    (hd : (G.fe d).2 ≤ y) (hw : ∀ p ∈ w, (G.fe p.1).2 ≤ y) : wy d w ≤ y := by
+  induction w with
+  | nil => exact hd
+  | cons p w ih =>
+    exact max_le (hw p (by simp)) (ih (fun q hq => hw q (List.mem_cons_of_mem _ hq)))
+
+theorem walk_boundary {x y : G.V} {w : List (G.E × Bool)} (hw : G.IsWalk x y w) :
+    Finsupp.linearCombination k (G.bdry k) (signedSum k w) =
+      Finsupp.single y 1 - Finsupp.single x 1 := by
+  induction w generalizing x with
+  | nil => simp only [IsWalk] at hw; subst y; simp [signedSum]
+  | cons p w ih =>
+    rcases p with ⟨e, b⟩
+    cases b <;> simp only [IsWalk] at hw
+    · simp only [signedSum, List.map_cons, List.sum_cons] at *
+      rw [map_add, map_smul, Finsupp.linearCombination_single, one_smul, ih hw.2]
+      simp only [Bool.false_eq_true, ↓reduceIte, neg_smul, one_smul, bdry]
+      rw [hw.1]
+      abel
+    · simp only [signedSum, List.map_cons, List.sum_cons] at *
+      rw [map_add, map_smul, Finsupp.linearCombination_single, one_smul, ih hw.2]
+      simp only [↓reduceIte, one_smul, bdry]
+      rw [hw.1]
+      abel
+
+theorem kappaCol_boundary (o : G.LexOrder)
+    (wit : {d // CycleCreating o d} → List (G.E × Bool))
+    (hwit : ∀ d, Witness o d.1 (wit d)) (d : {d // CycleCreating o d}) :
+    Finsupp.linearCombination k (G.bdry k) (kappaCol k o wit d) = 0 := by
+  rw [kappaCol, map_sub, Finsupp.linearCombination_single, one_smul,
+    walk_boundary k (hwit d).1]
+  simp [bdry]
+
+theorem cycle_walk_of_kernel (o : G.LexOrder) (r : ℝ × ℝ) (c : G.E →₀ k)
+    (hc : Finsupp.linearCombination k (G.bdry k) c = 0)
+    (hg : ∀ e, c e ≠ 0 → G.fe e ≤ r) (d : G.E) (hd : c d ≠ 0)
+    (hm : ∀ e, c e ≠ 0 → e ≠ d → o.rank e < o.rank d) :
+    ∃ w, Witness o d w ∧ ∀ p ∈ w, G.fe p.1 ≤ r := by
+  classical
+  let R : G.V → G.V → Prop := fun x y =>
+    ∃ e, (o.rank e < o.rank d ∧ G.fe e ≤ r) ∧ G.src e = x ∧ G.tgt e = y
+  let q : G.V → Quot R := Quot.mk R
+  let Q : (G.V →₀ k) →ₗ[k] (Quot R →₀ k) :=
+    Finsupp.linearCombination k (fun v => Finsupp.single (q v) 1)
+  have hQ (e : G.E) : Q (G.bdry k e) =
+      Finsupp.single (q (G.tgt e)) 1 - Finsupp.single (q (G.src e)) 1 := by
+    simp [Q, bdry]
+  have he (e : G.E) (he : e ∈ c.support) (hne : e ≠ d) : Q (G.bdry k e) = 0 := by
+    rw [hQ]
+    have hq : q (G.src e) = q (G.tgt e) :=
+      Quot.sound ⟨e, ⟨hm e (Finsupp.mem_support_iff.mp he) hne,
+        hg e (Finsupp.mem_support_iff.mp he)⟩, rfl, rfl⟩
+    rw [hq, sub_self]
+  have hz : c d • Q (G.bdry k d) = 0 := by
+    have hz := congrArg Q hc
+    simp only [Finsupp.linearCombination_apply, Finsupp.sum, map_sum, map_smul, map_zero] at hz
+    rw [Finset.sum_eq_single d (fun e he' hne => by rw [he e he' hne, smul_zero])
+      (fun h => (h (Finsupp.mem_support_iff.mpr hd)).elim)] at hz
+    exact hz
+  have hqd : q (G.src d) = q (G.tgt d) := by
+    have hz' := (smul_eq_zero.mp hz).resolve_left hd
+    rw [hQ] at hz'
+    exact (Finsupp.single_left_injective (one_ne_zero : (1 : k) ≠ 0)
+      (sub_eq_zero.mp hz')).symm
+  obtain ⟨w, hw, hew⟩ := walk_of_eqvGen
+    (fun e => o.rank e < o.rank d ∧ G.fe e ≤ r) (Quot.eqvGen_exact hqd)
+  exact ⟨w, ⟨hw, fun p hp => (hew p hp).1⟩, fun p hp => (hew p hp).2⟩
+
+theorem kappa_spans_kernel (o : G.LexOrder)
+    (wit : {d // CycleCreating o d} → List (G.E × Bool))
+    (hwit : ∀ d, MinWitness o d.1 (wit d)) (r : ℝ × ℝ) (c : G.E →₀ k)
+    (hc : Finsupp.linearCombination k (G.bdry k) c = 0)
+    (hg : ∀ e, c e ≠ 0 → G.fe e ≤ r) :
+    ∃ a : {d // CycleCreating o d} →₀ k,
+      (∀ d, a d ≠ 0 → witGrade d.1 (wit d) ≤ r) ∧
+      Finsupp.linearCombination k (kappaCol k o wit) a = c := by
+  classical
+  have main : ∀ n : ℕ, ∀ c : G.E →₀ k,
+      (∀ e, c e ≠ 0 → (o.rank e).val < n) →
+      Finsupp.linearCombination k (G.bdry k) c = 0 →
+      (∀ e, c e ≠ 0 → G.fe e ≤ r) →
+      ∃ a : {d // CycleCreating o d} →₀ k,
+        (∀ d, a d ≠ 0 → witGrade d.1 (wit d) ≤ r) ∧
+        Finsupp.linearCombination k (kappaCol k o wit) a = c := by
+    intro n
+    induction n using Nat.strong_induction_on with
+    | ind n ih =>
+      intro c hn hc hg
+      by_cases hz : c = 0
+      · subst c
+        exact ⟨0, by simp, by simp⟩
+      obtain ⟨d, hd, hm⟩ := c.support.exists_max_image (fun e => o.rank e)
+        (Finsupp.support_nonempty_iff.mpr hz)
+      have hd' : c d ≠ 0 := Finsupp.mem_support_iff.mp hd
+      have hmax : ∀ e, c e ≠ 0 → e ≠ d → o.rank e < o.rank d := by
+        intro e he hed
+        exact lt_of_le_of_ne (hm e (Finsupp.mem_support_iff.mpr he))
+          (fun h => hed (o.rank.injective h))
+      obtain ⟨w, hw, hwr⟩ := cycle_walk_of_kernel k o r c hc hg d hd' hmax
+      let D : {d // CycleCreating o d} := ⟨d, (cycleCreating_iff o d).mpr ⟨w, hw⟩⟩
+      have hgrade : witGrade D.1 (wit D) ≤ r :=
+        ⟨(hg d hd').1, ((hwit D).2 w hw).trans
+          (wy_le d w r.2 (hg d hd').2 (fun p hp => (hwr p hp).2))⟩
+      let c' := c - c d • kappaCol k o wit D
+      have hc' : Finsupp.linearCombination k (G.bdry k) c' = 0 := by
+        simp [c', hc, kappaCol_boundary k o wit (fun d => (hwit d).1)]
+      have hg' : ∀ e, c' e ≠ 0 → G.fe e ≤ r := by
+        intro e he
+        by_cases hce : c e = 0
+        · have hk : kappaCol k o wit D e ≠ 0 := by
+            intro hk
+            exact he (by simp [c', hce, hk])
+          exact (kappaCol_grade k o wit (fun d => (hwit d).1) D e hk).trans hgrade
+        · exact hg e hce
+      have hn' : ∀ e, c' e ≠ 0 → (o.rank e).val < (o.rank d).val := by
+        intro e he
+        by_contra hnot
+        have hle : o.rank d ≤ o.rank e := by exact Nat.le_of_not_gt hnot
+        by_cases hed : e = d
+        · subst e
+          exact he (by simp [c', D, kappaCol_pivot k o wit (fun d => (hwit d).1)])
+        · have hce : c e = 0 := by
+            by_contra hce
+            exact (not_lt_of_ge hle) (hmax e hce hed)
+          have hlt : o.rank D.1 < o.rank e :=
+            lt_of_le_of_ne hle (fun h => hed (o.rank.injective h).symm)
+          have hk := kappaCol_above k o wit (fun d => (hwit d).1) D e hlt
+          exact he (by simp [c', hce, hk])
+      obtain ⟨a, ha, hac⟩ := ih (o.rank d).val (hn d hd') c' hn' hc' hg'
+      refine ⟨a + Finsupp.single D (c d), ?_, ?_⟩
+      · intro e he
+        by_cases hed : e = D
+        · subst e; exact hgrade
+        · apply ha e
+          intro hz
+          exact he (by simp [hz, Ne.symm hed])
+      · rw [map_add, Finsupp.linearCombination_single, hac]
+        dsimp [c']
+        abel
+  exact main (Fintype.card G.E) c (fun e _ => (o.rank e).isLt) hc hg
+
+theorem kappa_linearCombination_boundary (o : G.LexOrder)
+    (wit : {d // CycleCreating o d} → List (G.E × Bool))
+    (hwit : ∀ d, Witness o d.1 (wit d)) (a : {d // CycleCreating o d} →₀ k) :
+    Finsupp.linearCombination k (G.bdry k)
+      (Finsupp.linearCombination k (kappaCol k o wit) a) = 0 := by
+  rw [Finsupp.linearCombination_apply k a]
+  simp [Finsupp.sum, kappaCol_boundary k o wit hwit]
+
 /-- Theorem 3.10 (p. 10), first claim. For a minimal `ℝ²`-filtered graph and minimal witnesses
 `w_d`, `κ^{(G,f)}` is injective with image `ker ∂₁^{(G,f)}`.
 Results used: Lemma 3.5(2), Lemma 3.1, `remark3_9`. -/
@@ -293,7 +495,81 @@ theorem theorem3_10 (hG : G.IsMinimal) (o : G.LexOrder)
     (hwit : ∀ d, MinWitness o d.1 (wit d)) :
     IsInj (G.kappa k o wit (fun d => (hwit d).1)) ∧
       Covers (G.kappa k o wit (fun d => (hwit d).1)) (G.kerDel1 k) := by
-  sorry
+  let : SmallCategory (ℝ × ℝ) := Preorder.smallCategory _
+  refine ⟨kappa_injective k o wit (fun d => (hwit d).1), ?_⟩
+  intro r
+  ext x
+  constructor
+  · rintro ⟨a, rfl⟩
+    change ((G.del1 k).app r).hom _ = 0
+    apply Subtype.ext
+    have hδ := bif_freeMap_val k G.fv G.fe (G.bdry k) (G.bdry_grade k)
+      (((G.kappa k o wit (fun d => (hwit d).1)).app r).hom a)
+    have hκ := bif_freeMap_val k G.fe _ (kappaCol k o wit)
+      (kappaCol_grade k o wit (fun d => (hwit d).1)) a
+    change (((G.del1 k).app r).hom _).1 = _ at hδ
+    change _ = (0 : G.V →₀ k)
+    exact hδ.trans ((congrArg (Finsupp.linearCombination k (G.bdry k)) hκ).trans
+      (kappa_linearCombination_boundary k o wit (fun d => (hwit d).1) a.1))
+  · intro hx
+    have hδ := bif_freeMap_val k G.fv G.fe (G.bdry k) (G.bdry_grade k) x
+    change (((G.del1 k).app r).hom x).1 = _ at hδ
+    have hz : Finsupp.linearCombination k (G.bdry k) x.1 = 0 := by
+      rw [← hδ]
+      exact congrArg Subtype.val (show ((G.del1 k).app r).hom x = 0 from hx)
+    obtain ⟨a, ha, hac⟩ := kappa_spans_kernel k o wit hwit r x.1 hz
+      (fun e he => x.2 (Finsupp.mem_support_iff.mpr he))
+    let A : (free k {d // CycleCreating o d} (fun d => witGrade d.1 (wit d))).obj r :=
+      ⟨a, fun d hd => ha d (Finsupp.mem_support_iff.mp hd)⟩
+    refine ⟨A, Subtype.ext ?_⟩
+    exact (bif_freeMap_val k G.fe _ (kappaCol k o wit)
+      (kappaCol_grade k o wit (fun d => (hwit d).1)) A).trans hac
+
+theorem bif_free_min_res {P : Type} [PartialOrder P] {I : Type} [Finite I] (g : I → P) :
+    ∃ C : Resolution (free k I g), (∀ n, C.IsMinRes n) ∧
+      fiberCard (C.g 0) = fiberCard g ∧ ∀ i, fiberCard (C.g (i + 1)) = 0 := by
+  classical
+  let J : ℕ → Type | 0 => I | _ + 1 => PEmpty
+  let h : (i : ℕ) → J i → P | 0 => g | _ + 1 => PEmpty.elim
+  let C : Resolution (free k I g) := ⟨J, h, 𝟙 _, fun _ => 0⟩
+  have hempty (i : ℕ) (r : P) : Subsingleton ((free k (J (i + 1)) (h (i + 1))).obj r) := by
+    refine ⟨fun x y => Subtype.ext ?_⟩
+    ext e
+    exact PEmpty.elim e
+  have hker (i : ℕ) (r : P) : C.kerAt i r = ⊥ := by
+    cases i with
+    | zero =>
+      change LinearMap.ker (LinearMap.id : _ →ₗ[k] _) = ⊥
+      exact LinearMap.ker_id
+    | succ i =>
+      ext x
+      have := hempty i r
+      simp [Subsingleton.elim x 0]
+  have hcov : IsCover C.ε := by
+    apply minCover_of_radical_kernel k C.ε (fun _ => ⊤)
+    · intro r
+      exact LinearMap.range_eq_top.mpr (fun x => ⟨x, rfl⟩)
+    · intro i r hi x hx
+      have hx0 : x = 0 := hx
+      rw [hx0]
+      rfl
+  refine ⟨C, ?_, rfl, ?_⟩
+  · intro n
+    refine ⟨?_, hcov, ?_⟩
+    · intro i hi
+      cases i <;> dsimp [C, J] <;> infer_instance
+    · intro i hi
+      refine ⟨by dsimp [C, J]; infer_instance, ?_, ?_⟩
+      · intro r
+        change LinearMap.range (0 : _ →ₗ[k] _) = C.kerAt i r
+        rw [LinearMap.range_zero, hker]
+      · intro J' _ h' f' hf'
+        change Nat.card PEmpty ≤ Nat.card J'
+        simp
+  · intro i
+    funext r
+    change Nat.card {e : PEmpty // h (i + 1) e = r} = 0
+    simp
 
 open scoped Classical in
 /-- Theorem 3.10 (p. 11), Betti tables. `H₀(G, f)` and `H₁(G, f)` are `n`-resolvable for all `n`,
@@ -309,7 +585,63 @@ theorem theorem3_10_betti (hG : G.IsMinimal) (o : G.LexOrder)
       betti (G.H1 k) 0 = (fun r => ∑ d : {d // CycleCreating o d}, delta (witGrade d.1 (wit d)) r) ∧
       betti (G.H0 k) 2 = (fun r => ∑ d : {d // CycleCreating o d}, delta (witGrade d.1 (wit d)) r) ∧
       (∀ i, 3 ≤ i → betti (G.H0 k) i = 0) ∧ (∀ i, 1 ≤ i → betti (G.H1 k) i = 0) := by
-  sorry
+  let : SmallCategory (ℝ × ℝ) := Preorder.smallCategory _
+  classical
+  let κ := G.kappa k o wit (fun d => (hwit d).1)
+  obtain ⟨hinj, hcov⟩ := theorem3_10 k hG o wit hwit
+  have hz : κ ≫ G.del1 k = 0 := comp_zero_of_covers_kernel k (G.del1 k) κ hcov
+  let L := kernel.lift (G.del1 k) κ hz
+  have hLcov : Covers L (fun _ => ⊤) := (covers_kernel_lift_iff k (G.del1 k) κ hz).mpr hcov
+  have heq (r : ℝ × ℝ) (x : _) :
+      ((kernel.ι (G.del1 k)).app r).hom ((L.app r).hom x) = (κ.app r).hom x :=
+    comp_eq_apply (kernel.lift_ι (G.del1 k) κ hz) r x
+  have hbij (r : ℝ × ℝ) : Function.Bijective (L.app r).hom := by
+    refine ⟨?_, LinearMap.range_eq_top.mp (hLcov r)⟩
+    intro x y h
+    apply hinj r
+    exact (heq r x).symm.trans
+      ((congrArg (fun z => ((kernel.ι (G.del1 k)).app r).hom z) h).trans (heq r y))
+  have : ∀ r, IsIso (L.app r) := fun r => (ConcreteCategory.isIso_iff_bijective _).mpr (hbij r)
+  have : IsIso L := NatIso.isIso_of_isIso_app L
+  let e := asIso L
+  obtain ⟨C, hC, hg0, hgpos⟩ := bif_free_min_res k (fun d : {d // CycleCreating o d} => witGrade d.1 (wit d))
+  have hres1 (n : ℕ) : Resolvable (G.H1 k) n := by
+    obtain ⟨D, hD, _⟩ := transport_minres e C (hC n)
+    exact ⟨D, isRes_of_isMinRes hD⟩
+  have hbet1 (i : ℕ) : betti (G.H1 k) i = fiberCard (C.g i) := by
+    obtain ⟨D, hD, hg⟩ := transport_minres e C (hC i)
+    exact (betti_eq_of_isMinRes hD i le_rfl).trans (hg i)
+  have hzero1 : ∀ i, 1 ≤ i → betti (G.H1 k) i = 0 := by
+    intro i hi
+    cases i with
+    | zero => omega
+    | succ i => exact (hbet1 (i + 1)).trans (hgpos i)
+  have hres0 (n : ℕ) : Resolvable (G.H0 k) n := by
+    by_cases hn : n ≤ 1
+    · have hp := G.lemma3_1_isRes k
+      exact ⟨G.presentation k, ⟨fun i hi => hp.1 i (hi.trans hn), hp.2.1,
+        fun i hi => hp.2.2 i (lt_of_lt_of_le hi hn)⟩⟩
+    · have he : n = (n - 2) + 2 := by omega
+      rw [he]
+      exact (G.betti_H0_add_two k hG (n - 2)).1.mpr (hres1 (n - 2))
+  have hb0 : betti (G.H1 k) 0 =
+      (fun r => ∑ d : {d // CycleCreating o d}, delta (witGrade d.1 (wit d)) r) := by
+    rw [hbet1, hg0]
+    funext r
+    change Nat.card {d : {d // CycleCreating o d} // witGrade d.1 (wit d) = r} = _
+    rw [Nat.card_eq_fintype_card]
+    simp only [Fintype.card_subtype, delta, eq_comm, Finset.card_filter]
+    apply Finset.sum_congr
+    · ext d
+      simp
+    · intro d hd
+      by_cases he : r = witGrade d.1 (wit d) <;> simp [he]
+  refine ⟨hres0, hres1, (G.theorem3_8_1 k hG.1).2, (G.theorem3_8_2 k hG).2,
+    hb0, (G.betti_H0_add_two k hG 0).2.trans hb0, ?_, hzero1⟩
+  intro i hi
+  have he : i = (i - 2) + 2 := by omega
+  rw [he, (G.betti_H0_add_two k hG (i - 2)).2]
+  exact hzero1 (i - 2) (by omega)
 
 end FGraph
 
