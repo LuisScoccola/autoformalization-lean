@@ -182,6 +182,136 @@ theorem igusa_chain_hom_equiv {x y : P} (hyx : y < x) (m : ℕ) :
   obtain ⟨G⟩ := igusa_endpoint_chains_equiv hyx m
   exact ⟨E.trans (LinearEquiv.funCongrLeft k k (F.trans G).symm)⟩
 
+theorem igusa_zero_chains_subsingleton (y : P) :
+    Subsingleton {c : Simplex P 0 // c.1 0 = y} := by
+  letI : Subsingleton (Fin (0 + 1)) := inferInstanceAs (Subsingleton (Fin 1))
+  constructor
+  intro a b
+  apply Subtype.ext
+  apply Subtype.ext
+  funext t
+  calc
+    a.1.1 t = a.1.1 0 := congrArg a.1.1 (Subsingleton.elim _ _)
+    _ = y := a.2
+    _ = b.1.1 0 := b.2.symm
+    _ = b.1.1 t := congrArg b.1.1 (Subsingleton.elim _ _)
+
+theorem igusa_positive_chain_hom_zero (y : P) (j : ℕ)
+    (φ : free k {c : Simplex P (j + 1) // c.1 0 = y}
+      (fun c => c.1.1 (Fin.last (j + 1))) ⟶ simple k y) : φ = 0 := by
+  apply free_hom_ext
+  intro c
+  have hlt : y < c.1.1 (Fin.last (j + 1)) :=
+    lt_of_eq_of_lt c.2.symm (c.1.2 (by simp [Fin.lt_def]))
+  have := simple_subsingleton (k := k) y (c.1.1 (Fin.last (j + 1))) (ne_of_gt hlt)
+  exact Subsingleton.elim _ _
+
+theorem igusa_resolution_range_le_ker {M : PMod P k} (D : Resolution M)
+    (hε : D.d 0 ≫ D.ε = 0) (hd : ∀ j, D.d (j + 1) ≫ D.d j = 0)
+    (j : ℕ) (s : P) : LinearMap.range ((D.d j).app s).hom ≤ D.kerAt j s := by
+  cases j with
+  | zero =>
+    apply LinearMap.range_le_ker_iff.mpr
+    exact congrArg (fun φ => (φ.app s).hom) hε
+  | succ j =>
+    apply LinearMap.range_le_ker_iff.mpr
+    exact congrArg (fun φ => (φ.app s).hom) (hd j)
+
+theorem igusa_cohom_finrank_neg {A B C : Type} [AddCommGroup A] [AddCommGroup B]
+    [AddCommGroup C] [Module k A] [Module k B] [Module k C]
+    (f : A →ₗ[k] B) (g : B →ₗ[k] C) :
+    Module.finrank k (LinearMap.ker (-g) ⧸
+      (LinearMap.range (-f)).comap (LinearMap.ker (-g)).subtype) =
+    Module.finrank k (LinearMap.ker g ⧸
+      (LinearMap.range f).comap (LinearMap.ker g).subtype) := by
+  rw [LinearMap.ker_neg, LinearMap.range_neg]
+
+theorem igusa_cohom_finrank_congr_neg {A B C A' B' C' : Type}
+    [AddCommGroup A] [AddCommGroup B] [AddCommGroup C]
+    [AddCommGroup A'] [AddCommGroup B'] [AddCommGroup C']
+    [Module k A] [Module k B] [Module k C]
+    [Module k A'] [Module k B'] [Module k C']
+    [FiniteDimensional k B] [FiniteDimensional k B']
+    (f : A →ₗ[k] B) (g : B →ₗ[k] C)
+    (f' : A' →ₗ[k] B') (g' : B' →ₗ[k] C')
+    (eA : A ≃ₗ[k] A') (eB : B ≃ₗ[k] B') (eC : C ≃ₗ[k] C')
+    (hf : ∀ a, eB (f a) = -(f' (eA a)))
+    (hg : ∀ b, eC (g b) = -(g' (eB b))) :
+    Module.finrank k (LinearMap.ker g ⧸
+      (LinearMap.range f).comap (LinearMap.ker g).subtype) =
+    Module.finrank k (LinearMap.ker g' ⧸
+      (LinearMap.range f').comap (LinearMap.ker g').subtype) := by
+  exact (cohom_finrank_congr f g (-f') (-g') eA eB eC hf hg).trans
+    (igusa_cohom_finrank_neg f' g')
+
+theorem igusa_ker_le_range_of_contraction {A B C : Type}
+    [AddCommGroup A] [AddCommGroup B] [AddCommGroup C]
+    [Module k A] [Module k B] [Module k C]
+    (f : A →ₗ[k] B) (g : B →ₗ[k] C)
+    (h : B →ₗ[k] A) (h' : C →ₗ[k] B)
+    (hh : f.comp h + h'.comp g = LinearMap.id) :
+    LinearMap.ker g ≤ LinearMap.range f := by
+  intro b hb
+  refine ⟨h b, ?_⟩
+  have he := LinearMap.congr_fun hh b
+  simpa only [LinearMap.add_apply, LinearMap.comp_apply, LinearMap.id_apply,
+    LinearMap.mem_ker.mp hb, map_zero, add_zero] using he
+
+theorem igusa_face_commute {Q : Type} [Preorder Q] {m : ℕ}
+    (i : Fin (m + 2)) (j : Fin (m + 3)) (h : j.val ≤ i.val)
+    (c : Simplex Q (m + 2)) :
+    face i (face j c) = face (Fin.castLT j (lt_of_le_of_lt h i.isLt)) (face i.succ c) := by
+  apply Subtype.ext
+  funext x
+  apply congrArg c.val
+  apply Fin.ext
+  simp only [Fin.succAbove, Fin.lt_def, Fin.val_castSucc, Fin.val_succ, Fin.val_castLT]
+  split_ifs <;> simp only [Fin.val_castSucc, Fin.val_succ] at * <;> omega
+
+theorem igusa_truncated_boundary_sq {V : Type} [AddCommGroup V] [Module k V]
+    (j : ℕ) (a : Simplex P j → V) (c : Simplex P (j + 2)) :
+    (∑ s : Fin (j + 2), ((-1 : k) ^ (s.val + 1)) •
+      ∑ t : Fin (j + 1), ((-1 : k) ^ (t.val + 1)) •
+        a (face t.succ (face s.succ c))) = 0 := by
+  classical
+  simp only [Finset.smul_sum, smul_smul]
+  rw [Finset.sum_comm, ← Finset.sum_product']
+  let T := Fin (j + 1) × Fin (j + 2)
+  let S : Finset T := {ij : T | ij.2.val ≤ ij.1.val}
+  rw [Finset.univ_product_univ, ← Finset.sum_add_sum_compl S, ← eq_neg_iff_add_eq_zero,
+    ← Finset.sum_neg_distrib]
+  let φ : ∀ ij : T, ij ∈ S → T := fun ij hij =>
+    (Fin.castLT ij.2 (lt_of_le_of_lt (Finset.mem_filter.mp hij).2 ij.1.isLt), ij.1.succ)
+  apply Finset.sum_bij φ
+  · intro ij hij
+    simp only [S, φ, Finset.mem_compl, Finset.mem_filter, Finset.mem_univ, true_and,
+      Fin.val_succ, Fin.val_castLT] at hij ⊢
+    omega
+  · rintro ⟨i, l⟩ hij ⟨i', l'⟩ hij' h
+    rw [Prod.mk_inj]
+    exact ⟨by simpa [φ] using congrArg Prod.snd h,
+      by simpa [φ, Fin.castSucc_castLT] using congrArg (fun x => Fin.castSucc x.1) h⟩
+  · rintro ⟨i', l'⟩ hij'
+    simp only [S, Finset.mem_compl, Finset.mem_filter, Finset.mem_univ, true_and,
+      not_le] at hij'
+    refine ⟨(l'.pred ?_, i'.castSucc), ?_, ?_⟩
+    · intro hz
+      subst l'
+      simp at hij'
+    · simpa [S] using Nat.le_sub_one_of_lt hij'
+    · simp only [φ, Fin.castLT_castSucc, Fin.succ_pred]
+  · rintro ⟨t, s⟩ hij
+    dsimp only [φ]
+    have hs : s.val ≤ t.val := (Finset.mem_filter.mp hij).2
+    have hf : face t.succ (face s.succ c) =
+        face (Fin.castLT s (lt_of_le_of_lt hs t.isLt)).succ (face t.succ.succ c) := by
+      refine (igusa_face_commute t.succ s.succ (by simpa using hs) c).trans ?_
+      congr 1
+    rw [hf, ← neg_smul]
+    congr 1
+    simp only [Fin.val_succ, Fin.val_castLT, pow_succ]
+    ring
+
 theorem igusa_face_start {y : P} {j : ℕ} (c : Simplex P (j + 1))
     (hc : c.1 0 = y) (t : Fin (j + 1)) : (face t.succ c).1 0 = y := by
   simpa only [face, Function.comp_apply, Fin.succ_succAbove_zero] using hc
@@ -213,6 +343,62 @@ theorem igusa_chain_differential (y : P) (j : ℕ) :
       exact Finsupp.single_mem_supported k 1 (igusa_face_grade_le c.1 t)⟩
   refine ⟨freeDesc (free k I g) h v, fun c => ?_⟩
   rw [freeDesc_gen]
+
+theorem igusa_free_hom_val {I J : Type} (g : I → P) (h : J → P)
+    (d : free k J h ⟶ free k I g) (A : J → I →₀ k)
+    (hd : ∀ j, (((d.app (h j)).hom (gen J h j)).1) = A j)
+    (s : P) (v : (free k J h).obj s) :
+    ((d.app s).hom v).1 = Finsupp.linearCombination k A v.1 := by
+  classical
+  let L : (free k J h).obj s →ₗ[k] (I →₀ k) :=
+    (Finsupp.supported k k {i | g i ≤ s}).subtype.comp (d.app s).hom
+  let R : (free k J h).obj s →ₗ[k] (I →₀ k) :=
+    (Finsupp.linearCombination k A).comp (Finsupp.supported k k {j | h j ≤ s}).subtype
+  have he : L = R := by
+    apply LinearMap.ext
+    intro w
+    have hw : w = _ :=
+      free_elt_eq_sum h s w.1 (fun j hj => w.2 (Finsupp.mem_support_iff.mpr hj)) w.2
+    rw [hw]
+    simp only [map_sum, map_smul]
+    apply Finset.sum_congr rfl
+    intro j _
+    congr 1
+    change ((d.app s).hom (((free k J h).map
+      (homOfLE (w.2 j.2))).hom (gen J h j.1))).1 =
+      Finsupp.linearCombination k A (Finsupp.single j.1 1)
+    rw [app_map_gen, free_map_val, hd, Finsupp.linearCombination_single, one_smul]
+  exact LinearMap.congr_fun he v
+
+theorem igusa_chain_complex (y : P)
+    (d : ∀ j : ℕ, free k {c : Simplex P (j + 1) // c.1 0 = y}
+        (fun c => c.1.1 (Fin.last (j + 1))) ⟶
+      free k {c : Simplex P j // c.1 0 = y} (fun c => c.1.1 (Fin.last j)))
+    (hd : ∀ j (c : {c : Simplex P (j + 1) // c.1 0 = y}),
+      (((d j).app (c.1.1 (Fin.last (j + 1)))).hom
+        (gen _ (fun c => c.1.1 (Fin.last (j + 1))) c)).1 =
+        ∑ t : Fin (j + 1), ((-1 : k) ^ (t.val + 1)) •
+          Finsupp.single ⟨face t.succ c.1, igusa_face_start c.1 c.2 t⟩ 1)
+    (j : ℕ) : d (j + 1) ≫ d j = 0 := by
+  classical
+  let I (j : ℕ) := {c : Simplex P j // c.1 0 = y}
+  let g (j : ℕ) (c : I j) := c.1.1 (Fin.last j)
+  let A (j : ℕ) (c : I (j + 1)) : I j →₀ k :=
+    ∑ t : Fin (j + 1), ((-1 : k) ^ (t.val + 1)) •
+      Finsupp.single ⟨face t.succ c.1, igusa_face_start c.1 c.2 t⟩ 1
+  apply free_hom_ext
+  intro c
+  apply Subtype.ext
+  change (((d j).app (g (j + 2) c)).hom
+    (((d (j + 1)).app (g (j + 2) c)).hom (gen _ (g (j + 2)) c))).1 = 0
+  rw [igusa_free_hom_val (g j) (g (j + 1)) (d j) (A j) (hd j)]
+  rw [hd (j + 1) c]
+  simp only [map_sum, map_smul, Finsupp.linearCombination_single, one_smul]
+  let a (c : Simplex P j) : I j →₀ k :=
+    if hc : c.1 0 = y then Finsupp.single ⟨c, hc⟩ 1 else 0
+  have hb := igusa_truncated_boundary_sq (k := k) j a c.1
+  simpa only [A, a, face, Function.comp_apply, Fin.succ_succAbove_zero, c.2,
+    dite_true] using hb
 
 /-- **Gap (error).** Corrected form of Theorem 5.8 (p. 19). For a finite poset, `y < x` with
 `I(x, y) = {z : y < z < x}` nonempty, and `i ≥ 2`, `Ext^i(S_y, S_x) ≅ H̃^{i-2}(|I(x, y)|; k)`.
@@ -262,10 +448,81 @@ theorem theorem5_8 [Fintype P] {x y : P} (hyx : y < x) (hI : ∃ z, y < z ∧ z 
     change ((cokernel.π f).app r).hom ((ε₀.app r).hom ((εinv.app r).hom u)) = _
     change (ε₀.app r).hom ((εinv.app r).hom u) = u at he
     rw [he]
-  have hD : (∀ j < i + 1, Covers (D.d j) (D.kerAt j)) ∧
+  have hchain (j : ℕ) : D.d (j + 1) ≫ D.d j = 0 :=
+    igusa_chain_complex y d hd j
+  have haug : D.d 0 ≫ D.ε = 0 :=
+    igusa_positive_chain_hom_zero y 0 (D.d 0 ≫ D.ε)
+  have hle (j : ℕ) (s : P) :
+      LinearMap.range ((D.d j).app s).hom ≤ D.kerAt j s :=
+    igusa_resolution_range_le_ker D haug hchain j s
+  have hzchains : Subsingleton (I 0) := igusa_zero_chains_subsingleton y
+  have hzero (s : P) : D.kerAt 0 s ≤ LinearMap.range ((D.d 0).app s).hom := by
+    intro v hv
+    by_cases hys : y ≤ s
+    · by_cases hsy : s = y
+      · subst s
+        haveI : Finite (I 0) := hfin 0
+        letI : Unique (I 0) := ⟨⟨c₀⟩, fun _ => Subsingleton.elim _ _⟩
+        letI : Fintype (I 0) := Fintype.ofFinite _
+        haveI := simple_finite (k := k) y y
+        haveI : Module.Finite k ((free k (I 0) (g 0)).obj y) :=
+          inferInstanceAs (Module.Finite k (Finsupp.supported k k {c : I 0 | g 0 c ≤ y}))
+        have hdim : Module.finrank k ((free k (I 0) (g 0)).obj y) =
+            Module.finrank k ((simple k y).obj y) := by
+          rw [simple_finrank, ite_eq_left rfl]
+          change Module.finrank k (Finsupp.supported k k {c : I 0 | g 0 c ≤ y}) = 1
+          rw [show {c : I 0 | g 0 c ≤ y} = Set.univ from
+            Set.eq_univ_of_forall (fun c => le_of_eq c.2), Finsupp.supported_univ,
+            finrank_top, Module.finrank_finsupp_self]
+          simp
+        have hinj : Function.Injective (D.ε.app y).hom :=
+          (LinearMap.injective_iff_surjective_of_finrank_eq_finrank hdim).mpr (hsurj y)
+        have hv0 : v = 0 := hinj (hv.trans (map_zero _).symm)
+        rw [hv0]
+        exact Submodule.zero_mem _
+      · have hlt : y < s := lt_of_le_of_ne hys (Ne.symm hsy)
+        let c₁ : I 1 :=
+          ⟨⟨Fin.cons y (fun _ : Fin 1 => s),
+            Fin.strictMono_cons.mpr ⟨fun _ => hlt, Subsingleton.strictMono _⟩⟩, rfl⟩
+        have hval : (((D.d 0).app s).hom (gen (I 1) (g 1) c₁)).1 =
+            -(Finsupp.single c₀ (1 : k)) := by
+          have he := hd 0 c₁
+          change (((D.d 0).app s).hom (gen (I 1) (g 1) c₁)).1 =
+            ∑ t : Fin 1, ((-1 : k) ^ (t.val + 1)) •
+              Finsupp.single ⟨face t.succ c₁.1, igusa_face_start c₁.1 c₁.2 t⟩ 1 at he
+          have hf : (⟨face (0 : Fin 1).succ c₁.1,
+              igusa_face_start c₁.1 c₁.2 0⟩ : I 0) = c₀ := Subsingleton.elim _ _
+          simpa only [Fin.sum_univ_one, Fin.val_zero, zero_add, pow_one,
+            neg_one_smul, hf] using he
+        let u : (free k (D.I 1) (D.g 1)).obj s := gen (I 1) (g 1) c₁
+        refine ⟨-(v.1 c₀) • u, ?_⟩
+        apply Subtype.ext
+        rw [map_smul]
+        change -(v.1 c₀) • (((D.d 0).app s).hom (gen (I 1) (g 1) c₁)).1 = v.1
+        rw [hval, neg_smul_neg]
+        apply Finsupp.ext
+        intro c
+        have hc : c = c₀ := Subsingleton.elim _ _
+        subst c
+        simp
+    · have hv0 : v = 0 := by
+        apply Subtype.ext
+        apply Finsupp.ext
+        intro c
+        by_contra hc
+        have hcs := v.2 (Finsupp.mem_support_iff.mpr hc)
+        exact hys (le_of_eq c.2.symm |>.trans hcs)
+      rw [hv0]
+      exact Submodule.zero_mem _
+  have hD : (∀ j, j + 1 < i + 1 → ∀ s,
+      D.kerAt (j + 1) s ≤ LinearMap.range ((D.d (j + 1)).app s).hom) ∧
       D.extDim (simple k x) i = redCohomDim k {z // y < z ∧ z < x} (i - 2) := by
     sorry
-  have hres : D.IsRes (i + 1) := ⟨fun j _ => hfin j, hsurj, hD.1⟩
+  have hres : D.IsRes (i + 1) := by
+    refine ⟨fun j _ => hfin j, hsurj, fun j hj s => le_antisymm (hle j s) ?_⟩
+    cases j with
+    | zero => exact hzero s
+    | succ j => exact hD.1 j hj s
   exact (ext_indep hC hres (simple k x) (by omega)).trans hD.2
 
 end Igusa
