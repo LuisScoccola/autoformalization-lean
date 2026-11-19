@@ -36,11 +36,398 @@ local instance (S : Type) [Lattice S] [Fintype S] : LocallyFiniteOrder (HookPos 
 def hookSum (S : Type) [Lattice S] [Fintype S] (k : Type) [Field k] : PMod S k :=
   ∐ fun H : Hook S => H.convexSupport.module k
 
+private theorem supportMap_coe {S : Type} [Lattice S] (U : ConvexSupport S) {a b : S}
+    (f : a ⟶ b) (t : U.value k a) :
+    ((U.map (k := k) f).hom t : k) = if b ∈ U.set then (t : k) else 0 := by
+  by_cases hb : b ∈ U.set <;> simp [ConvexSupport.map, hb]
+
+private theorem supportValue_eq_zero {S : Type} [Lattice S] (U : ConvexSupport S) {a : S}
+    (ha : a ∉ U.set) (t : U.value k a) : t = 0 := by
+  apply Subtype.ext
+  change (t : k) = 0
+  have hx := t.property
+  simp only [ConvexSupport.value, ite_eq_right ha] at hx
+  exact (Submodule.mem_bot k).mp hx
+
+private theorem hookAlgebra_unit {S : Type} [Lattice S] (H : Hook S) :
+    ∃ u : H.convexSupport.value k H.birth, (u : k) = 1 :=
+  ⟨⟨1, by simp [ConvexSupport.value, Hook.convexSupport, H.birth_mem]⟩, rfl⟩
+
+private theorem hookAlgebra_point {S : Type} [Lattice S] (a : HookPos S) :
+    a ∈ hookDiagonal S ∨ ∃ H : Hook S,
+      a = ⟨((H.birth : WithTop S), H.death), H.birth_lt_death.le⟩ := by
+  by_cases ha : a.val.1 = a.val.2
+  · exact Or.inl ha
+  · have hb : ∃ b : S, a.val.1 = (b : WithTop S) := by
+      rcases h : a.val.1 with _ | b
+      · have ht : a.val.1 = (⊤ : WithTop S) := h
+        exact (ha (ht.trans (top_le_iff.mp (ht ▸ a.property)).symm)).elim
+      · exact ⟨b, rfl⟩
+    obtain ⟨b, hb⟩ := hb
+    have hl : (b : WithTop S) < a.val.2 := hb ▸ lt_of_le_of_ne a.property ha
+    exact Or.inr ⟨⟨b, a.val.2, hl⟩, Subtype.ext (Prod.ext hb rfl)⟩
+
+private theorem hookAlgebra_point_survives {S : Type} [Lattice S] {a b : HookPos S}
+    (h : a ≤ b) : (¬ ∃ q ∈ hookDiagonal S, a ≤ q ∧ q ≤ b) ↔ ¬ a.val.2 ≤ b.val.1 := by
+  constructor
+  · intro hn h₂
+    exact hn ⟨⟨(a.val.2, a.val.2), show a.val.2 ≤ a.val.2 from le_rfl⟩, rfl,
+      ⟨a.property, le_rfl⟩, ⟨h₂, h.2⟩⟩
+  · intro hn ⟨q, hq, haq, hqb⟩
+    exact hn (haq.2.trans (show q.val.2 ≤ b.val.1 from hq ▸ hqb.1))
+
+private theorem hookAlgebra_map_coe {S : Type} [Lattice S] (H : Hook S) {a b : S}
+    (f : a ⟶ b) (t : H.convexSupport.value k a) :
+    ((H.convexSupport.map (k := k) f).hom t : k) = if b ∈ H.support then (t : k) else 0 := by
+  exact supportMap_coe H.convexSupport f t
+
+private theorem hookAlgebra_outside {S : Type} [Lattice S] (H : Hook S) {a : S}
+    (ha : a ∉ H.support) (t : H.convexSupport.value k a) : (t : k) = 0 := by
+  exact congrArg Subtype.val (supportValue_eq_zero H.convexSupport ha t)
+
+private theorem hookAlgebra_eval {S : Type} [Lattice S] (G H : Hook S)
+    (f : G.convexSupport.module k ⟶ H.convexSupport.module k) {a : S}
+    (t : G.convexSupport.value k a) :
+    ((f.app a).hom t : H.convexSupport.value k a).val = if a ∈ H.support then
+      (t : k) * ((f.app G.birth).hom (hookAlgebra_unit G).choose : H.convexSupport.value k G.birth).val
+      else 0 := by
+  by_cases ha : a ∈ H.support
+  · rw [ite_eq_left ha]
+    by_cases hb : a ∈ G.support
+    · let u := (hookAlgebra_unit (k := k) G).choose
+      let w := homOfLE hb.1
+      have ht : t = (t : k) • (G.convexSupport.map w).hom u := by
+        apply Subtype.ext
+        change (t : k) = (t : k) * ((G.convexSupport.map w).hom u : k)
+        rw [hookAlgebra_map_coe, ite_eq_left hb, (hookAlgebra_unit (k := k) G).choose_spec, mul_one]
+      have hn := congrArg (fun z => z.hom u) (f.naturality w)
+      change (f.app a).hom ((G.convexSupport.map w).hom u) =
+        (H.convexSupport.map w).hom ((f.app G.birth).hom u) at hn
+      let F : G.convexSupport.value k a →ₗ[k] H.convexSupport.value k a := (f.app a).hom
+      have h₁ := congrArg F ht
+      have h₂ := (F.map_smul (t : k) ((G.convexSupport.map w).hom u)).trans (congrArg ((t : k) • ·) hn)
+      have h₃ := congrArg (fun x : H.convexSupport.value k a => x.val) (h₁.trans h₂)
+      exact h₃.trans (congrArg ((t : k) * ·) ((hookAlgebra_map_coe H w _).trans (ite_eq_left ha)))
+    · have hz := hookAlgebra_outside G hb t
+      have ht : t = 0 := Subtype.ext hz
+      let F : G.convexSupport.value k a →ₗ[k] H.convexSupport.value k a := (f.app a).hom
+      exact (congrArg (fun x : H.convexSupport.value k a => x.val) ((congrArg F ht).trans F.map_zero)).trans
+        ((congrArg (fun r : k => r * _) hz).trans (zero_mul _)).symm
+  · rw [ite_eq_right ha]
+    exact hookAlgebra_outside H ha ((f.app a).hom t)
+
+private theorem hookAlgebra_coeff_zero {S : Type} [Lattice S] (G H : Hook S)
+    (f : G.convexSupport.module k ⟶ H.convexSupport.module k)
+    (h : ¬ (G.birth ∈ H.support ∧ H.death ≤ G.death)) :
+    ((f.app G.birth).hom (hookAlgebra_unit G).choose : H.convexSupport.value k G.birth).val = 0 := by
+  by_cases ha : G.birth ∈ H.support
+  · have hd : ¬ H.death ≤ G.death := fun hh => h ⟨ha, hh⟩
+    have hb : ∃ b : S, G.death = (b : WithTop S) := by
+      rcases he : G.death with _ | b
+      · exact (hd (he ▸ le_top)).elim
+      · exact ⟨b, rfl⟩
+    obtain ⟨b, hb⟩ := hb
+    have hGb : G.birth ≤ b := WithTop.coe_le_coe.mp (hb ▸ G.birth_lt_death.le)
+    have hHb : b ∈ H.support := ⟨ha.1.trans hGb, hb ▸ hd⟩
+    have hGo : b ∉ G.support := fun hh => hh.2 (hb.symm ▸ le_rfl)
+    let w := homOfLE hGb
+    let u := (hookAlgebra_unit (k := k) G).choose
+    have hn := congrArg (fun z => z.hom u) (f.naturality w)
+    change (f.app b).hom ((G.convexSupport.map w).hom u) =
+      (H.convexSupport.map w).hom ((f.app G.birth).hom u) at hn
+    have hz : (G.convexSupport.map w).hom u = 0 := Subtype.ext
+      (hookAlgebra_outside G hGo ((G.convexSupport.map w).hom u))
+    let F : G.convexSupport.value k b →ₗ[k] H.convexSupport.value k b := (f.app b).hom
+    have hzero := (congrArg F hz).trans F.map_zero
+    have hv := congrArg (fun x : H.convexSupport.value k b => x.val) (hn.symm.trans hzero)
+    let y : H.convexSupport.value k G.birth := (f.app G.birth).hom u
+    exact (((hookAlgebra_map_coe H w y).trans (ite_eq_left hHb)).symm).trans hv
+  · exact hookAlgebra_outside H ha _
+
+private theorem hookAlgebra_coeff_exists {S : Type} [Lattice S] (G H : Hook S)
+    (ha : G.birth ∈ H.support) (hd : H.death ≤ G.death) (r : k) :
+    ∃ f : G.convexSupport.module k ⟶ H.convexSupport.module k,
+      ((f.app G.birth).hom (hookAlgebra_unit G).choose : H.convexSupport.value k G.birth).val = r := by
+  let app (a : S) : (G.convexSupport.module k).obj a ⟶ (H.convexSupport.module k).obj a :=
+    if h : a ∈ H.support then ModuleCat.ofHom <|
+      (LinearMap.toSpanSingleton k _ (⟨r, by simp [ConvexSupport.value, Hook.convexSupport, h]⟩ :
+        H.convexSupport.value k a)).comp (G.convexSupport.value k a).subtype else 0
+  have happ (a : S) (t : G.convexSupport.value k a) :
+      ((app a).hom t : H.convexSupport.value k a).val = if a ∈ H.support then (t : k) * r else 0 := by
+    by_cases h : a ∈ H.support
+    · have e : app a = ModuleCat.ofHom ((LinearMap.toSpanSingleton k _
+          (⟨r, by simp [ConvexSupport.value, Hook.convexSupport, h]⟩ : H.convexSupport.value k a)).comp
+            (G.convexSupport.value k a).subtype) := dite_eq_left h
+      rw [e, ite_eq_left h]
+      rfl
+    · have e : app a = 0 := dite_eq_right h
+      rw [e, ite_eq_right h]
+      rfl
+  refine ⟨⟨app, ?_⟩, ?_⟩
+  · intro a b w
+    apply ModuleCat.hom_ext
+    ext t
+    change G.convexSupport.value k a at t
+    apply Subtype.ext
+    change ((app b).hom ((G.convexSupport.map w).hom t) : H.convexSupport.value k b).val =
+      ((H.convexSupport.map w).hom ((app a).hom t) : H.convexSupport.value k b).val
+    let x : H.convexSupport.value k a := (app a).hom t
+    let y : G.convexSupport.value k b := (G.convexSupport.map w).hom t
+    have hl := (happ b y).trans
+      (congrArg (fun z : k => if b ∈ H.support then z * r else 0) (hookAlgebra_map_coe G w t))
+    have hr := (hookAlgebra_map_coe H w x).trans
+      (congrArg (fun z : k => if b ∈ H.support then z else 0) (happ a t))
+    refine (hl.trans ?_).trans hr.symm
+    by_cases hG : a ∈ G.support
+    · by_cases hHb : b ∈ H.support
+      · have hHa : a ∈ H.support := ⟨ha.1.trans hG.1,
+          fun h => hHb.2 (h.trans (WithTop.coe_le_coe.mpr (leOfHom w)))⟩
+        have hGb : b ∈ G.support := ⟨hG.1.trans (leOfHom w), fun h => hHb.2 (hd.trans h)⟩
+        simp only [ite_eq_left hHa, ite_eq_left hHb, ite_eq_left hGb]
+      · rw [ite_eq_right hHb, ite_eq_right hHb]
+    · have hz := hookAlgebra_outside G hG t
+      simp [hz]
+  · rw [happ, ite_eq_left ha, (hookAlgebra_unit (k := k) G).choose_spec, one_mul]
+
+private theorem hookAlgebra_quotient_eq {P : Type} [PartialOrder P] [LocallyFiniteOrder P]
+    [Fintype P] (Q : Set P) (x y : IncidenceAlgebra k P) :
+    (removedIdeal k (finiteSet Q)).ringCon.mk' x = (removedIdeal k (finiteSet Q)).ringCon.mk' y ↔
+      ∀ a b, (¬ ∃ q ∈ Q, a ≤ q ∧ q ≤ b) → x a b = y a b := by
+  refine (RingCon.eq (removedIdeal k (finiteSet Q)).ringCon).trans ?_
+  rw [TwoSidedIdeal.rel_iff, lemma5_5_ideal]
+  have hQ : (finiteSet Q : Set P) = Q := Set.Finite.coe_toFinset _
+  simp only [← Finset.mem_coe, hQ]
+  exact forall_congr' fun a => forall_congr' fun b => imp_congr_right fun _ => sub_eq_zero
+
+private theorem hookAlgebra_mul_sum {P : Type} [PartialOrder P] [LocallyFiniteOrder P] [Fintype P]
+    (f g : IncidenceAlgebra k P) (a b : P) :
+    (f * g) a b = ∑ i : P, f a i * g i b := by
+  rw [IncidenceAlgebra.mul_apply]
+  apply Finset.sum_subset (Finset.subset_univ _)
+  intro i _ hi
+  by_cases ha : a ≤ i
+  · have hb : ¬ i ≤ b := fun h => hi (Finset.mem_Icc.mpr ⟨ha, h⟩)
+    rw [IncidenceAlgebra.apply_eq_zero_of_not_le hb, mul_zero]
+  · rw [IncidenceAlgebra.apply_eq_zero_of_not_le ha, zero_mul]
+
 /-- Lemma 5.10, pp. 18–19. The endomorphism algebra of the sum of one of each hook
 is the incidence quotient of the comparable-pair lattice by its diagonal. -/
 theorem lemma5_10 (S : Type) [Lattice S] [Fintype S] :
     Nonempty (End (hookSum S k) ≃ₐ[k] IncidenceQuotient k (finiteSet (hookDiagonal S))) := by
-  sorry
+  let Q := hookDiagonal S
+  let X (H : Hook S) := H.convexSupport.module k
+  let pair (H : Hook S) : HookPos S := ⟨((H.birth : WithTop S), H.death), H.birth_lt_death.le⟩
+  have hpair (H : Hook S) : pair H ∉ Q := H.birth_lt_death.ne
+  have jpair : Function.Injective pair := by
+    intro H G h
+    have h₁ := congrArg (fun a : HookPos S => a.val.1) h
+    have h₂ := congrArg (fun a : HookPos S => a.val.2) h
+    have h₃ : H.birth = G.birth := WithTop.coe_injective h₁
+    have h₄ : H.death = G.death := h₂
+    cases H
+    cases G
+    cases h₃
+    cases h₄
+    rfl
+  let : Fintype (Hook S) := Fintype.ofInjective pair jpair
+  let : HasFiniteBiproducts (PMod S k) := Abelian.hasFiniteBiproducts
+  let B := ⨁ X
+  let recog (a : HookPos S) (ha : a ∉ Q) : Hook S := ((hookAlgebra_point a).resolve_left ha).choose
+  have hrec (a : HookPos S) (ha : a ∉ Q) : pair (recog a ha) = a :=
+    ((hookAlgebra_point a).resolve_left ha).choose_spec.symm
+  have hround (H : Hook S) : recog (pair H) (hpair H) = H := jpair (hrec (pair H) (hpair H))
+  have hs (H G : Hook S) :
+      (pair H ≤ pair G ∧ ¬ ∃ q ∈ Q, pair H ≤ q ∧ q ≤ pair G) ↔
+        G.birth ∈ H.support ∧ H.death ≤ G.death := by
+    constructor
+    · intro h
+      exact ⟨⟨WithTop.coe_le_coe.mp h.1.1, (hookAlgebra_point_survives h.1).mp h.2⟩, h.1.2⟩
+    · intro h
+      have he : pair H ≤ pair G := ⟨WithTop.coe_le_coe.mpr h.1.1, h.2⟩
+      exact ⟨he, (hookAlgebra_point_survives he).mpr h.1.2⟩
+  let c {G H : Hook S} : (X G ⟶ X H) →ₗ[k] k := {
+    toFun f := ((f.app G.birth).hom (hookAlgebra_unit G).choose : H.convexSupport.value k G.birth).val
+    map_add' _ _ := rfl
+    map_smul' _ _ := rfl }
+  have hc_inj {G H : Hook S} (f g : X G ⟶ X H) (h : c f = c g) : f = g := by
+    apply NatTrans.ext
+    funext a
+    apply ModuleCat.hom_ext
+    apply LinearMap.ext
+    intro t
+    apply Subtype.ext
+    exact ((hookAlgebra_eval G H f (a := a) t).trans
+      (congrArg (fun r : k => if a ∈ H.support then (t : G.convexSupport.value k a).val * r else 0) h)).trans
+      (hookAlgebra_eval G H g (a := a) t).symm
+  let D (f : End B) (a b : HookPos S) : k :=
+    if ha : a ∉ Q then if hb : b ∉ Q then c (biproduct.components f.asHom (recog b hb) (recog a ha))
+      else 0 else 0
+  have hD (f : End B) (H G : Hook S) : D f (pair H) (pair G) =
+      c (biproduct.components f.asHom G H) := by
+    simp only [D, dite_eq_left (hpair H), dite_eq_left (hpair G)]
+    exact congrArg₂ (fun J K : Hook S => c (biproduct.components f.asHom J K)) (hround G) (hround H)
+  let A (f : End B) : IncidenceAlgebra k (HookPos S) := ⟨D f, fun {a b} h => by
+    by_cases ha : a ∉ Q
+    · by_cases hb : b ∉ Q
+      · rw [← hrec a ha, ← hrec b hb] at h ⊢
+        rw [hD]
+        apply hookAlgebra_coeff_zero
+        exact fun hh => h ((hs _ _).mpr hh).1
+      · simp [D, ha, hb]
+    · simp [D, ha]⟩
+  have a_pair (f : End B) (H G : Hook S) : A f (pair H) (pair G) =
+      c (biproduct.components f.asHom G H) := hD f H G
+  let R := (removedIdeal k (finiteSet Q)).ringCon.mk'
+  have eq_coord (x y : IncidenceAlgebra k (HookPos S)) : R x = R y ↔
+      ∀ (H G : Hook S), (pair H ≤ pair G ∧ ¬ ∃ q ∈ Q, pair H ≤ q ∧ q ≤ pair G) →
+        x (pair H) (pair G) = y (pair H) (pair G) := by
+    refine (hookAlgebra_quotient_eq Q x y).trans ⟨fun h H G hh => h _ _ hh.2, ?_⟩
+    intro h a b hh
+    by_cases hab : a ≤ b
+    · have ha : a ∉ Q := fun hq => hh ⟨a, hq, le_rfl, hab⟩
+      have hb : b ∉ Q := fun hq => hh ⟨b, hq, hab, le_rfl⟩
+      simpa only [hrec] using h (recog a ha) (recog b hb) (by simpa only [hrec] using And.intro hab hh)
+    · rw [IncidenceAlgebra.apply_eq_zero_of_not_le hab, IncidenceAlgebra.apply_eq_zero_of_not_le hab]
+  have a_add (f g : End B) : A (f + g) = A f + A g := by
+    ext a b hab
+    by_cases ha : a ∉ Q <;> by_cases hb : b ∉ Q
+    · change D (f + g) a b = D f a b + D g a b
+      simp only [D, dite_eq_left ha, dite_eq_left hb, biproduct.components,
+        show (f + g).asHom = f.asHom + g.asHom from rfl,
+        Preadditive.add_comp, Preadditive.comp_add, map_add]
+    · change D (f + g) a b = D f a b + D g a b
+      simp only [D, dite_eq_left ha, dite_eq_right hb, zero_add]
+    · change D (f + g) a b = D f a b + D g a b
+      simp only [D, dite_eq_right ha, zero_add]
+    · change D (f + g) a b = D f a b + D g a b
+      simp only [D, dite_eq_right ha, zero_add]
+  have a_smul (r : k) (f : End B) : A (r • f) = r • A f := by
+    ext a b hab
+    by_cases ha : a ∉ Q <;> by_cases hb : b ∉ Q
+    · change D (r • f) a b = r • D f a b
+      simp only [D, dite_eq_left ha, dite_eq_left hb, biproduct.components,
+        End.smul_asHom, Linear.smul_comp, Linear.comp_smul, map_smul]
+    · change D (r • f) a b = r • D f a b
+      simp only [D, dite_eq_left ha, dite_eq_right hb, smul_zero]
+    · change D (r • f) a b = r • D f a b
+      simp only [D, dite_eq_right ha, smul_zero]
+    · change D (r • f) a b = r • D f a b
+      simp only [D, dite_eq_right ha, smul_zero]
+  have a_one : R (A 1) = R 1 := by
+    apply (eq_coord _ _).mpr
+    intro H G _
+    rw [a_pair, IncidenceAlgebra.one_apply]
+    by_cases he : G = H
+    · subst G
+      rw [ite_eq_left rfl]
+      have h : biproduct.components (1 : End B).asHom H H = 𝟙 (X H) := by
+        change biproduct.ι X H ≫ 𝟙 B ≫ biproduct.π X H = _
+        rw [Category.id_comp]
+        exact biproduct.ι_π_self X H
+      exact congrArg c h |>.trans (hookAlgebra_unit (k := k) H).choose_spec
+    · have hn : pair H ≠ pair G := fun e => he (jpair e.symm)
+      rw [ite_eq_right hn]
+      have h : biproduct.components (1 : End B).asHom G H = 0 := by
+        change biproduct.ι X G ≫ 𝟙 B ≫ biproduct.π X H = _
+        rw [Category.id_comp]
+        exact biproduct.ι_π_ne X he
+      rw [h, map_zero]
+  have a_mul (f g : End B) : R (A (f * g)) = R (A f * A g) := by
+    apply (eq_coord _ _).mpr
+    intro H G h
+    rw [a_pair, hookAlgebra_mul_sum]
+    have he : biproduct.components (f * g).asHom G H =
+        ∑ J : Hook S, biproduct.components g.asHom G J ≫ biproduct.components f.asHom J H := by
+      let u := biproduct.ι X G ≫ g.asHom
+      let v := f.asHom ≫ biproduct.π X H
+      have hU : biproduct.lift (fun J => u ≫ biproduct.π X J) = u := by
+        apply biproduct.hom_ext
+        exact biproduct.lift_π _
+      have hV : biproduct.desc (fun J => biproduct.ι X J ≫ v) = v := by
+        apply biproduct.hom_ext'
+        exact biproduct.ι_desc _
+      have hh := biproduct.lift_desc (g := fun J => u ≫ biproduct.π X J)
+        (h := fun J => biproduct.ι X J ≫ v)
+      rw [hU, hV] at hh
+      simpa only [biproduct.components, End.mul_asHom, Category.assoc, u, v] using hh
+    rw [he, map_sum]
+    let F (q : HookPos S) := A f (pair H) q * A g q (pair G)
+    have hF (q : HookPos S) (hq : q ∈ Q) : F q = 0 := by
+      change D f (pair H) q * D g q (pair G) = 0
+      simp [D, hq]
+    have hsum : (∑ q : HookPos S, F q) = ∑ J : Hook S, F (pair J) := by
+      rw [← Finset.sum_image jpair.injOn]
+      symm
+      apply Finset.sum_subset (Finset.subset_univ _)
+      intro q _ hq
+      exact hF q ((hookAlgebra_point q).resolve_right fun ⟨J, hJ⟩ =>
+        hq (Finset.mem_image.mpr ⟨J, Finset.mem_univ _, hJ.symm⟩))
+    rw [hsum]
+    apply Finset.sum_congr rfl
+    intro J _
+    change c (biproduct.components g.asHom G J ≫ biproduct.components f.asHom J H) =
+      A f (pair H) (pair J) * A g (pair J) (pair G)
+    rw [a_pair, a_pair]
+    let v : X J ⟶ X H := biproduct.components f.asHom J H
+    let u : X G ⟶ X J := biproduct.components g.asHom G J
+    let t : J.convexSupport.value k G.birth := (u.app G.birth).hom (hookAlgebra_unit G).choose
+    change ((v.app G.birth).hom t : H.convexSupport.value k G.birth).val = c v * c u
+    exact ((hookAlgebra_eval J H v (a := G.birth) t).trans (ite_eq_left ((hs H G).mp h).1)).trans
+      (mul_comm (c u) (c v))
+  let α : End B →ₐ[k] IncidenceQuotient k (finiteSet Q) := {
+    toFun f := R (A f)
+    map_one' := a_one
+    map_mul' f g := (a_mul f g).trans (map_mul R _ _)
+    map_zero' := by
+      have h := a_smul (0 : k) (1 : End B)
+      simpa only [zero_smul, map_zero] using congrArg R h
+    map_add' f g := (congrArg R (a_add f g)).trans (map_add R _ _)
+    commutes' r := by
+      change R (A (algebraMap k (End B) r)) = R (algebraMap k (IncidenceAlgebra k (HookPos S)) r)
+      rw [Algebra.algebraMap_eq_smul_one (A := End B), a_smul,
+        Algebra.algebraMap_eq_smul_one (A := IncidenceAlgebra k (HookPos S)),
+        Algebra.smul_def, Algebra.smul_def, map_mul, map_mul, a_one] }
+  have hα : Function.Bijective α := by
+    constructor
+    · intro f g h
+      have he := (eq_coord (A f) (A g)).mp h
+      apply End.homEquiv.injective
+      apply biproduct.matrixEquiv.injective
+      funext G H
+      change biproduct.components f.asHom G H = biproduct.components g.asHom G H
+      apply hc_inj
+      by_cases hh : G.birth ∈ H.support ∧ H.death ≤ G.death
+      · simpa only [a_pair] using he H G ((hs H G).mpr hh)
+      · exact (hookAlgebra_coeff_zero G H _ hh).trans (hookAlgebra_coeff_zero G H _ hh).symm
+    · intro y
+      obtain ⟨z, rfl⟩ := (removedIdeal k (finiteSet Q)).ringCon.mk'_surjective y
+      have he (G H : Hook S) : ∃ f : X G ⟶ X H,
+          (G.birth ∈ H.support ∧ H.death ≤ G.death) → c f = z (pair H) (pair G) := by
+        by_cases h : G.birth ∈ H.support ∧ H.death ≤ G.death
+        · obtain ⟨f, hf⟩ := hookAlgebra_coeff_exists G H h.1 h.2 (z (pair H) (pair G))
+          exact ⟨f, fun _ => hf⟩
+        · exact ⟨0, fun hh => (h hh).elim⟩
+      choose f hf using he
+      refine ⟨End.homEquiv.symm (biproduct.matrix f), (eq_coord _ _).mpr ?_⟩
+      intro H G h
+      rw [a_pair]
+      change c (biproduct.components (biproduct.matrix f) G H) = z (pair H) (pair G)
+      rw [biproduct.matrix_components]
+      exact hf G H ((hs H G).mp h)
+  let e : hookSum S k ≅ B := (biproduct.isoCoproduct X).symm
+  let γ : End (hookSum S k) ≃ₐ[k] End B := {
+    toFun f := End.of (e.inv ≫ f.asHom ≫ e.hom)
+    invFun f := End.of (e.hom ≫ f.asHom ≫ e.inv)
+    left_inv f := End.homEquiv.injective (by simp [Category.assoc])
+    right_inv f := End.homEquiv.injective (by simp [Category.assoc])
+    map_mul' f g := End.homEquiv.injective (by simp [End.mul_asHom, Category.assoc])
+    map_add' f g := End.homEquiv.injective (by simp [Preadditive.comp_add, Preadditive.add_comp])
+    commutes' r := by
+      rw [Algebra.algebraMap_eq_smul_one (A := End (hookSum S k)), Algebra.algebraMap_eq_smul_one (A := End B)]
+      apply End.homEquiv.injective
+      change e.inv ≫ (r • 𝟙 (hookSum S k)) ≫ e.hom = r • 𝟙 B
+      rw [Linear.smul_comp, Linear.comp_smul, Category.id_comp, e.inv_hom_id] }
+  exact ⟨γ.trans (AlgEquiv.ofBijective α hα)⟩
 
 def intoWithTop (S : Type) [PartialOrder S] : S ⥤ WithTop S :=
   (show Monotone (fun x : S => (x : WithTop S)) from fun _ _ h => WithTop.coe_le_coe.mpr h).functor
@@ -122,19 +509,6 @@ private theorem addZeroTop_isZero {S : Type} [PartialOrder S] (M : PMod S k) :
   let e := (intoWithTop S).ranObjObjIsoLimit M ⊤
   let t := (isLimitEquivIsTerminalOfIsEmpty (ModuleCat k) (limit.cone F)) (limit.isLimit F)
   exact (isZero_zero (ModuleCat k)).of_iso (e ≪≫ t.uniqueUpToIso (isZero_zero _).isTerminal)
-
-private theorem supportMap_coe {S : Type} [Lattice S] (U : ConvexSupport S) {a b : S}
-    (f : a ⟶ b) (t : U.value k a) :
-    ((U.map (k := k) f).hom t : k) = if b ∈ U.set then (t : k) else 0 := by
-  by_cases hb : b ∈ U.set <;> simp [ConvexSupport.map, hb]
-
-private theorem supportValue_eq_zero {S : Type} [Lattice S] (U : ConvexSupport S) {a : S}
-    (ha : a ∉ U.set) (t : U.value k a) : t = 0 := by
-  apply Subtype.ext
-  change (t : k) = 0
-  have hx := t.property
-  simp only [ConvexSupport.value, ite_eq_right ha] at hx
-  exact (Submodule.mem_bot k).mp hx
 
 private theorem birth_le_of_death {S : Type} [Lattice S] (H : Hook S) {b : S}
     (hb : H.death = (b : WithTop S)) : H.birth ≤ b :=
@@ -823,6 +1197,21 @@ private theorem quotientRay_evaluation {P : Type} [Lattice P] (Q : Set P) (a : P
     rw [one_smul]
     exact congrArg (fun z => z.hom v) (M.map_id a)
 
+private theorem quotientRay_lift {P : Type} [Lattice P] (Q : Set P) {a : P} (ha : a ∉ Q)
+    {X Y : PMod P k} (hX : VanishesOn Q X) (hY : VanishesOn Q Y) (e : X ⟶ Y) [Epi e]
+    (f : (quotientRaySupport Q a).module k ⟶ Y) :
+    ∃ g : (quotientRaySupport Q a).module k ⟶ X, g ≫ e = f := by
+  obtain ⟨u, hu, hh⟩ := quotientRay_evaluation Q a ha hX
+  obtain ⟨v, hv, hi⟩ := quotientRay_evaluation Q a ha hY
+  have huv : u = v := Subtype.ext (hu.trans hv.symm)
+  have hg : Function.Surjective (e.app a).hom :=
+    (ModuleCat.epi_iff_surjective _).mp ((NatTrans.epi_iff_epi_app _).mp inferInstance a)
+  obtain ⟨x, hx⟩ := hg ((f.app a).hom u)
+  obtain ⟨g, he⟩ := hh.2 x
+  refine ⟨g, hi.1 ?_⟩
+  change (e.app a).hom ((g.app a).hom v) = (f.app a).hom v
+  exact huv ▸ (congrArg (e.app a).hom he).trans hx
+
 private theorem quotientRay_projective {P : Type} [Lattice P] (Q : Set P) {a : P} (ha : a ∉ Q) :
     (quotientExact Q).Projective ((quotientRaySupport Q a).module k) := by
   let A := quotientRaySupport Q a
@@ -830,16 +1219,8 @@ private theorem quotientRay_projective {P : Type} [Lattice P] (Q : Set P) {a : P
   · have hn : q ∉ A.set := fun ⟨h, hs⟩ => hs ⟨q, hq, h, le_rfl⟩
     exact ⟨fun x y => (supportValue_eq_zero A hn x).trans (supportValue_eq_zero A hn y).symm⟩
   · intro C hC f
-    obtain ⟨u, hu, hh⟩ := quotientRay_evaluation Q a ha hC.2.1.2
-    obtain ⟨v, hv, hi⟩ := quotientRay_evaluation Q a ha hC.2.2.1.2
-    have huv : u = v := Subtype.ext (hu.trans hv.symm)
-    have hg : Function.Surjective (C.g.app a).hom :=
-      (ModuleCat.epi_iff_surjective _).mp ((NatTrans.epi_iff_epi_app _).mp hC.2.2.2.epi_g a)
-    obtain ⟨x, hx⟩ := hg ((f.app a).hom u)
-    obtain ⟨g, he⟩ := hh.2 x
-    refine ⟨g, hi.1 ?_⟩
-    change (C.g.app a).hom ((g.app a).hom v) = (f.app a).hom v
-    exact huv ▸ (congrArg (C.g.app a).hom he).trans hx
+    let : Epi C.g := hC.2.2.2.epi_g
+    exact quotientRay_lift Q ha hC.2.1.2 hC.2.2.1.2 C.g f
 
 private theorem hookKernel_additive (S : Type) [Lattice S] : (hookKernelFunctor S k).Additive := by
   let F := (intoWithTop S).ran (H := ModuleCat k)
@@ -1340,6 +1721,324 @@ private theorem quotientDim_lower_rank_bound (S : Type) [Lattice S] [OrderBot S]
     finiteRelativeDim E N ≤ (((d + 1) + 1 : ℕ) : ℕ∞) := iInf_le_of_le _ (iInf_le _ ⟨W, hV⟩)
     _ = (d : ℕ∞) + 2 := by push_cast; rw [add_assoc, one_add_one_eq_two]
 
+private theorem quotient_abelian {P : Type} [Lattice P] [Fintype P] (Q : Set P) :
+    let V := VanishesOn (k := k) Q
+    Nonempty (Abelian V.FullSubcategory) ∧
+      PreservesFiniteLimits V.ι ∧ PreservesFiniteColimits V.ι := by
+  let Q' := finiteSet Q
+  let V := VanishesOn (k := k) Q
+  let W := VanishesOn (k := k) (Q' : Set P)
+  have hQ : (Q' : Set P) = Q := Set.Finite.coe_toFinset _
+  let : LocallyFiniteOrder P := Fintype.toLocallyFiniteOrder
+  obtain ⟨e, d, ⟨α⟩⟩ := quotient_diagram_equivalence (k := k) Q'
+  let R := ModuleCat.restrictScalars ((removedIdeal k Q').ringCon.mk'.op)
+  let v := W.ι
+  let F := e.functor ⋙ R
+  have hiso : v ≅ F ⋙ d.inverse := NatIso.ofComponents
+    (fun X => d.unitIso.app (v.obj X) ≪≫ d.inverse.mapIso (α.symm.app X)) (by
+      intro X Y f
+      change v.map f ≫ (d.unitIso.hom.app (v.obj Y) ≫ d.inverse.map (α.inv.app Y)) =
+        (d.unitIso.hom.app (v.obj X) ≫ d.inverse.map (α.inv.app X)) ≫ d.inverse.map (F.map f)
+      have h₁ : v.map f ≫ d.unitIso.hom.app (v.obj Y) =
+          d.unitIso.hom.app (v.obj X) ≫ d.inverse.map (d.functor.map (v.map f)) :=
+        d.unitIso.hom.naturality (v.map f)
+      have h₂ : d.functor.map (v.map f) ≫ α.inv.app Y = α.inv.app X ≫ F.map f := α.inv.naturality f
+      rw [← Category.assoc, h₁, Category.assoc, ← Functor.map_comp, h₂, Functor.map_comp, Category.assoc])
+  let : Preadditive W.FullSubcategory := Preadditive.ofFullyFaithful W.fullyFaithfulι
+  let : HasFiniteLimits W.FullSubcategory :=
+    ⟨fun _ _ _ => Adjunction.hasLimitsOfShape_of_equivalence e.functor⟩
+  have hA : Abelian W.FullSubcategory := abelianOfEquivalence e.functor
+  have hL : PreservesFiniteLimits v := preservesFiniteLimits_of_natIso hiso.symm
+  have hC : PreservesFiniteColimits v := preservesFiniteColimits_of_natIso hiso.symm
+  change Nonempty (Abelian V.FullSubcategory) ∧ PreservesFiniteLimits V.ι ∧ PreservesFiniteColimits V.ι
+  have hWV : W = V := congrArg (VanishesOn (k := k)) hQ
+  exact hWV ▸ (show Nonempty (Abelian W.FullSubcategory) ∧
+    PreservesFiniteLimits W.ι ∧ PreservesFiniteColimits W.ι from ⟨⟨hA⟩, hL, hC⟩)
+
+private theorem quotient_shortComplex {P : Type} [Lattice P] (Q : Set P)
+    [Abelian (VanishesOn (k := k) Q).FullSubcategory]
+    (C : ShortComplex (PMod P k))
+    (h₁ : VanishesOn Q C.X₁) (h₂ : VanishesOn Q C.X₂) (h₃ : VanishesOn Q C.X₃) :
+    let V := VanishesOn (k := k) Q
+    let _ : HasZeroMorphisms V.FullSubcategory :=
+      @Preadditive.preadditiveHasZeroMorphisms _ _ (@Abelian.toPreadditive _ _ ‹Abelian V.FullSubcategory›)
+    ∃ D : ShortComplex V.FullSubcategory,
+      D.X₁ = ⟨C.X₁, h₁⟩ ∧ D.X₂ = ⟨C.X₂, h₂⟩ ∧ D.X₃ = ⟨C.X₃, h₃⟩ ∧ D.map V.ι = C := by
+  let V := VanishesOn (k := k) Q
+  let _ : Preadditive V.FullSubcategory := @Abelian.toPreadditive _ _ ‹Abelian V.FullSubcategory›
+  let _ : HasZeroMorphisms V.FullSubcategory := Preadditive.preadditiveHasZeroMorphisms
+  let f : (⟨C.X₁, h₁⟩ : V.FullSubcategory) ⟶ ⟨C.X₂, h₂⟩ := V.homMk C.f
+  let g : (⟨C.X₂, h₂⟩ : V.FullSubcategory) ⟶ ⟨C.X₃, h₃⟩ := V.homMk C.g
+  have z : f ≫ g = 0 := V.ι.map_injective (by
+    rw [V.ι.map_comp, V.ι.map_zero]
+    exact C.zero)
+  cases C
+  exact ⟨ShortComplex.mk f g z, rfl, rfl, rfl, rfl⟩
+
+private theorem quotient_abelian_projective {P : Type} [Lattice P] [Fintype P] (Q : Set P)
+    [Abelian (VanishesOn (k := k) Q).FullSubcategory]
+    [PreservesFiniteColimits (VanishesOn (k := k) Q).ι]
+    {M : (VanishesOn (k := k) Q).FullSubcategory} (hM : PFD M.obj) :
+    (quotientExact Q).Projective M.obj ↔ CategoryTheory.Projective M := by
+  let V := VanishesOn (k := k) Q
+  constructor
+  · intro h
+    obtain ⟨I, _, a, ha, q, s, hs⟩ := quotientRay_retract Q h
+    let G (i : I) := (quotientRaySupport Q (a i)).module k
+    refine ⟨?_⟩
+    intro X Y f e he
+    let : Epi (V.ι.map e) := inferInstance
+    have h (i : I) := quotientRay_lift Q (ha i) X.property Y.property (V.ι.map e)
+      (Sigma.ι G i ≫ q ≫ V.ι.map f)
+    choose g hg using h
+    refine ⟨V.homMk (s ≫ Sigma.desc g), V.ι.map_injective ?_⟩
+    have H : Sigma.desc g ≫ V.ι.map e = q ≫ V.ι.map f :=
+      Sigma.hom_ext _ _ fun i => by simpa only [Sigma.ι_comp_desc_assoc] using hg i
+    change (s ≫ Sigma.desc g) ≫ V.ι.map e = V.ι.map f
+    rw [Category.assoc, H, ← Category.assoc, hs, Category.id_comp]
+  · intro h
+    refine ⟨⟨hM, M.property⟩, ?_⟩
+    intro C hC f
+    let W₂ : V.FullSubcategory := ⟨C.X₂, hC.2.1.2⟩
+    let W₃ : V.FullSubcategory := ⟨C.X₃, hC.2.2.1.2⟩
+    let g : W₂ ⟶ W₃ := V.homMk C.g
+    let : Epi C.g := hC.2.2.2.epi_g
+    let : Epi g := V.ι.epi_of_epi_map (f := g) (show Epi (V.ι.map g) from ‹Epi C.g›)
+    obtain ⟨w, hw⟩ := h.factors (V.homMk f : M ⟶ W₃) g
+    exact ⟨w.hom, congrArg (fun v : M ⟶ W₃ => v.hom) hw⟩
+
+private theorem quotient_projective_length_zero {P : Type} [Lattice P] (Q : Set P)
+    {M : PMod P k} (hM : (quotientExact Q).Projective M) :
+    ∃ R : FiniteRelativeResolution (quotientExact Q) M, R.LengthLE 0 := by
+  let F : ℕ → PMod P k := fun j => match j with | 0 => M | j + 1 => 0
+  let f (j : ℕ) : F (j + 1) ⟶ F j := 0
+  let q (j : ℕ) : F j ⟶ F j := 𝟙 _
+  have z (j : ℕ) : f j ≫ q j = 0 := Category.comp_id _
+  have hZ (j : ℕ) : IsZero (F (j + 1)) := isZero_zero _
+  have h0 : QuotientObject Q (0 : PMod P k) := by
+    have h (p : P) : Subsingleton ((0 : PMod P k).obj p) := ModuleCat.isZero_iff_subsingleton.mp
+      ((Functor.isZero_iff (0 : PMod P k)).mp (isZero_zero _) p)
+    refine ⟨fun p => ?_, fun p _ => h p⟩
+    refine ⟨⟨∅, ?_⟩⟩
+    rw [Finset.coe_empty, Submodule.span_empty]
+    exact Subsingleton.elim _ _
+  have hF (j : ℕ) : (quotientExact Q).Projective (F j) := by
+    cases j with
+    | zero => exact hM
+    | succ j => exact ⟨h0, fun _ _ e => ⟨0, (hZ j).eq_of_src _ e⟩⟩
+  refine ⟨⟨F, F, Iso.refl _, f, q, z, ?_, hF⟩, ?_⟩
+  · intro j
+    let C := ShortComplex.mk (f j) (q j) (z j)
+    have hf : Mono C.f := (hZ j).mono _
+    have hg : IsIso C.g := inferInstanceAs (IsIso (𝟙 (F j)))
+    exact ⟨h0, (hF j).1, (hF j).1, ⟨(C.exact_iff_mono rfl).mpr inferInstance⟩⟩
+  · intro j hj
+    cases j with
+    | zero => omega
+    | succ j => exact hZ j
+
+private theorem rankDimension_witness {P : Type} [PartialOrder P] {E : ExactClass P k}
+    {M : PMod P k} {d : ℕ} (h : finiteRelativeDim E M ≤ (d : ℕ∞)) :
+    ∃ R : FiniteRelativeResolution E M, R.LengthLE d := by
+  by_contra hR
+  have hh : ((d + 1 : ℕ) : ℕ∞) ≤ finiteRelativeDim E M := by
+    apply le_iInf₂
+    intro u hu
+    obtain ⟨R, hR'⟩ := hu
+    have hdu : d < u := lt_of_not_ge fun hh => hR ⟨R, fun j hj => hR' j (hh.trans_lt hj)⟩
+    exact_mod_cast (Nat.succ_le_of_lt hdu)
+  have hn : d + 1 ≤ d := by exact_mod_cast hh.trans h
+  omega
+
+private theorem quotient_dimension_iff {P : Type} [Lattice P] [Fintype P] (Q : Set P)
+    [Abelian (VanishesOn (k := k) Q).FullSubcategory]
+    [PreservesFiniteColimits (VanishesOn (k := k) Q).ι]
+    {M : (VanishesOn (k := k) Q).FullSubcategory}
+    (R : FiniteRelativeResolution (quotientExact Q) M.obj) (d : ℕ) :
+    finiteRelativeDim (quotientExact Q) M.obj ≤ (d : ℕ∞) ↔ HasProjectiveDimensionLT M (d + 1) := by
+  let V := VanishesOn (k := k) Q
+  let _ : Preadditive V.FullSubcategory := @Abelian.toPreadditive _ _ ‹Abelian V.FullSubcategory›
+  let _ : HasZeroMorphisms V.FullSubcategory := Preadditive.preadditiveHasZeroMorphisms
+  have hShift (T : FiniteRelativeResolution (quotientExact Q) M.obj) :
+      let Y (j : ℕ) : V.FullSubcategory := ⟨T.syzygy j, (T.exact j).2.2.1.2⟩
+      ∀ j, ∃ C : ShortComplex V.FullSubcategory,
+        C.X₁ = Y (j + 1) ∧ C.X₃ = Y j ∧ CategoryTheory.Projective C.X₂ ∧ C.ShortExact := by
+    intro Y j
+    let D := ShortComplex.mk (T.inclusion j) (T.quotient j) (T.zero j)
+    have hD : (quotientExact Q) D := T.exact j
+    obtain ⟨C, h₁, h₂, h₃, hC⟩ := quotient_shortComplex Q D hD.1.2 hD.2.1.2 hD.2.2.1.2
+    refine ⟨C, h₁, h₃, ?_, ShortExact.reflects_shortExact_of_faithful V.ι (S := C)
+      (show (C.map V.ι).ShortExact from hC.symm ▸ hD.2.2.2)⟩
+    rw [h₂]
+    exact (quotient_abelian_projective Q hD.2.1.1).mp (T.projective j)
+  constructor
+  · intro hm
+    obtain ⟨T, hT⟩ := rankDimension_witness hm
+    let Y (j : ℕ) : V.FullSubcategory := ⟨T.syzygy j, (T.exact j).2.2.1.2⟩
+    let s : Y 0 ≅ M := V.ι.preimageIso T.start
+    have hY (l j : ℕ) (h : j + l = d + 1) : HasProjectiveDimensionLT (Y j) l := by
+      induction l generalizing j with
+      | zero =>
+        apply (hasProjectiveDimensionLT_zero_iff_isZero _).mpr
+        apply IsZero.of_full_of_faithful_of_isZero V.ι
+        let : Epi (T.quotient j) := (T.exact j).2.2.2.epi_g
+        exact IsZero.of_epi (T.quotient j) (hT j (by omega))
+      | succ l ih =>
+        obtain ⟨C, h₁, h₃, hp, he⟩ := hShift T j
+        let : CategoryTheory.Projective C.X₂ := hp
+        change C.X₁ = Y (j + 1) at h₁
+        change C.X₃ = Y j at h₃
+        have hL : HasProjectiveDimensionLT C.X₁ l := h₁.symm ▸ ih (j + 1) (by omega)
+        have hNext : HasProjectiveDimensionLT C.X₃ (l + 1) :=
+          he.hasProjectiveDimensionLT_X₃ l hL (hasProjectiveDimensionLT_of_ge C.X₂ 1 (l + 1) (by omega))
+        exact h₃ ▸ hNext
+    let : HasProjectiveDimensionLT (Y 0) (d + 1) := hY (d + 1) 0 (by omega)
+    exact hasProjectiveDimensionLT_of_iso s _
+  · intro hm
+    let Y (j : ℕ) : V.FullSubcategory := ⟨R.syzygy j, (R.exact j).2.2.1.2⟩
+    let s : Y 0 ≅ M := V.ι.preimageIso R.start
+    have hY (j l : ℕ) (h : j + l = d) : HasProjectiveDimensionLT (Y j) (l + 1) := by
+      induction j generalizing l with
+      | zero =>
+        obtain rfl : l = d := by omega
+        exact hasProjectiveDimensionLT_of_iso s.symm _
+      | succ j ih =>
+        obtain ⟨C, h₁, h₃, hp, he⟩ := hShift R j
+        let : CategoryTheory.Projective C.X₂ := hp
+        change C.X₁ = Y (j + 1) at h₁
+        change C.X₃ = Y j at h₃
+        have hh : HasProjectiveDimensionLT C.X₃ ((l + 1) + 1) := h₃.symm ▸ ih (l + 1) (by omega)
+        have hNext : HasProjectiveDimensionLT C.X₁ (l + 1) :=
+          he.hasProjectiveDimensionLT_X₁ (l + 1) (hasProjectiveDimensionLT_of_ge C.X₂ 1 (l + 1) (by omega)) hh
+        exact h₁ ▸ hNext
+    have hR (l j : ℕ) (h : j + l = d) :
+        ∃ T : FiniteRelativeResolution (quotientExact Q) (R.syzygy j), T.LengthLE l := by
+      induction l generalizing j with
+      | zero =>
+        have hp := projective_iff_hasProjectiveDimensionLT_one.mpr (hY j 0 h)
+        exact quotient_projective_length_zero Q
+          ((quotient_abelian_projective Q (M := Y j) (R.exact j).2.2.1.1).mpr hp)
+      | succ l ih =>
+        obtain ⟨U, hU⟩ := ih (j + 1) (by omega)
+        exact quotientPrepend Q (R.exact j) (R.projective j) U hU
+    obtain ⟨T, hT⟩ := hR d 0 (by omega)
+    let U : FiniteRelativeResolution (quotientExact Q) M.obj := ⟨T.term, T.syzygy,
+      T.start ≪≫ R.start, T.inclusion, T.quotient, T.zero, T.exact, T.projective⟩
+    exact iInf_le_of_le d (iInf_le _ ⟨U, hT⟩)
+
+private theorem rankDimension_pfd_of_epi {P : Type} [Lattice P] {M N : PMod P k}
+    (f : M ⟶ N) [Epi f] (hM : PFD M) : PFD N := by
+  intro a
+  have := hM a
+  exact Module.Finite.of_surjective (f.app a).hom
+    ((ModuleCat.epi_iff_surjective _).mp ((NatTrans.epi_iff_epi_app _).mp inferInstance a))
+
+set_option synthInstance.maxHeartbeats 200000 in
+set_option maxHeartbeats 4000000 in
+private theorem quotientDim_upper_rank_bound (S : Type) [Lattice S] [OrderBot S] [Fintype S] :
+    finiteRelativeGlobalDim (finiteRankExact (P := S) (k := k)) ≤ (2 * obstructionBound S - 2 : ℕ) := by
+  let Q := hookDiagonal S
+  let V := VanishesOn (k := k) Q
+  obtain ⟨⟨hA⟩, hL, hC⟩ := quotient_abelian (k := k) Q
+  let : Abelian V.FullSubcategory := hA
+  let _ : Preadditive V.FullSubcategory := @Abelian.toPreadditive _ _ ‹Abelian V.FullSubcategory›
+  let _ : HasZeroMorphisms V.FullSubcategory := Preadditive.preadditiveHasZeroMorphisms
+  let : PreservesFiniteLimits V.ι := hL
+  let : PreservesFiniteColimits V.ι := hC
+  let : OrderBot (HookPos S) := {
+    bot := ⟨(⊥, ⊥), show (⊥ : WithTop S) ≤ ⊥ from le_rfl⟩
+    bot_le _ := ⟨bot_le, bot_le⟩ }
+  let d := max 1 (obstructionBound S)
+  let m := 2 * d - 2
+  have hd : 1 ≤ d := le_max_left _ _
+  have hm : m = 2 * obstructionBound S - 2 := by dsimp [m, d]; omega
+  have hn : m + 3 = 2 * d + 1 := by dsimp only [m]; omega
+  have hglobal : quotientGlobalDim (k := k) Q ≤ (2 * d : ℕ) :=
+    (lemma5_7 (k := k) (Q := Q) (fun _ _ h h' => hookDiagonal_sup h h')).trans
+      ((proposition5_15 (P := HookPos S) (k := k)).trans (by
+        exact_mod_cast hookPos_obstructionBound S))
+  have hR (X : V.FullSubcategory) (hX : PFD X.obj) :
+      ∃ R : FiniteRelativeResolution (quotientExact Q) X.obj, R.LengthLE (2 * d) :=
+    rankDimension_witness ((le_iSup₂_of_le X.obj
+      (show (quotientExact Q).object X.obj from ⟨hX, X.property⟩) le_rfl).trans hglobal)
+  have hPD (X : V.FullSubcategory) (hX : PFD X.obj) (u : ℕ) :
+      finiteRelativeDim (quotientExact Q) X.obj ≤ (u : ℕ∞) ↔ HasProjectiveDimensionLT X (u + 1) :=
+    quotient_dimension_iff Q (hR X hX).choose u
+  rw [← hm]
+  refine iSup_le fun M => iSup_le fun hM => ?_
+  obtain ⟨_, I, Y, s, f, g, z, he, hi, _⟩ := lemma2_5_injective hM
+  let F := hookKernelFunctor S k
+  let : F.PreservesZeroMorphisms := hookKernel_preservesZero S
+  let C (j : ℕ) := ShortComplex.mk (f j) (g j) (z j)
+  let D (j : ℕ) := (C j).map F
+  have hD (j : ℕ) : (D j).Exact ∧ Mono (D j).f := by
+    let : Mono (C j).f := (he j).2.2.2.mono_f
+    exact hookKernel_leftExact (C j) (he j).1 (he j).2.1 (he j).2.2.2.exact
+  have hz : (D 0).f ≫ ((D 0).g ≫ (D 1).f) = 0 := by
+    rw [← Category.assoc, (D 0).zero, zero_comp]
+  let U := ShortComplex.mk (D 0).f ((D 0).g ≫ (D 1).f) hz
+  have hU : U.Exact := by
+    let : Mono (D 1).f := (hD 1).2
+    let α : D 0 ⟶ U := ⟨𝟙 _, 𝟙 _, (D 1).f, by
+      change 𝟙 _ ≫ (D 0).f = (D 0).f ≫ 𝟙 _
+      rw [Category.id_comp, Category.comp_id], by
+      change 𝟙 _ ≫ ((D 0).g ≫ (D 1).f) = (D 0).g ≫ (D 1).f
+      rw [Category.id_comp]⟩
+    exact (ShortComplex.exact_iff_of_epi_of_isIso_of_mono α).mp (hD 0).1
+  have hY : QuotientObject Q U.X₁ := hookKernel_quotientObject (he 0).1
+  have hI₀ : QuotientObject Q U.X₂ := hookKernel_quotientObject (hi 0).1
+  have hI₁ : QuotientObject Q U.X₃ := hookKernel_quotientObject (hi 1).1
+  obtain ⟨T, ht₁, ht₂, ht₃, ht⟩ := quotient_shortComplex Q U hY.2 hI₀.2 hI₁.2
+  have htExact : T.Exact := V.ι.reflects_exact_of_faithful T (ht.symm ▸ hU)
+  let : Mono T.f := V.ι.mono_of_mono_map (f := T.f)
+    (show Mono (T.map V.ι).f from ht.symm ▸ (show Mono U.f from (hD 0).2))
+  have hq : T.f ≫ Abelian.factorThruImage T.g = 0 := by
+    apply (cancel_mono (Abelian.image.ι T.g)).mp
+    rw [Category.assoc, Abelian.image.fac, T.zero, zero_comp]
+  let T₁ := ShortComplex.mk T.f (Abelian.factorThruImage T.g) hq
+  let T₂ : ShortComplex V.FullSubcategory := ShortComplex.mk (kernel.ι (cokernel.π T.g))
+    (cokernel.π T.g) (kernel.condition _)
+  have h₁ : T₁.ShortExact := by
+    let α : T₁ ⟶ T := ⟨𝟙 _, 𝟙 _, Abelian.image.ι T.g, by
+      change 𝟙 _ ≫ T.f = T.f ≫ 𝟙 _
+      rw [Category.id_comp, Category.comp_id], by
+      change 𝟙 _ ≫ T.g = Abelian.factorThruImage T.g ≫ Abelian.image.ι T.g
+      rw [Category.id_comp, Abelian.image.fac]⟩
+    exact ShortComplex.ShortExact.mk' ((ShortComplex.exact_iff_of_epi_of_isIso_of_mono α).mpr htExact)
+      (show Mono T.f from inferInstance) (show Epi (Abelian.factorThruImage T.g) from inferInstance)
+  have h₂ : T₂.ShortExact := ⟨ShortComplex.exact_kernel (cokernel.π T.g)⟩
+  have h_defect_pfd : PFD T₂.X₃.obj := by
+    let : Epi T₂.g := h₂.epi_g
+    have hI : PFD T.X₃.obj := by rw [ht₃]; exact hI₁.1
+    exact rankDimension_pfd_of_epi (V.ι.map T₂.g) hI
+  have h_defect : HasProjectiveDimensionLT T₂.X₃ (m + 3) := by
+    rw [hn]
+    exact (hPD _ h_defect_pfd _).mp ((le_iSup₂_of_le T₂.X₃.obj
+      (show (quotientExact Q).object T₂.X₃.obj from ⟨h_defect_pfd, T₂.X₃.property⟩) le_rfl).trans hglobal)
+  have h_inj (j : ℕ) : HasProjectiveDimensionLT (⟨F.obj (I j), (hookKernel_quotientObject (hi j).1).2⟩ : V.FullSubcategory)
+      (m + 1) := by
+    apply (hPD _ (hookKernel_quotientObject (hi j).1).1 _).mp
+    change finiteRelativeDim (quotientExact Q) (hookKernel (I j)) ≤ _
+    rw [← (lemma5_11 (hi j).1).2.2]
+    exact (proposition5_14 (hi j)).trans (by
+      have hd' : obstructionBound S ≤ d := le_max_right _ _
+      exact_mod_cast (show obstructionBound S - 1 ≤ m by dsimp only [m]; omega))
+  change T.X₁ = (⟨F.obj (Y 0), hY.2⟩ : V.FullSubcategory) at ht₁
+  change T.X₂ = (⟨F.obj (I 0), hI₀.2⟩ : V.FullSubcategory) at ht₂
+  change T.X₃ = (⟨F.obj (I 1), hI₁.2⟩ : V.FullSubcategory) at ht₃
+  have hI₂ : HasProjectiveDimensionLT T.X₃ (m + 1) := ht₃.symm ▸ h_inj 1
+  let : HasProjectiveDimensionLT T₂.X₂ (m + 1) := hI₂
+  have hImg : HasProjectiveDimensionLT T₁.X₃ (m + 2) :=
+    h₂.hasProjectiveDimensionLT_X₁ (m + 2) (hasProjectiveDimensionLT_of_ge T₂.X₂ (m + 1) (m + 2) (by omega)) h_defect
+  have hI₁' : HasProjectiveDimensionLT T.X₂ (m + 1) := ht₂.symm ▸ h_inj 0
+  have hMY : HasProjectiveDimensionLT T.X₁ (m + 1) := h₁.hasProjectiveDimensionLT_X₁ (m + 1) hI₁' hImg
+  let W : V.FullSubcategory := ⟨F.obj M, (hookKernel_quotientObject hM).2⟩
+  let e : T.X₁ ≅ W := V.ι.preimageIso (show T.X₁.obj ≅ F.obj M from ht₁.symm ▸ F.mapIso s)
+  let : HasProjectiveDimensionLT T.X₁ (m + 1) := hMY
+  have hW : HasProjectiveDimensionLT W (m + 1) := hasProjectiveDimensionLT_of_iso e _
+  rw [(lemma5_11 hM).2.2]
+  exact (hPD W (hookKernel_quotientObject hM).1 m).mpr hW
+
 /-- Theorem 5.16, pp. 20–21. **Gap (proof gap).** The coordinate `(a,0)` used in the
 printed argument need not be a comparable pair. The obstruction bound uses `(a,a)`
 when the first coordinate fails and `(0,b)` when the second coordinate fails. -/
@@ -1347,8 +2046,7 @@ theorem theorem5_16 (S : Type) [Lattice S] [OrderBot S] [Fintype S] :
     quotientGlobalDim (k := k) (hookDiagonal S) ≤
       finiteRelativeGlobalDim (finiteRankExact (P := S) (k := k)) + 2 ∧
     finiteRelativeGlobalDim (finiteRankExact (P := S) (k := k)) ≤ (2 * obstructionBound S - 2 : ℕ) := by
-  refine ⟨quotientDim_lower_rank_bound S, ?_⟩
-  sorry
+  exact ⟨quotientDim_lower_rank_bound S, quotientDim_upper_rank_bound S⟩
 
 private theorem grid_obstructionBound (m : Fin n → ℕ) [∀ i, NeZero (m i)] :
     obstructionBound ((i : Fin n) → Fin (m i)) ≤ n := by
