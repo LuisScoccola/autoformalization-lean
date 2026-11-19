@@ -1956,11 +1956,6 @@ theorem theorem7_2 {m : ℕ} (hm : 3 ≤ m) :
 
 abbrev NonnegativePlane := Fin 2 → ℝ≥0
 
-def finitelyPresentedOver (M : PMod P k) : Prop :=
-  ∃ (g r : ℕ) (a : Fin g → P) (b : Fin r → P)
-    (f : free k (Fin r) b ⟶ free k (Fin g) a) (p : free k (Fin g) a ⟶ M) (hz : f ≫ p = 0),
-    (ShortComplex.mk f p hz).Exact ∧ Epi p
-
 def fpLimitExact : ExactClass NonnegativePlane k :=
   ⟨finitelyPresentedOver, fun S => limitExact S ∧
     finitelyPresentedOver S.X₁ ∧ finitelyPresentedOver S.X₂ ∧ finitelyPresentedOver S.X₃⟩

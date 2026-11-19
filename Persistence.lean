@@ -1,4 +1,5 @@
 import Persistence.Basic
+import Persistence.FinitePresentation
 import Persistence.FreeCoefficients
 import Persistence.FreeMatching
 import Persistence.Interleaving

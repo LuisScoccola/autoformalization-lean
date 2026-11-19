@@ -199,3 +199,34 @@ name = "P2208_00300.theorem7_2"
 [[P2208_00300.main]]
 label = "Result G (Cor. 7.3, infinite limit dimension)"
 name = "P2208_00300.corollary7_3"
+
+[P2211_15306]
+title = "Multi-Parameter Persistence Modules are Generically Indecomposable"
+author = "Ulrich Bauer, Luis Scoccola"
+kind = "[arXiv:2211.15306](https://arxiv.org/abs/2211.15306v3)"
+year = 2022
+namespace = "P2211_15306"
+
+[[P2211_15306.main]]
+label = "Theorem A (density)"
+name = "P2211_15306.theoremA"
+
+[[P2211_15306.main]]
+label = "Theorem B (openness)"
+name = "P2211_15306.theoremB"
+
+[[P2211_15306.main]]
+label = "Corollary 1.1 (generic near-indecomposability)"
+name = "P2211_15306.corollary1_1"
+
+[[P2211_15306.main]]
+label = "Corollary 1.2 (structural stability)"
+name = "P2211_15306.corollary1_2"
+
+[[P2211_15306.main]]
+label = "Corollary 1.3 (closures of finite sums)"
+name = "P2211_15306.corollary1_3"
+
+[[P2211_15306.main]]
+label = "Corollary 1.4 (nowhere density)"
+name = "P2211_15306.corollary1_4"

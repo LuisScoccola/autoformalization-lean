@@ -1,4 +1,5 @@
 import P2208_00300.Rank
+import Persistence.FinitePresentation
 
 open CategoryTheory CategoryTheory.Limits P2112_11901 P2410_22242
 open scoped Classical ENat ZeroObject
@@ -8,8 +9,6 @@ noncomputable section
 namespace P2208_00300
 
 variable {P : Type} [PartialOrder P] {k : Type} [Field k]
-
-def PFD (M : PMod P k) : Prop := ∀ a, Module.Finite k (M.obj a)
 
 structure ConvexSupport (P : Type) [PartialOrder P] where
   set : Set P
