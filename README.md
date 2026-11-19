@@ -12,7 +12,7 @@ Lean formalizations of papers by Luis Scoccola.
 | [P2410_22242](P2410_22242/README.md) | Yuan Luo, Dmitriy Morozov, Luis Scoccola, *Computing Betti tables and minimal presentations of zero-dimensional persistent homology* ([arXiv:2410.22242](https://arxiv.org/abs/2410.22242), 2024) | 13,028 | 525/525 | 0 | 6/6 | 14 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
 | [P2112_11901](P2112_11901/README.md) | Steve Oudot, Luis Scoccola, *On the stability of multigraded Betti numbers and Hilbert functions* ([arXiv:2112.11901](https://arxiv.org/abs/2112.11901), 2021) | 9,672 | 394/398 | 2 | 7/7 | 9 (3 open) | `Classical.choice`, `Quot.sound`, `propext` |
 | [P2208_00300](P2208_00300/README.md) | Magnus Bakke Botnan, Steffen Oppermann, Steve Oudot, Luis Scoccola, *On the bottleneck stability of rank decompositions of multi-parameter persistence modules* ([arXiv:2208.00300](https://arxiv.org/abs/2208.00300v3), 2022) | 24,421 | 843/843 | 0 | 10/10 | 10 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
-| [P2211_15306](P2211_15306/README.md) | Ulrich Bauer, Luis Scoccola, *Multi-Parameter Persistence Modules are Generically Indecomposable* ([arXiv:2211.15306](https://arxiv.org/abs/2211.15306v3), 2022) | 961 | 1/84 | 82 | 0/6 | 2 (2 open) | `Classical.choice`, `Quot.sound`, `propext` |
+| [P2211_15306](P2211_15306/README.md) | Ulrich Bauer, Luis Scoccola, *Multi-Parameter Persistence Modules are Generically Indecomposable* ([arXiv:2211.15306](https://arxiv.org/abs/2211.15306v3), 2022) | 9,707 | 318/318 | 0 | 6/6 | 2 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
 
 <!-- END GENERATED: projects -->
 
