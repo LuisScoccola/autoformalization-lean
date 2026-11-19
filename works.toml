@@ -76,6 +76,17 @@ name = "P2411_19319.theorem4_6"
 label = "Theorem D (corrected)"
 name = "P2411_19319.theoremD"
 
+[Persistence]
+title = "Shared persistence library"
+author = "Autoformalization project"
+kind = "Lean library"
+year = 2026
+namespace = "P2410_22242"
+
+[[Persistence.main]]
+label = "Free-module lifting (2410.22242, Lemma 2.4)"
+name = "P2410_22242.lemma2_4"
+
 [P2410_22242]
 title = "Computing Betti tables and minimal presentations of zero-dimensional persistent homology"
 author = "Yuan Luo, Dmitriy Morozov, Luis Scoccola"
