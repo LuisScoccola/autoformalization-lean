@@ -12,6 +12,8 @@ Lean formalizations of papers by Luis Scoccola.
 
 <!-- END GENERATED: projects -->
 
+The sorry-free theorem count checks dependencies within each library. Headline proof status also checks dependencies outside the library.
+
 ## Verify formalization status
 
 ```sh

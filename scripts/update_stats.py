@@ -333,9 +333,12 @@ def main_block(p: Project) -> str:
         else:
             leaves = set(i["sorry_leaves"])
             n = len(leaves)
-            status = ("open (contains `sorry`)" if m["name"] in leaves
-                      else "open" if i["sorry"] else "**proved**")
-            extra = set(i["axioms"]) - {"propext", "Classical.choice", "Quot.sound", "sorryAx"}
+            axioms = set(i["axioms"])
+            status = "**proved**"
+            if "sorryAx" in axioms:
+                status = ("open (contains `sorry`)" if m["name"] in leaves
+                          else "open" if leaves else "open (external `sorry`)")
+            extra = axioms - {"propext", "Classical.choice", "Quot.sound", "sorryAx"}
             if extra:
                 status += " (axioms: " + ", ".join(code(x) for x in sorted(extra)) + ")"
         rows.append(f"| {m.get('label', '')} | {code(short(m['name'], p))} | {n} | {status} |")
@@ -447,7 +450,7 @@ def index_row(p: Project) -> str:
     info = {x["name"]: x for x in (p.lean or {}).get("main", [])}
     mains = m.get("main", [])
     proved = sum(1 for x in mains if info.get(x["name"], {}).get("found")
-                 and not info[x["name"]]["sorry"])
+                 and "sorryAx" not in info[x["name"]]["axioms"])
     gaps = all_gaps(p)
     open_gaps = sum(1 for g in gaps if gap_status(g, p).startswith("open"))
     tot = sum(x["theorems"] for x in (p.lean or {}).get("modules", []))
