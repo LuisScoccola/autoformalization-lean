@@ -152,3 +152,50 @@ name = "P2112_11901.proposition6_11"
 [[P2112_11901.main]]
 label = "Theorem 8.4 (relative stability)"
 name = "P2112_11901.theorem8_4"
+
+[P2208_00300]
+title = "On the bottleneck stability of rank decompositions of multi-parameter persistence modules"
+author = "Magnus Bakke Botnan, Steffen Oppermann, Steve Oudot, Luis Scoccola"
+kind = "[arXiv:2208.00300](https://arxiv.org/abs/2208.00300v3)"
+year = 2022
+namespace = "P2208_00300"
+
+[[P2208_00300.main]]
+label = "Result A (Prop. 3.1, rectangle instability)"
+name = "P2208_00300.proposition3_1"
+
+[[P2208_00300.main]]
+label = "Result B (Thm. 6.1, signed bottleneck stability)"
+name = "P2208_00300.theorem6_1"
+
+[[P2208_00300.main]]
+label = "Result C (Prop. 4.3, hook matching)"
+name = "P2208_00300.proposition4_3"
+
+[[P2208_00300.main]]
+label = "Result D (Thm. 5.18, rank global dimension)"
+name = "P2208_00300.theorem5_18"
+
+[[P2208_00300.main]]
+label = "Result E (Prop. 5.28, size upper bound)"
+name = "P2208_00300.proposition5_28_upper"
+
+[[P2208_00300.main]]
+label = "Result E (Prop. 5.28, size lower bound)"
+name = "P2208_00300.proposition5_28_lower"
+
+[[P2208_00300.main]]
+label = "Result F (Prop. 6.7, universality comparison)"
+name = "P2208_00300.proposition6_7"
+
+[[P2208_00300.main]]
+label = "Result F (Prop. 6.8, triangle inequality collapse)"
+name = "P2208_00300.proposition6_8"
+
+[[P2208_00300.main]]
+label = "Result G (Thm. 7.2, finite-grid limit dimension)"
+name = "P2208_00300.theorem7_2"
+
+[[P2208_00300.main]]
+label = "Result G (Cor. 7.3, infinite limit dimension)"
+name = "P2208_00300.corollary7_3"

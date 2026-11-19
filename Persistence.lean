@@ -1,1 +1,7 @@
+import Persistence.Basic
+import Persistence.FreeCoefficients
+import Persistence.FreeMatching
+import Persistence.Interleaving
+import Persistence.Intervals
 import Persistence.Modules
+import Persistence.Relative
