@@ -4,19 +4,23 @@ Steve Oudot and Luis Scoccola. [arXiv:2112.11901](https://arxiv.org/abs/2112.119
 
 Build with `lake build P2112_11901`.
 
+The computational formalization covers the Hilbert inversion formulas, the bottleneck
+threshold test, and the Wasserstein assignment formula. It does not verify the algorithm
+runtime bounds in Section 7, including the cited Lesnick–Wright bigraded Betti algorithm.
+
 ## Main results
 
 <!-- BEGIN GENERATED: main -->
 
 | Result | Lean | Open `sorry` declarations | Status |
 |:---|:---|---:|:---|
-| Theorem 1.1 (signed bottleneck stability) | `theorem1_1` | 1 | open (contains `sorry`) |
-| Proposition 1.2 (persistent Schanuel for resolutions) | `proposition1_2` | 1 | open (contains `sorry`) |
-| Proposition 1.3 (universality) | `proposition1_3` | 1 | open (contains `sorry`) |
-| Proposition 1.4 (triangle inequality obstruction) | `proposition1_4` | 1 | open (contains `sorry`) |
-| Theorem 1.5 (signed 1-Wasserstein stability) | `theorem1_5` | 1 | open (contains `sorry`) |
-| Proposition 6.11 (Kantorovich norm) | `proposition6_11` | 1 | open (contains `sorry`) |
-| Theorem 8.4 (relative stability) | `theorem8_4` | 3 | open (contains `sorry`) |
+| Theorem 1.1 (signed bottleneck stability) | `theorem1_1` | 0 | **proved** |
+| Proposition 1.2 (persistent Schanuel for resolutions) | `proposition1_2` | 0 | **proved** |
+| Proposition 1.3 (universality) | `proposition1_3` | 0 | **proved** |
+| Proposition 1.4 (triangle inequality obstruction) | `proposition1_4` | 0 | **proved** |
+| Theorem 1.5 (signed 1-Wasserstein stability) | `theorem1_5` | 0 | **proved** |
+| Proposition 6.11 (Kantorovich norm) | `proposition6_11` | 0 | **proved** |
+| Theorem 8.4 (relative stability) | `theorem8_4` | 0 | **proved** |
 
 *Open `sorry` declarations* counts distinct declarations in this project that contain `sorry`
 and are reached through the result's statement or proof, including the result itself when it
@@ -31,13 +35,15 @@ contains `sorry`. A **proved** result uses only `propext`,
 
 | Severity | Where | Kind | Lean | Status | Note |
 |:---|:---|:---|:---|:---|:---|
-| high | Remark 7.4 | error | [`remark7_4_printed_sign_counterexample`](Algorithms.lean#L112) | open (`sorry`) | The printed kernel `(-1, 1)` reverses the correct sign in odd dimensions. The singleton grid with value one is a counterexample. |
-| high | — | error | [`hilbertBottleneck_not_t1`](BarcodeTopology.lean#L38) | open (`sorry`) | In one parameter the final Hilbert topology generated from bottleneck balls is not T1. Subdivision gives barcodes with Hilbert function of the ray born at zero that converge to the barcode of the ray born at two, even using balls as a subbasis. |
-| high | Corollary 8.3 | error | [`corollary8_3_one_parameter_counterexample`](CWApplications.lean#L83) | open (`sorry`) | One vertex born at zero or one refutes the printed bottleneck bound in dimension one. Results used: singular homology of the empty space and of a point, and the single-generator Betti barcode. |
-| high | — | error | [`powerCost_printed_factor_counterexample`](PowerCosts.lean#L53) | open (`sorry`) | The printed comparison lacks the coordinate factor `n^(1/p)`. Two opposite corners of the unit square refute it at `p = 1`. |
-| high | Lemma 6.7 | error | [`lemma6_7_full_vector_cut_counterexample`](PresentationDistance.lean#L75) | open (`sorry`) | Full label equality does not detect all coordinate crossings. The labels `(2t, 0)` and `(1, 1)` cross in their first coordinates. |
-| high | Corollary 8.3 | missing hypothesis | [`corollary8_3_bottleneck`](CWApplications.lean#L72) | open (`sorry`) | The printed bound requires `n ≥ 2`. Results used: Theorem 1.1 and the interleaving of sublevel inclusions. |
-| medium | Theorem 8.4 | proof gap | [`theorem8_4`](Relative.lean#L134) | open (`sorry`) | Shift-exactness need not preserve relative projectives. The proof transports the exact structure in the induction instead. Results used: relative persistent Schanuel, the relative version of Corollary 3.2, and the assumed stability of projective barcodes. |
+| high | Remark 7.4 | error | [`remark7_4_printed_sign_counterexample`](Algorithms.lean#L529) | formalized | The printed kernel `(-1, 1)` reverses the correct sign in odd dimensions. The singleton grid with value one is a counterexample. |
+| high | — | error | [`hilbertBottleneck_not_t1`](BarcodeTopology.lean#L301) | formalized | In one parameter the final Hilbert topology generated from bottleneck balls is not T1. Subdivision gives barcodes with Hilbert function of the ray born at zero that converge to the barcode of the ray born at two, even using balls as a subbasis. |
+| high | Corollary 8.3 | error | [`corollary8_3_one_parameter_counterexample`](CWApplications.lean#L699) | formalized | One vertex born at zero or one refutes the printed bottleneck bound in dimension one. Results used: singular homology of the empty space and of a point, and the single-generator Betti barcode. |
+| high | — | error | [`powerCost_printed_factor_counterexample`](PowerCosts.lean#L255) | formalized | The printed comparison lacks the coordinate factor `n^(1/p)`. Two opposite corners of the unit square refute it at `p = 1`. |
+| high | Lemma 6.7 | error | [`lemma6_7_full_vector_cut_counterexample`](PresentationDistance.lean#L181) | formalized | Full label equality does not detect all coordinate crossings. The labels `(2t, 0)` and `(1, 1)` cross in their first coordinates. |
+| high | Corollary 8.3 | missing hypothesis | [`corollary8_3_bottleneck`](CWApplications.lean#L523) | open (`sorry`) | The printed bound requires `n ≥ 2`. Results used: Theorem 1.1 and the interleaving of sublevel inclusions. |
+| medium | Corollary 8.3 | proof gap | [`sublevelHomology_finitelyPresented`](CWApplications.lean#L208) | open (`sorry`) | The formalization lacks the excision computation of relative homology for consecutive CW skeleta. Degree zero and reduction to pointwise finite dimension are proved. Results used: the finite cellular chain complexes and the grid of grades of the cells. |
+| medium | Corollary 8.3 | proof gap | [`cellular_presentation_stability`](CWApplications.lean#L476) | open (`sorry`) | The formalization lacks a cellular-to-singular comparison natural under sublevel inclusions and the across-degree count of row and column charges. Source: arXiv:2106.13589, Theorem 1.9(i), p=1. Results used: compatible cellular boundary matrices and the across-degree Betti stability of presentations. |
+| medium | Theorem 8.4 | proof gap | [`theorem8_4`](Relative.lean#L918) | formalized | Shift-exactness need not preserve relative projectives. The proof transports the exact structure in the induction instead. Results used: relative persistent Schanuel, the relative version of Corollary 3.2, and the assumed stability of projective barcodes. |
 
 *Severity*: **high** means the printed statement is false or needs an unstated assumption;
 **medium** means the statement is right but its proof is wrong, incomplete or missing;
@@ -60,32 +66,32 @@ _No changes recorded yet._
 
 | Prefix | File | Lines | Statements | Defs | Types | `sorry`s | Max statement DAG (statement) | Max proof DAG (proof) | Max proof dependency footprint | Theorems with `sorry` |
 |:---|:---|---:|---:|---:|---:|---:|:---|:---|:---|:---|
-|  | [Algorithms.lean](Algorithms.lean) | 120 | 9 | 12 | 0 | 8 | 183 (<code>proposition7_3</code>) | 257 (<code>proposition7_3</code>) | — | <code>gridCutoff_spec</code>, <code>gridMap_comp</code>, <code>gridMap_id</code>, <code>lemma7_2</code>, <code>proposition7_1</code>, <code>proposition7_3</code>, <code>remark7_4</code>, <code>remark7_4_printed_sign_counterexample</code> |
-|  | [BarcodeTopology.lean](BarcodeTopology.lean) | 57 | 4 | 7 | 0 | 4 | 79 (<code>signedHilbert_in_image</code>) | 151 (<code>signedHilbert_in_image</code>) | — | <code>hilbertBottleneck_not_t1</code>, <code>hilbertWasserstein_t2</code>, <code>hilbertWasserstein_topology_eq</code>, <code>signedHilbert_in_image</code> |
+|  | [Algorithms.lean](Algorithms.lean) | 540 | 19 | 12 | 0 | 0 | 219 (<code>gridMap_laws</code>) | 4,166 (<code>lemma7_2</code>) | [<code>lemma7_2</code>](Algorithms.lean#L148) | — |
+|  | [BarcodeTopology.lean](BarcodeTopology.lean) | 427 | 17 | 7 | 0 | 0 | 565 (<code>delay_betti._proof_1_8</code>) | 9,442 (<code>delay_betti</code>) | [<code>signedHilbert_betti</code>](BarcodeTopology.lean#L18) | — |
 |  | [Basic.lean](Basic.lean) | 135 | 6 | 29 | 3 | 0 | 1,030 (<code>AsymInterleaving.mk.inj</code>) | 2,197 (<code>AsymInterleaving.mk.injEq</code>) | — | — |
-|  | [Betti.lean](Betti.lean) | 115 | 12 | 5 | 0 | 8 | 299 (<code>minimalResolution_chainIso</code>) | 368 (<code>minimalResolution_chainIso</code>) | [<code>minimalResolution_rank_le</code>](Betti.lean#L45) | <code>alternatingSum_iso_freeBarcode</code>, <code>bettiBarcode_eq</code>, <code>finiteFree_of_finitelyPresented_projective</code>, <code>finiteResolution_terminal</code>, <code>free_isProjective_of_finite</code>, <code>layerBarcode_count_eq_betti</code>, <code>minimalResolution_chainIso</code>, <code>signedHilbert_resolutionBarcode</code> |
-|  | [Bottleneck.lean](Bottleneck.lean) | 33 | 3 | 0 | 0 | 3 | 135 (<code>theorem1_1</code>) | 200 (<code>theorem1_1</code>) | — | <code>freeBarcode_interleaved_of_bijection</code>, <code>remark3_3</code>, <code>theorem1_1</code> |
-|  | [CWApplications.lean](CWApplications.lean) | 104 | 7 | 7 | 0 | 6 | 317 (<code>corollary8_3_one_parameter_counterexample</code>) | 526 (<code>sublevelSpace._proof_11</code>) | [<code>cellSublevel_mono</code>](CWApplications.lean#L23) | <code>cellular_presentation_stability</code>, <code>corollary8_3_bottleneck</code>, <code>corollary8_3_one_parameter_counterexample</code>, <code>corollary8_3_wasserstein</code>, <code>sublevelHomology_finitelyPresented</code>, <code>sublevelHomology_interleaved</code> |
-|  | [Examples.lean](Examples.lean) | 60 | 5 | 4 | 0 | 4 | 235 (<code>example5_4</code>) | 388 (<code>rayQuotient._proof_1</code>) | [<code>diagonal_mul_mono</code>](Examples.lean#L28) | <code>example5_4</code>, <code>rayQuotient_betti</code>, <code>remark9_equal_betti_pos_distance</code>, <code>remark9_sharp_one</code> |
-|  | [FreeCoefficients.lean](FreeCoefficients.lean) | 32 | 2 | 0 | 1 | 2 | 840 (<code>FreeInterleavingCoefficients.mk.inj</code>) | 1,468 (<code>FreeInterleavingCoefficients.mk.injEq</code>) | — | <code>free_interleaving_coefficients</code>, <code>free_pointwiseFinite_iff</code> |
-|  | [FreeMatching.lean](FreeMatching.lean) | 42 | 3 | 1 | 0 | 3 | 175 (<code>free_interleaving_hall</code>) | 239 (<code>free_interleaving_hall</code>) | — | <code>free_interleaving_hall</code>, <code>free_one_matching</code>, <code>theorem2_2</code> |
-|  | [Hilbert.lean](Hilbert.lean) | 45 | 4 | 2 | 0 | 4 | 90 (<code>corollary6_3</code>) | 161 (<code>corollary6_3</code>) | — | <code>corollary6_3</code>, <code>lemma5_1</code>, <code>proposition5_2</code>, <code>reduced_eq_iff_signedHilbert_eq</code> |
-|  | [HilbertMetric.lean](HilbertMetric.lean) | 44 | 3 | 4 | 0 | 3 | 113 (<code>corollary8_2</code>) | 178 (<code>corollary8_2</code>) | — | <code>corollary8_2</code>, <code>hilbertDist_eq</code>, <code>hilbertDist_isExtendedMetric</code> |
-|  | [Interleaving.lean](Interleaving.lean) | 47 | 6 | 0 | 0 | 6 | 196 (<code>asymInterleaving_biproduct</code>) | 270 (<code>asymInterleaving_biproduct</code>) | — | <code>asymInterleaving_biproduct</code>, <code>asymInterleaving_shift</code>, <code>asymInterleaving_trans</code>, <code>interleaved_mono</code>, <code>interleaved_of_iso</code>, <code>interleavingDist_triangle</code> |
-|  | [Intervals.lean](Intervals.lean) | 73 | 3 | 9 | 1 | 3 | 238 (<code>intervalMap_comp</code>) | 433 (<code>GradeInterval.mk.injEq</code>) | — | <code>intervalBarcode_unique</code>, <code>intervalMap_comp</code>, <code>intervalMap_id</code> |
-|  | [OneParameter.lean](OneParameter.lean) | 56 | 3 | 5 | 1 | 3 | 87 (<code>oneParameter_interval_decomposition</code>) | 155 (<code>oneParameter_interval_decomposition</code>) | — | <code>HalfOpenBar.exists_interval</code>, <code>oneParameter_interval_decomposition</code>, <code>oneParameter_presentation_isometry</code> |
-|  | [PowerCosts.lean](PowerCosts.lean) | 93 | 6 | 6 | 0 | 6 | 292 (<code>powerCost_uniform_bound</code>) | 360 (<code>powerCost_uniform_bound</code>) | — | <code>interleavingDist_le_presentationDistPower</code>, <code>powerCost_le_bottleneck</code>, <code>powerCost_module_bound</code>, <code>powerCost_printed_factor_counterexample</code>, <code>powerCost_uniform_bound</code>, <code>signedWassersteinPower_triangle_iff</code> |
-|  | [PresentationDistance.lean](PresentationDistance.lean) | 123 | 7 | 13 | 2 | 6 | 168 (<code>Labels.column_supported</code>) | 246 (<code>Labels.column_supported</code>) | [<code>Labels.column_supported</code>](PresentationDistance.lean#L25) | <code>GridFunction.regrade_exact</code>, <code>lemma6_7</code>, <code>lemma6_7_full_vector_cut_counterexample</code>, <code>lemma6_9</code>, <code>presentationDist_eq_chain</code>, <code>presentationDist_isExtendedPseudodistance</code> |
-|  | [Relative.lean](Relative.lean) | 144 | 5 | 15 | 3 | 4 | 950 (<code>RelativeStructure.mk.injEq</code>) | 2,137 (<code>RelativeResolution.mk.injEq</code>) | [<code>shiftMap_comp_eq_zero</code>](Relative.lean#L29) | <code>relative_lemma3_1</code>, <code>relative_proposition1_2</code>, <code>relative_shift_structure</code>, <code>theorem8_4</code> |
-|  | [Schanuel.lean](Schanuel.lean) | 70 | 3 | 3 | 2 | 3 | 432 (<code>ProjectiveResolution.mk.injEq</code>) | 1,195 (<code>ProjectiveStep.mk.injEq</code>) | — | <code>corollary3_2</code>, <code>lemma3_1</code>, <code>proposition1_2</code> |
-|  | [Syzygy.lean](Syzygy.lean) | 53 | 4 | 2 | 2 | 4 | 137 (<code>RealGrid.Controls.constant</code>) | 173 (<code>grid_resolution_extends</code>) | — | <code>finitelyPresented_grid</code>, <code>grid_resolution_extends</code>, <code>minimalResolution_exists</code>, <code>theorem2_1</code> |
-|  | [SyzygyGrid.lean](SyzygyGrid.lean) | 33 | 3 | 3 | 0 | 1 | 117 (<code>grid_free_resolution</code>) | 193 (<code>grid_free_resolution</code>) | — | <code>grid_free_resolution</code> |
-|  | [Transport.lean](Transport.lean) | 53 | 5 | 5 | 0 | 3 | 70 (<code>proposition6_11</code>) | 142 (<code>proposition6_11</code>) | — | <code>proposition6_11</code>, <code>signedBarcodeMeasure_jordan</code>, <code>wasserstein_eq_transportCost</code> |
-|  | [Universality.lean](Universality.lean) | 64 | 3 | 6 | 0 | 3 | 186 (<code>example4_1</code>) | 251 (<code>example4_1</code>) | — | <code>example4_1</code>, <code>proposition1_3</code>, <code>proposition1_4</code> |
-|  | [WassersteinMatching.lean](WassersteinMatching.lean) | 81 | 10 | 3 | 0 | 9 | 133 (<code>wasserstein_eq_assignment</code>) | 205 (<code>wasserstein_eq_assignment</code>) | [<code>signedWasserstein_balanced</code>](WassersteinMatching.lean#L40) | <code>bottleneck_eq_edge_cost</code>, <code>bottleneck_le_iff_bijectionWithin</code>, <code>proposition6_2_pseudodistance</code>, <code>proposition6_2_reduce</code>, <code>proposition6_2_zero</code>, <code>signedBottleneck_eq_zero_iff</code>, <code>signedBottleneck_le_signedWasserstein</code>, <code>signedWasserstein_lt_top_iff</code>, <code>wasserstein_eq_assignment</code> |
-|  | [WassersteinStability.lean](WassersteinStability.lean) | 78 | 7 | 2 | 0 | 7 | 965 (<code>regrade_kernel_basis</code>) | 1,074 (<code>regrade_kernel_basis</code>) | — | <code>kernel_free_two</code>, <code>lemma6_10</code>, <code>regrade_kernel_basis</code>, <code>regrade_presents</code>, <code>theorem1_5</code>, <code>wasserstein_one_compatible</code>, <code>wasserstein_two_compatible</code> |
+|  | [Betti.lean](Betti.lean) | 390 | 20 | 5 | 0 | 0 | 520 (<code>isIso_of_minCover_lifts</code>) | 6,246 (<code>signedHilbert_resolutionBarcode</code>) | [<code>minimalResolution_rank_le</code>](Betti.lean#L57) | — |
+|  | [Bottleneck.lean](Bottleneck.lean) | 122 | 7 | 0 | 0 | 0 | 490 (<code>free_shift_indexMap</code>) | 2,871 (<code>freeBarcode_interleaved_of_bijection</code>) | [<code>betti_free_interleaved</code>](Bottleneck.lean#L66) | — |
+|  | [CWApplications.lean](CWApplications.lean) | 746 | 28 | 7 | 0 | 2 | 317 (<code>corollary8_3_one_parameter_counterexample</code>) | 15,055 (<code>cell_interpolation_bound</code>) | [<code>finitelyPresented_of_grid</code>](CWApplications.lean#L141) | <code>cellular_presentation_stability</code>, <code>sublevelHomology_finitelyPresented</code> |
+|  | [Examples.lean](Examples.lean) | 706 | 30 | 4 | 0 | 0 | 1,660 (<code>ray_round_trip</code>) | 11,474 (<code>family_exact</code>) | [<code>minCover_of_active</code>](Examples.lean#L95) | — |
+|  | [FreeCoefficients.lean](FreeCoefficients.lean) | 91 | 3 | 0 | 1 | 0 | 840 (<code>FreeInterleavingCoefficients.mk.inj</code>) | 4,022 (<code>exists_evaluatedCoefficients</code>) | [<code>free_pointwiseFinite_iff</code>](FreeCoefficients.lean#L20) | — |
+|  | [FreeMatching.lean](FreeMatching.lean) | 171 | 10 | 1 | 0 | 0 | 362 (<code>exists_column_ne_zero</code>) | 4,047 (<code>free_hall_of_radius</code>) | [<code>free_matching_of_radius</code>](FreeMatching.lean#L112) | — |
+|  | [Hilbert.lean](Hilbert.lean) | 148 | 6 | 2 | 0 | 0 | 129 (<code>reduced_eq_iff_signedHilbert_eq._proof_1_4</code>) | 3,603 (<code>reduced_eq_iff_signedHilbert_eq._proof_1_4</code>) | [<code>proposition5_2</code>](Hilbert.lean#L113) | — |
+|  | [HilbertMetric.lean](HilbertMetric.lean) | 61 | 5 | 4 | 0 | 0 | 113 (<code>corollary8_2</code>) | 604 (<code>hilbertDist_isExtendedMetric</code>) | [<code>hilbertPoint_representative_barcode</code>](HilbertMetric.lean#L27) | — |
+|  | [Interleaving.lean](Interleaving.lean) | 242 | 15 | 0 | 0 | 0 | 713 (<code>biproduct_round_trip</code>) | 2,774 (<code>biproduct_round_trip</code>) | [<code>asymInterleaving_biproduct</code>](Interleaving.lean#L186) | — |
+|  | [Intervals.lean](Intervals.lean) | 290 | 7 | 9 | 1 | 0 | 352 (<code>intervalMap_coe</code>) | 10,894 (<code>intervalMultiplicity_le</code>) | [<code>intervalMultiplicity_le</code>](Intervals.lean#L109) | — |
+|  | [OneParameter.lean](OneParameter.lean) | 1,624 | 51 | 5 | 1 | 0 | 466 (<code>relation_coeff</code>) | 14,256 (<code>diagonal_presents</code>) | [<code>bar_sums_iso_reindex</code>](OneParameter.lean#L1153) | — |
+|  | [PowerCosts.lean](PowerCosts.lean) | 533 | 25 | 6 | 0 | 0 | 943 (<code>power_free_desc</code>) | 8,501 (<code>power_presentation_interleaved</code>) | [<code>powerCost_module_bound</code>](PowerCosts.lean#L498) | — |
+|  | [PresentationDistance.lean](PresentationDistance.lean) | 459 | 17 | 13 | 2 | 0 | 174 (<code>lineComparison_endpoints</code>) | 8,357 (<code>lemma6_7</code>) | [<code>finiteRealInterpolation</code>](PresentationDistance.lean#L396) | — |
+|  | [Relative.lean](Relative.lean) | 948 | 45 | 15 | 3 | 0 | 1,186 (<code>relPullbacksInterleave</code>) | 15,652 (<code>relFreeSumIso</code>) | [<code>relUnshiftedInterleaved</code>](Relative.lean#L832) | — |
+|  | [Schanuel.lean](Schanuel.lean) | 592 | 30 | 3 | 2 | 0 | 1,186 (<code>pullbacks_interleave</code>) | 10,027 (<code>pullbacks_interleave</code>) | [<code>projective_biprod</code>](Schanuel.lean#L255) | — |
+|  | [Syzygy.lean](Syzygy.lean) | 344 | 13 | 2 | 2 | 0 | 765 (<code>exact_of_eval</code>) | 8,895 (<code>grid_resolution_extends</code>) | [<code>theorem2_1</code>](Syzygy.lean#L338) | — |
+|  | [SyzygyGrid.lean](SyzygyGrid.lean) | 598 | 15 | 3 | 0 | 0 | 992 (<code>grid_kernel_data</code>) | 17,212 (<code>grid_convex_cuts</code>) | [<code>grid_free_resolution</code>](SyzygyGrid.lean#L593) | — |
+|  | [Transport.lean](Transport.lean) | 416 | 23 | 5 | 0 | 0 | 269 (<code>lifted_cost_bound</code>) | 3,446 (<code>lifted_cost_bound</code>) | [<code>bistochastic_cost_bound</code>](Transport.lean#L224) | — |
+|  | [Universality.lean](Universality.lean) | 813 | 25 | 6 | 0 | 0 | 730 (<code>morphism_of_supported</code>) | 16,535 (<code>short_cokernel</code>) | [<code>proposition1_4</code>](Universality.lean#L788) | — |
+|  | [WassersteinMatching.lean](WassersteinMatching.lean) | 389 | 33 | 3 | 0 | 0 | 156 (<code>bottleneck_eq_iInf_sup</code>) | 3,603 (<code>crossed_eq_iff_reduce_eq._proof_1_4</code>) | [<code>finite_iInf_attained</code>](WassersteinMatching.lean#L21) | — |
+|  | [WassersteinStability.lean](WassersteinStability.lean) | 710 | 37 | 2 | 0 | 0 | 1,401 (<code>kernelFreeSmall._abel_1_3</code>) | 15,924 (<code>kernelFreeSmall</code>) | [<code>kernel_free_two</code>](WassersteinStability.lean#L273) | — |
 |  | [P2112_11901.lean](../P2112_11901.lean) | 24 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **1,779** | **123** | **143** | **15** | **103** | **1,030** (<code>AsymInterleaving.mk.inj</code>) | **2,197** (<code>AsymInterleaving.mk.injEq</code>) | | |
+| **Total / maximum** | | **11,519** | **487** | **143** | **15** | **2** | **1,660** (<code>ray_round_trip</code>) | **17,212** (<code>grid_convex_cuts</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.
