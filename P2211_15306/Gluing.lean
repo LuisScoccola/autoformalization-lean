@@ -1262,7 +1262,9 @@ theorem corollary3_7_counterexample :
       · have he : x = y := d.injective h
         subst y
         exact a.property
-      · simp [V, hy]
+      · change a.val ∈ (if d y = 0 ∨ d y = 1 then (⊤ : Submodule ℚ ℚ) else ⊥)
+        rw [if_pos (Or.inr hy)]
+        exact Submodule.mem_top
     · rw [show s t x y = 0 from if_neg h, zero_smul]
       exact (V y).zero_mem
   let sm (t : Bool) (x y : GridLattice 1) : ModuleCat.of ℚ (V x) ⟶ ModuleCat.of ℚ (V y) :=
@@ -1344,7 +1346,10 @@ theorem corollary3_7_counterexample :
     ext a
     change s false x y • a.val = 0
     simp [s, E, hx, hy, hne, show d x ≠ d y by omega]
-  let a : (X true).obj x := ⟨1, by simp [V, hx]⟩
+  let a : (X true).obj x := ⟨1, by
+    change (1 : ℚ) ∈ (if d x = 0 ∨ d x = 1 then (⊤ : Submodule ℚ ℚ) else ⊥)
+    rw [if_pos (Or.inl hx)]
+    exact Submodule.mem_top⟩
   have h := q.hom.naturality f
   rw [hmap, comp_zero] at h
   have hi : Function.Injective (q.hom.app y).hom :=
