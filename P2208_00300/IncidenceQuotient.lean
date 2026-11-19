@@ -23,9 +23,9 @@ section Incidence
 variable [LocallyFiniteOrder P]
 
 /-- Lemma 2.1, pp. 6 and 31–32. For a finite poset, diagrams of vector spaces are
-right modules over the incidence algebra. `ModuleCat` uses left modules. -/
+right modules over the incidence algebra. `ModuleCat` uses left modules in the same universe. -/
 theorem lemma2_1_finite [Finite P] :
-    ∃ e : PMod P k ≌ ModuleCat (IncidenceAlgebra k P)ᵐᵒᵖ, e.functor.Additive := by
+    ∃ e : PMod P k ≌ ModuleCat.{0} (IncidenceAlgebra k P)ᵐᵒᵖ, e.functor.Additive := by
   sorry
 
 def removedDiagonal (k : Type) [Field k] (Q : Finset P) : IncidenceAlgebra k P :=
@@ -217,10 +217,10 @@ def VanishesOn (Q : Set P) : ObjectProperty (PMod P k) :=
   fun M => ∀ q ∈ Q, Subsingleton (M.obj q)
 
 /-- Lemma 5.5, p. 17. Restriction of scalars identifies quotient modules with
-incidence diagrams that vanish at the removed vertices. -/
+incidence diagrams that vanish at the removed vertices, in the same module universe. -/
 theorem quotient_diagram_equivalence [Finite P] (Q : Finset P) :
-    ∃ e : (VanishesOn (k := k) (Q : Set P)).FullSubcategory ≌ ModuleCat (IncidenceQuotient k Q)ᵐᵒᵖ,
-      ∃ d : PMod P k ≌ ModuleCat (IncidenceAlgebra k P)ᵐᵒᵖ,
+    ∃ e : (VanishesOn (k := k) (Q : Set P)).FullSubcategory ≌ ModuleCat.{0} (IncidenceQuotient k Q)ᵐᵒᵖ,
+      ∃ d : PMod P k ≌ ModuleCat.{0} (IncidenceAlgebra k P)ᵐᵒᵖ,
         Nonempty (e.functor ⋙ ModuleCat.restrictScalars ((removedIdeal k Q).ringCon.mk'.op) ≅
           (VanishesOn (k := k) (Q : Set P)).ι ⋙ d.functor) := by
   sorry
