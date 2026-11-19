@@ -12,8 +12,11 @@ Lean formalizations of papers by Luis Scoccola.
 
 <!-- END GENERATED: projects -->
 
-```
+## Verify formalization status
+
+```sh
 lake exe cache get
-lake build
-python3 scripts/update_stats.py
+python3 scripts/update_stats.py --check
 ```
+
+The check builds and measures every registered work. To update the generated tables, run `python3 scripts/update_stats.py` without `--check`. See the [verification skill](skills/verify-formalization/SKILL.md).
