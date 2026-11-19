@@ -1377,6 +1377,317 @@ theorem lemma3_18 (hn : 1 ≤ n) (s : ℝ≥0) (hs : 0 < s) (i : Fin n) {A : PM 
 def lastAntennaAxis (n : ℕ) (hn : 0 < n) : Fin n :=
   if n % 2 = 0 then ⟨0, hn⟩ else ⟨n - 1, Nat.sub_lt hn (by decide)⟩
 
+private theorem tack_indecomp_idempotent {P : Type} [PartialOrder P] {M : PMod P k} (hM : Indecomposable M)
+    (e : M ⟶ M) (he : e ≫ e = e) : e = 0 ∨ e = 𝟙 M := by
+  let f := 𝟙 M - e
+  let i := kernel.ι f
+  let r := kernel.lift f e (by simp [f, Preadditive.comp_sub, he])
+  have hri : r ≫ i = e := kernel.lift_ι _ _ _
+  have hie : i ≫ e = i := by
+    have h := kernel.condition f
+    change i ≫ (𝟙 M - e) = 0 at h
+    exact (sub_eq_zero.mp (by simpa only [Preadditive.comp_sub, Category.comp_id] using h)).symm
+  have hir : i ≫ r = 𝟙 _ := by
+    apply (cancel_mono i).mp
+    simpa only [Category.assoc, Category.id_comp, hri] using hie
+  letI : IsSplitMono i := IsSplitMono.mk' ⟨r, hir⟩
+  have hb := isBilimitBinaryBiconeOfIsSplitMonoOfCokernel (cokernelIsCokernel i)
+  rcases hM.2 _ _ (biprod.uniqueUpToIso _ _ hb) with h | h
+  · left
+    rw [← hri]
+    have hr : r = 0 := h.eq_of_tgt _ _
+    simp [hr]
+  · right
+    haveI : Epi i := Preadditive.epi_of_isZero_cokernel i h
+    apply (cancel_epi i).mp
+    simpa only [Category.comp_id] using hie
+
+private theorem tack_onset_indecomp {P : Type} [PartialOrder P] {X : PMod P k}
+    (hX : Indecomposable X) {S : Set P} (hz : ∀ x, x ∉ S → IsZero (X.obj x)) :
+    Indecomposable (onSet X S) := by
+  refine ⟨fun h => hX.1 (Functor.isZero X (fun x => if hx : x ∈ S then h.obj ⟨x, hx⟩ else hz x hx)), ?_⟩
+  intro U V e
+  let E := onSet X S
+  change E ≅ U ⊞ V at e
+  let a : E ⟶ E := e.hom ≫ biprod.fst ≫ biprod.inl ≫ e.inv
+  have ha : a ≫ a = a := by simp [a, Category.assoc]
+  let F (x : P) : X.obj x ⟶ X.obj x := if hx : x ∈ S then a.app ⟨x, hx⟩ else 0
+  have hF (x : P) (hx : x ∈ S) : F x = a.app ⟨x, hx⟩ := dite_eq_left hx
+  let b : X ⟶ X := {
+    app := F
+    naturality := by
+      intro x y f
+      change X.map f ≫ F y = F x ≫ X.map f
+      by_cases hx : x ∈ S <;> by_cases hy : y ∈ S
+      · calc
+          _ = X.map f ≫ (show X.obj y ⟶ X.obj y from a.app ⟨y, hy⟩) := congrArg (X.map f ≫ ·) (hF y hy)
+          _ = (show X.obj x ⟶ X.obj x from a.app ⟨x, hx⟩) ≫ X.map f :=
+            a.naturality (homOfLE (show (⟨x, hx⟩ : S) ≤ ⟨y, hy⟩ from leOfHom f))
+          _ = _ := congrArg (· ≫ X.map f) (hF x hx).symm
+      · exact (hz y hy).eq_of_tgt _ _
+      · exact (hz x hx).eq_of_src _ _
+      · exact (hz x hx).eq_of_src _ _ }
+  have hb : b ≫ b = b := by
+    apply NatTrans.ext
+    funext x
+    change F x ≫ F x = F x
+    by_cases hx : x ∈ S
+    · let ax : X.obj x ⟶ X.obj x := a.app ⟨x, hx⟩
+      have h : F x = ax := hF x hx
+      rw [h]
+      exact congrArg (fun f : E ⟶ E => f.app ⟨x, hx⟩) ha
+    · exact (hz x hx).eq_of_src _ _
+  have hrest (x : S) : b.app x.val = a.app x := hF x.val x.property
+  rcases tack_indecomp_idempotent hX b hb with h | h
+  · left
+    have ha' : a = 0 := NatTrans.ext (funext fun x => (hrest x).symm.trans
+      (congrArg (fun f : X ⟶ X => f.app x.val) h))
+    apply (IsZero.iff_id_eq_zero U).mpr
+    have hc := congrArg (fun f : E ⟶ E => (biprod.inl : U ⟶ U ⊞ V) ≫ e.inv ≫ f ≫ e.hom ≫ biprod.fst) ha'
+    simpa [a, Category.assoc] using hc
+  · right
+    have ha' : a = 𝟙 E := NatTrans.ext (funext fun x => (hrest x).symm.trans
+      (congrArg (fun f : X ⟶ X => f.app x.val) h))
+    apply (IsZero.iff_id_eq_zero V).mpr
+    have hc := congrArg (fun f : E ⟶ E => (biprod.inr : V ⟶ U ⊞ V) ≫ e.inv ≫ f ≫ e.hom ≫ biprod.snd) ha'
+    simpa [a, Category.assoc] using hc.symm
+
+private theorem tack_zigzag_cover {P : Type} [PartialOrder P] (L : PMod P k) {S : Set P}
+    (hS : Indecomposable (onSet L S))
+    (hc : ∀ x : P, ∃ y : S, Relation.EqvGen
+      (fun u v : P => ∃ f : u ⟶ v, IsIso (L.map f)) x y.val) : Indecomposable L := by
+  refine ⟨fun hz => hS.1 (Functor.isZero _ (fun x => hz.obj x.val)), ?_⟩
+  have split (X Y : PMod P k) (e : L ≅ X ⊞ Y) : Nonempty (onSet L S ≅ onSet X S ⊞ onSet Y S) := by
+    let R := (Functor.whiskeringLeft S P (ModuleCat.{0} k)).obj (intoPoset S)
+    let : PreservesBinaryBiproduct X Y R := preservesBinaryBiproduct_of_preservesBinaryProduct R
+    exact ⟨R.mapIso e ≪≫ R.mapBiprod X Y⟩
+  have peel (X Y : PMod P k) (e : L ≅ X ⊞ Y) (hX : IsZero (onSet X S)) : IsZero X := by
+    let i : X ⟶ L := biprod.inl ≫ e.inv
+    let p : L ⟶ X := e.hom ≫ biprod.fst
+    have hi : i ≫ p = 𝟙 X := by simp [i, p]
+    have edge {u v : P} (f : u ⟶ v) (hf : IsIso (L.map f)) :
+        IsZero (X.obj u) ↔ IsZero (X.obj v) := by
+      letI := hf
+      have hu (x : P) : i.app x ≫ p.app x = 𝟙 (X.obj x) :=
+        congrArg (fun t : X ⟶ X => t.app x) hi
+      constructor <;> intro hz
+      · have hn : p.app v = 0 := (cancel_epi (L.map f)).mp (by
+          rw [p.naturality f, hz.eq_of_tgt (p.app u) 0, zero_comp, comp_zero])
+        exact (IsZero.iff_id_eq_zero _).mpr (by rw [← hu v, hn, comp_zero])
+      · have hn : i.app u = 0 := (cancel_mono (L.map f)).mp (by
+          rw [← i.naturality f, hz.eq_of_src (i.app v) 0, comp_zero, zero_comp])
+        exact (IsZero.iff_id_eq_zero _).mpr (by rw [← hu u, hn, zero_comp])
+    have along {u v : P} (h : Relation.EqvGen (fun u v : P => ∃ f : u ⟶ v, IsIso (L.map f)) u v) :
+        IsZero (X.obj u) ↔ IsZero (X.obj v) := by
+      induction h with
+      | rel _ _ h => obtain ⟨f, hf⟩ := h; exact edge f hf
+      | refl => rfl
+      | symm _ _ _ ih => exact ih.symm
+      | trans _ _ _ _ _ ih ih' => exact ih.trans ih'
+    apply Functor.isZero X
+    intro x
+    obtain ⟨y, hy⟩ := hc x
+    exact (along hy).mpr (hX.obj y)
+  intro X Y e
+  rcases hS.2 _ _ (split X Y e).some with hX | hY
+  · exact Or.inl (peel X Y e hX)
+  · exact Or.inr (peel Y X (e ≪≫ biprod.braiding X Y) hY)
+
+private theorem tack_legs_comparable {r t : GridLattice n}
+    (hm : ∀ i : Fin n, if i.val % 2 = 0 then t i < r i else r i < t i)
+    (leg : Fin n → GridLattice n → Prop)
+    (hl : ∀ i x, leg i x ↔ (∀ j, j < i → x j = t j) ∧
+      (∀ j, i < j → x j = r j) ∧ min (r i) (t i) ≤ x i ∧ x i ≤ max (r i) (t i))
+    {x y : GridLattice n} (hx : ∃ i, leg i x) (hy : ∃ i, leg i y) (hxy : x ≤ y ∨ y ≤ x) :
+    ∃ i, leg i x ∧ leg i y := by
+  have two {i j : Fin n} {u v : GridLattice n} (hij : i < j)
+      (hu : leg i u) (hv : leg j v) (h : u ≤ v ∨ v ≤ u) : ∃ a, leg a u ∧ leg a v := by
+    obtain ⟨hup, hus, hul, huu⟩ := (hl i u).mp hu
+    obtain ⟨hvp, hvs, hvl, hvu⟩ := (hl j v).mp hv
+    have hne (a : Fin n) : r a ≠ t a := by specialize hm a; split at hm <;> omega
+    have opp (a b : Fin n) (hab : a.val + 1 = b.val)
+        (ha : ¬ u a = v a) (hb : ¬ u b = v b)
+        (hau : min (r a) (t a) ≤ u a) (hav : v a ≤ max (r a) (t a))
+        (ha' : u a = r a ∨ v a = t a)
+        (hau' : u a ≤ max (r a) (t a)) (hav' : min (r a) (t a) ≤ v a)
+        (hbu : min (r b) (t b) ≤ u b) (hbv : v b ≤ max (r b) (t b))
+        (hb' : u b = r b ∨ v b = t b)
+        (hbu' : u b ≤ max (r b) (t b)) (hbv' : min (r b) (t b) ≤ v b) : False := by
+      have hma := hm a
+      have hmb := hm b
+      by_cases hp : a.val % 2 = 0
+      · have hq : b.val % 2 ≠ 0 := by omega
+        simp [hp, hq] at hma hmb
+        simp only [min_eq_right hma.le, max_eq_left hma.le] at hau hav hau' hav'
+        simp only [min_eq_left hmb.le, max_eq_right hmb.le] at hbu hbv hbu' hbv'
+        rcases h with hh | hh
+        · have hha : u a ≤ v a := hh a
+          rcases ha' with hh' | hh' <;> omega
+        · have hhb : v b ≤ u b := hh b
+          rcases hb' with hh' | hh' <;> omega
+      · have hq : b.val % 2 = 0 := by omega
+        simp [hp, hq] at hma hmb
+        simp only [min_eq_left hma.le, max_eq_right hma.le] at hau hav hau' hav'
+        simp only [min_eq_right hmb.le, max_eq_left hmb.le] at hbu hbv hbu' hbv'
+        rcases h with hh | hh
+        · have hhb : u b ≤ v b := hh b
+          rcases hb' with hh' | hh' <;> omega
+        · have hha : v a ≤ u a := hh a
+          rcases ha' with hh' | hh' <;> omega
+    have hbounds (a : Fin n) (w : ℤ) (hw : w = r a ∨ w = t a) :
+        min (r a) (t a) ≤ w ∧ w ≤ max (r a) (t a) := by
+      rcases hw with rfl | rfl
+      · exact ⟨min_le_left _ _, le_max_left _ _⟩
+      · exact ⟨min_le_right _ _, le_max_right _ _⟩
+    have ban (a b : Fin n) (ha : i ≤ a) (hb : b ≤ j) (hab : a.val + 1 = b.val)
+        (ha' : u a ≠ v a) (hb' : u b ≠ v b) : False := by
+      have hab' : a < b := by change a.val < b.val; omega
+      have ha'' := lt_of_lt_of_le hab' hb
+      have hb'' := lt_of_le_of_lt ha hab'
+      have huv := hus b hb''
+      have hvv := hvp a ha''
+      have hua : min (r a) (t a) ≤ u a ∧ u a ≤ max (r a) (t a) := by
+        rcases eq_or_lt_of_le ha with rfl | hlt
+        · exact ⟨hul, huu⟩
+        · exact hbounds _ _ (Or.inl (hus _ hlt))
+      have hvb : min (r b) (t b) ≤ v b ∧ v b ≤ max (r b) (t b) := by
+        rcases eq_or_lt_of_le hb with rfl | hlt
+        · exact ⟨hvl, hvu⟩
+        · exact hbounds _ _ (Or.inr (hvp _ hlt))
+      have hva := hbounds a _ (Or.inr hvv)
+      have hub := hbounds b _ (Or.inl huv)
+      exact opp a b hab ha' hb' hua.1 hva.2 (Or.inr hvv) hua.2 hva.1 hub.1 hvb.2
+        (Or.inl huv) hub.2 hvb.1
+    have hij' : i.val < j.val := hij
+    let a : Fin n := ⟨i.val + 1, by omega⟩
+    have hia : i < a := by change i.val < i.val + 1; omega
+    have hae : a ≤ j := by change i.val + 1 ≤ j.val; omega
+    have short : j.val ≤ i.val + 2 := by
+      by_contra! hz
+      let b : Fin n := ⟨i.val + 2, by omega⟩
+      have hab : a.val + 1 = b.val := by simp [a, b]
+      have hbj : b < j := hz
+      have hab' : a < b := by change i.val + 1 < i.val + 2; omega
+      apply ban a b hia.le hbj.le hab
+      · rw [hus a hia, hvp a (hab'.trans hbj)]; exact hne a
+      · rw [hus b (hia.trans hab'), hvp b hbj]; exact hne b
+    rcases eq_or_lt_of_le hae with hej | haj
+    · have hva : leg a v := hej ▸ hv
+      have hvpa : ∀ l, l < a → v l = t l := (hl a v).mp hva |>.1
+      have hvsa : ∀ l, a < l → v l = r l := (hl a v).mp hva |>.2.1
+      by_cases he : u i = t i
+      · refine ⟨a, (hl a u).mpr ⟨?_, ?_, ?_⟩, hva⟩
+        · intro l hla
+          have hli : l ≤ i := by change l.val ≤ i.val; change l.val < i.val + 1 at hla; omega
+          rcases eq_or_lt_of_le hli with rfl | hlt
+          · exact he
+          · exact hup l hlt
+        · exact fun l hlt => hus l (hia.trans hlt)
+        · exact hbounds _ _ (Or.inl (hus _ hia))
+      · have hv' : v a = r a := by
+          by_contra hh
+          apply ban i a le_rfl hae rfl
+          · simpa only [hvpa i hia] using he
+          · rw [hus a hia]; exact Ne.symm hh
+        refine ⟨i, hu, (hl i v).mpr ⟨fun l hlt => hvpa l (hlt.trans hia), ?_, ?_⟩⟩
+        · intro l hil
+          have hal : a ≤ l := by change i.val + 1 ≤ l.val; exact hil
+          rcases eq_or_lt_of_le hal with heq | hlt
+          · simpa only [← heq] using hv'
+          · exact hvsa l hlt
+        · exact hbounds _ _ (Or.inr (hvpa _ hia))
+    · have haj' : a.val + 1 = j.val := by change i.val + 1 < j.val at haj; change i.val + 2 = j.val; omega
+      have he : u i = t i := by
+        by_contra hh
+        apply ban i a le_rfl haj.le rfl
+        · simpa only [hvp i hij] using hh
+        · rw [hus a hia, hvp a haj]; exact hne a
+      have he' : v j = r j := by
+        by_contra hh
+        apply ban a j hia.le le_rfl haj'
+        · rw [hus a hia, hvp a haj]; exact hne a
+        · rw [hus j hij]; exact Ne.symm hh
+      refine ⟨a, (hl a u).mpr ⟨?_, fun l hlt => hus l (hia.trans hlt), hbounds _ _ (Or.inl (hus _ hia))⟩,
+        (hl a v).mpr ⟨fun l hlt => hvp l (hlt.trans haj), ?_, hbounds _ _ (Or.inr (hvp _ haj))⟩⟩
+      · intro l hla
+        have hli : l ≤ i := by change l.val ≤ i.val; change l.val < i.val + 1 at hla; omega
+        rcases eq_or_lt_of_le hli with rfl | hlt
+        · exact he
+        · exact hup l hlt
+      · intro l hal
+        have hjl : j ≤ l := by change j.val ≤ l.val; change a.val < l.val at hal; omega
+        rcases eq_or_lt_of_le hjl with rfl | hlt
+        · exact he'
+        · exact hvs l hlt
+  obtain ⟨i, hi⟩ := hx
+  obtain ⟨j, hj⟩ := hy
+  rcases lt_trichotomy i j with hij | rfl | hij
+  · exact two hij hi hj hxy
+  · exact ⟨i, hi, hj⟩
+  · obtain ⟨a, hya, hxa⟩ := two hij hj hi (hxy.elim Or.inr Or.inl)
+    exact ⟨a, hxa, hya⟩
+
+private theorem tack_leg_convex {r t : GridLattice n} (leg : Fin n → GridLattice n → Prop)
+    (hl : ∀ i x, leg i x ↔ (∀ j, j < i → x j = t j) ∧
+      (∀ j, i < j → x j = r j) ∧ min (r i) (t i) ≤ x i ∧ x i ≤ max (r i) (t i))
+    {i : Fin n} {x y z : GridLattice n} (hx : leg i x) (hz : leg i z) (hxy : x ≤ y) (hyz : y ≤ z) :
+    leg i y := by
+  obtain ⟨hxp, hxs, hxl, hxu⟩ := (hl i x).mp hx
+  obtain ⟨hzp, hzs, hzl, hzu⟩ := (hl i z).mp hz
+  refine (hl i y).mpr ⟨?_, ?_, hxl.trans (hxy i), (hyz i).trans hzu⟩
+  · intro j hj
+    exact le_antisymm ((hyz j).trans_eq (hzp j hj)) ((hxp j hj).symm.le.trans (hxy j))
+  · intro j hj
+    exact le_antisymm ((hyz j).trans_eq (hzs j hj)) ((hxs j hj).symm.le.trans (hxy j))
+
+private theorem tack_legs_connected {r t : GridLattice n}
+    (leg : Fin n → GridLattice n → Prop)
+    (hl : ∀ i x, leg i x ↔ (∀ j, j < i → x j = t j) ∧
+      (∀ j, i < j → x j = r j) ∧ min (r i) (t i) ≤ x i ∧ x i ≤ max (r i) (t i))
+    {R : GridLattice n → GridLattice n → Prop}
+    (hr : ∀ i x y, leg i x → leg i y → R x y) :
+    ∀ x, (∃ i, leg i x) → Relation.EqvGen R x r := by
+  let p (q : ℕ) : GridLattice n := fun j => if j.val < q then t j else r j
+  have hends (i : Fin n) : leg i (p i.val) ∧ leg i (p (i.val + 1)) := by
+    constructor <;> apply (hl i _).mpr
+    · refine ⟨fun j hj => ite_eq_left hj, fun j hj => ite_eq_right (not_lt_of_ge hj.le), ?_, ?_⟩
+      · simp [p]
+      · simp [p]
+    · refine ⟨fun j hj => ite_eq_left (by change j.val < i.val at hj; omega), ?_, ?_, ?_⟩
+      · intro j hj
+        exact ite_eq_right (by change i.val < j.val at hj; omega)
+      · simp [p]
+      · simp [p]
+  have hz : p 0 = r := by funext j; simp [p]
+  have hreach (m : ℕ) (h : m ≤ n) : Relation.EqvGen R (p m) r := by
+    induction m with
+    | zero => rw [hz]; exact .refl _
+    | succ m ih =>
+      let i : Fin n := ⟨m, by omega⟩
+      exact .trans _ _ _ (.rel _ _ (hr i _ _ (hends i).2 (hends i).1)) (ih (by omega))
+  rintro x ⟨i, hi⟩
+  exact .trans _ _ _ (.rel _ _ (hr i _ _ hi (hends i).1)) (hreach i.val i.isLt.le)
+
+private theorem tack_leg_order {r t : GridLattice n} (leg : Fin n → GridLattice n → Prop)
+    (hl : ∀ i x, leg i x ↔ (∀ j, j < i → x j = t j) ∧
+      (∀ j, i < j → x j = r j) ∧ min (r i) (t i) ≤ x i ∧ x i ≤ max (r i) (t i))
+    {i : Fin n} {x y : GridLattice n} (hx : leg i x) (hy : leg i y) : x ≤ y ∨ y ≤ x := by
+  obtain ⟨hxp, hxs, _, _⟩ := (hl i x).mp hx
+  obtain ⟨hyp, hys, _, _⟩ := (hl i y).mp hy
+  have he (j : Fin n) (hji : j ≠ i) : x j = y j := by
+    rcases lt_or_gt_of_ne hji with h | h
+    · exact (hxp j h).trans (hyp j h).symm
+    · exact (hxs j h).trans (hys j h).symm
+  rcases le_total (x i) (y i) with h | h
+  · exact Or.inl fun j => by
+      by_cases hj : j = i
+      · simpa [hj] using h
+      · exact (he j hj).le
+  · exact Or.inr fun j => by
+      by_cases hj : j = i
+      · simpa [hj] using h
+      · exact (he j hj).ge
+
 /-- Lemma 3.19, pp. 16–17. Alternating directions move an antenna to a prescribed grid point. -/
 theorem lemma3_19 (hn : 2 ≤ n) (hpos : 0 < n) (s : ℝ≥0) (hs : 0 < s)
     {A : PM n k} {r t : GridLattice n} (hA : Indecomposable A) (hfp : FinitelyPresented A)
@@ -1386,7 +1697,1051 @@ theorem lemma3_19 (hn : 2 ≤ n) (hpos : 0 < n) (s : ℝ≥0) (hs : 0 < s)
     ∃ A' : PM n k, Indecomposable A' ∧ FinitelyPresented A' ∧
       Antenna (regularGrid n s hs) A' (lastAntennaAxis n hpos) t ∧
       ∃ U, ThinSet s U ∧ AgreeOutside A A' U := by
-  sorry
+  let : SmallCategory (GridLattice n) := Preorder.smallCategory (GridLattice n)
+  let G := regularGrid n s hs
+  let X := restrict G A
+  let i₀ : Fin n := ⟨0, hpos⟩
+  let i₁ : Fin n := ⟨1, by omega⟩
+  let ℓ : Fin n := ⟨n - 1, Nat.sub_lt hpos (by decide)⟩
+  let K := ModuleCat.of k k
+  let leg (i : Fin n) (x : GridLattice n) : Prop :=
+    (∀ j, j < i → x j = t j) ∧ (∀ j, i < j → x j = r j) ∧
+      min (r i) (t i) ≤ x i ∧ x i ≤ max (r i) (t i)
+  let S : Set (GridLattice n) := {x | (∃ i, leg i x) ∧ x ≠ r}
+  let Y : PMod S k := (Functor.const S).obj K
+  have hl (i : Fin n) (x : GridLattice n) : leg i x ↔ _ := Iff.rfl
+  have hzeroIdx (i : Fin n) (hi : i ≠ i₀) : i₀ < i := by
+    change 0 < i.val
+    by_contra! h
+    apply hi
+    apply Fin.ext
+    change i.val = 0
+    omega
+  have ht₀ : t i₀ < r i₀ := by simpa [i₀] using hmove i₀
+  have ht₁ : r i₁ < t i₁ := by simpa [i₁] using hmove i₁
+  have hl0 (x : GridLattice n) : leg i₀ x ↔
+      (∀ j, j ≠ i₀ → x j = r j) ∧ t i₀ ≤ x i₀ ∧ x i₀ ≤ r i₀ := by
+    change ((∀ j, j < i₀ → _) ∧ (∀ j, i₀ < j → _) ∧ _ ∧ _) ↔ _
+    simp only [min_eq_right ht₀.le, max_eq_left ht₀.le]
+    constructor
+    · intro h
+      exact ⟨fun j hj => h.2.1 j (hzeroIdx j hj), h.2.2⟩
+    · intro h
+      refine ⟨?_, fun j hj => h.1 j hj.ne', h.2⟩
+      intro j hj
+      exact (Nat.not_lt_zero _ hj).elim
+  have hr0 : leg i₀ r := (hl0 r).mpr ⟨fun _ _ => rfl, ht₀.le, le_rfl⟩
+  have hr : r ∉ S := fun h => h.2 rfl
+  have hr_ne (i : Fin n) (hi : leg i r) : i = i₀ := by
+    by_contra he
+    exact ht₀.ne' (hi.1 _ (hzeroIdx _ he))
+  have hS0 (x : GridLattice n) (hx : x ∈ S) : t i₀ ≤ x i₀ ∧ x i₀ < r i₀ := by
+    obtain ⟨⟨i, hi⟩, hxr⟩ := hx
+    by_cases he : i = i₀
+    · subst i
+      obtain ⟨hf, hb, hc⟩ := (hl0 x).mp hi
+      refine ⟨hb, lt_of_le_of_ne hc ?_⟩
+      intro h
+      apply hxr
+      funext j
+      by_cases he : j = i₀
+      · simpa [he] using h
+      · exact hf _ he
+    · rw [hi.1 _ (hzeroIdx _ he)]
+      exact ⟨le_rfl, ht₀⟩
+  have hfirst {x : GridLattice n} (hx : x ∈ S) (hxr : x ≤ r) : leg i₀ x := by
+    obtain ⟨i, hxi, hri⟩ := tack_legs_comparable hmove leg hl hx.1 ⟨i₀, hr0⟩ (Or.inl hxr)
+    rwa [hr_ne i hri] at hxi
+  have hc {x y z : GridLattice n} (hx : x ∈ S) (hz : z ∈ S) (hxy : x ≤ y) (hyz : y ≤ z) : y ∈ S := by
+    obtain ⟨i, hxi, hzi⟩ := tack_legs_comparable hmove leg hl hx.1 hz.1 (Or.inl (hxy.trans hyz))
+    exact ⟨⟨i, tack_leg_convex leg hl hxi hzi hxy hyz⟩, fun he => (hS0 z hz).2.not_ge (he ▸ hyz i₀)⟩
+  have hSX (x : GridLattice n) (hx : x ∈ S) : IsZero (X.obj x) := by
+    by_cases h : x i₀ ≤ t i₀
+    · exact hzero x h
+    have hlt := (hS0 x hx).2
+    obtain ⟨⟨i, hi⟩, _⟩ := hx
+    have he : i = i₀ := by
+      by_contra he
+      exact h (hi.1 _ (hzeroIdx _ he)).le
+    subst i
+    let d := (r i₀ - x i₀).toNat
+    have hd' : (d : ℤ) = r i₀ - x i₀ := Int.toNat_of_nonneg (by omega)
+    have hd : 0 < d := by omega
+    have hx' : x = r - (d : ℤ) • gridAxis i₀ := by
+      funext j
+      change x j = r j - (d : ℤ) * gridAxis i₀ j
+      by_cases hej : j = i₀
+      · subst j
+        simp [gridAxis]
+        omega
+      · simp [gridAxis, hej, (hl0 x).mp hi |>.1 j hej]
+    rw [hx']
+    exact hattach.2.2.1 d hd
+  have horig {z : GridLattice n} (hrz : r ≤ z) (j : Fin n) (hj : j ≠ i₀) (h : r j < z j) :
+      X.map (homOfLE hrz) = 0 := by
+    have hle : r + gridAxis j ≤ z := by
+      intro l
+      change r l + (if l = j then 1 else 0) ≤ z l
+      by_cases hl' : l = j
+      · subst l
+        simp
+        omega
+      · simpa [hl'] using hrz l
+    rw [← homOfLE_comp (le_add_gridAxis r j) hle, X.map_comp]
+    have hh : X.map (homOfLE (le_add_gridAxis r j)) = 0 := hattach.2.2.2 j hj
+    rw [hh, zero_comp]
+  have witness {y : GridLattice n} (hy : ¬ y ≤ r)
+      (hy0 : y i₀ ≤ r i₀) : ∃ j : Fin n, j ≠ i₀ ∧ r j < y j := by
+    by_contra! hn'
+    apply hy
+    intro j
+    by_cases he : j = i₀
+    · simpa [he] using hy0
+    · exact hn' j he
+  have witnessExt {x y : GridLattice n} (hx : leg i₀ x) (hxy : x ≤ y) (hy : y ∉ S)
+      (hyr : ¬ r ≤ y) : ∃ j : Fin n, j ≠ i₀ ∧ r j < y j := by
+    by_contra! hn'
+    have hfix (j : Fin n) (hj : j ≠ i₀) : y j = r j :=
+      le_antisymm (hn' j hj) (((hl0 x).mp hx |>.1 j hj).ge.trans (hxy j))
+    have hy0 : y i₀ < r i₀ := by
+      by_contra! hn'
+      apply hyr
+      intro j
+      by_cases h : j = i₀
+      · simpa [h] using hn'
+      · exact (hfix j h).ge
+    exact hy ⟨⟨i₀, (hl0 y).mpr ⟨hfix, ((hl0 x).mp hx |>.2.1).trans (hxy _), hy0.le⟩⟩,
+      fun h => hy0.ne (congrFun h i₀)⟩
+  let eR : X.obj r ≅ K := hattach.2.1.some
+  let exit {x y : GridLattice n} (hx : x ∈ S) (_ : y ∉ S) (_ : x ≤ y) :
+      Y.obj ⟨x, hx⟩ ⟶ X.obj y :=
+    if h : r ≤ y then if x ≤ r then eR.inv ≫ X.map (homOfLE h) else 0 else 0
+  have hei {x y z : GridLattice n} (hx : x ∈ S) (hy : y ∈ S) (hz : z ∉ S)
+      (hxy : x ≤ y) (hyz : y ≤ z) :
+      Y.map (homOfLE (show (⟨x, hx⟩ : S) ≤ ⟨y, hy⟩ from hxy)) ≫ exit hy hz hyz =
+        exit hx hz (hxy.trans hyz) := by
+    change 𝟙 K ≫ exit hy hz hyz = exit hx hz (hxy.trans hyz)
+    rw [Category.id_comp]
+    by_cases hrz : r ≤ z
+    · by_cases hyr : y ≤ r
+      · simp [exit, hrz, hyr, hxy.trans hyr]
+      · by_cases hxr : x ≤ r
+        · obtain ⟨j, hj, hj'⟩ := witness hyr (hS0 y hy).2.le
+          simp [exit, hrz, hyr, hxr, horig hrz j hj (hj'.trans_le (hyz j))]
+        · simp [exit, hrz, hyr, hxr]
+    · simp [exit, hrz]
+  have hee {x y z : GridLattice n} (hx : x ∈ S) (hy : y ∉ S) (hz : z ∉ S)
+      (hxy : x ≤ y) (hyz : y ≤ z) :
+      exit hx hy hxy ≫ X.map (homOfLE hyz) = exit hx hz (hxy.trans hyz) := by
+    by_cases hxr : x ≤ r
+    · by_cases hry : r ≤ y
+      · simp only [exit, dite_eq_left hry, ite_eq_left hxr, dite_eq_left (hry.trans hyz), Category.assoc,
+          ← X.map_comp, homOfLE_comp]
+      · by_cases hrz : r ≤ z
+        · obtain ⟨j, hj, hj'⟩ := witnessExt (hfirst hx hxr) hxy hy hry
+          simp [exit, hxr, hry, hrz, horig hrz j hj (hj'.trans_le (hyz j))]
+        · simp [exit, hry, hrz]
+    · by_cases hry : r ≤ y <;> by_cases hrz : r ≤ z <;> simp [exit, hxr, hry, hrz]
+  obtain ⟨L, eI, eE, he⟩ := tack_splice X Y hc exit hei hee (by
+    intro x y z _ hy _ hxy hyz h
+    rw [← homOfLE_comp hxy hyz, X.map_comp, (hSX y hy).eq_of_tgt (X.map (homOfLE hxy)) 0, zero_comp])
+  let c : (extend G).obj X ⟶ A := (G.monotone.functor.lanAdjunction (ModuleCat.{0} k)).counit.app A
+  let eC : (extend G).obj X ≅ A := @asIso _ _ _ _ c (restrictExtend_iso hattach.1)
+  have hXX : Indecomposable X := by
+    let F := (regularFloor_mono (n := n) s).functor
+    have hFA : Nonempty (F ⋙ X ≅ A) :=
+      ⟨(tack_extend_floor_iso G (regularFloor_mono s) (regularFloor_le_iff s hs) X).some ≪≫ eC⟩
+    apply tack_monic_cover F X (tack_iso_indecomposable hFA.some.symm hA)
+    intro x
+    have h : F.obj (G x) = x := regularFloor_grid s hs x
+    exact ⟨G x, Or.inl ⟨eqToHom h.symm, inferInstance⟩⟩
+  have hE : Indecomposable (onSet L Sᶜ) := tack_iso_indecomposable eE.symm
+    (tack_onset_indecomp hXX (fun x hx => hSX x (by simpa using hx)))
+  let R (u v : GridLattice n) := ∃ f : u ⟶ v, IsIso (L.map f)
+  have hIsoI {x y : GridLattice n} (hx : x ∈ S) (hy : y ∈ S) (hxy : x ≤ y) :
+      IsIso (L.map (homOfLE hxy)) := by
+    let f : (⟨x, hx⟩ : S) ⟶ ⟨y, hy⟩ := homOfLE hxy
+    let ex : L.obj x ≅ K := eI.app ⟨x, hx⟩
+    let ey : L.obj y ≅ K := eI.app ⟨y, hy⟩
+    have h : L.map (homOfLE hxy) ≫ ey.hom = ex.hom ≫ 𝟙 K := eI.hom.naturality f
+    let : IsIso (L.map (homOfLE hxy) ≫ ey.hom) := by rw [h, Category.comp_id]; infer_instance
+    exact IsIso.of_isIso_comp_right _ ey.hom
+  have hIsoR {x : GridLattice n} (hx : x ∈ S) (hxr : x ≤ r) :
+      IsIso (L.map (homOfLE hxr)) := by
+    let ex : L.obj x ≅ K := eI.app ⟨x, hx⟩
+    let ey : L.obj r ≅ X.obj r := eE.app ⟨r, hr⟩
+    let exi : K ⟶ X.obj r := exit hx hr hxr
+    have h : L.map (homOfLE hxr) ≫ ey.hom = ex.hom ≫ exi := he hx hr hxr
+    have hh : exi = eR.inv := by simp [exi, exit, hxr]
+    let : IsIso (L.map (homOfLE hxr) ≫ ey.hom) := by rw [h, hh]; infer_instance
+    exact IsIso.of_isIso_comp_right _ ey.hom
+  have hL : Indecomposable L := by
+    apply tack_zigzag_cover L hE
+    have hedge (i : Fin n) (x y : GridLattice n) (hx : leg i x) (hy : leg i y) :
+        Relation.EqvGen R x y := by
+      have ordered {u v : GridLattice n} (hu : leg i u) (hv : leg i v) (huv : u ≤ v) : R u v := by
+        by_cases hur : u = r
+        · subst u
+          by_cases hvr : v = r
+          · subst v; exact ⟨𝟙 _, by rw [L.map_id]; infer_instance⟩
+          · exact ((hS0 v ⟨⟨i, hv⟩, hvr⟩).2.not_ge (huv i₀)).elim
+        · have huS : u ∈ S := ⟨⟨i, hu⟩, hur⟩
+          by_cases hvr : v = r
+          · subst v; exact ⟨homOfLE huv, hIsoR huS huv⟩
+          · exact ⟨homOfLE huv, hIsoI huS ⟨⟨i, hv⟩, hvr⟩ huv⟩
+      rcases tack_leg_order leg hl hx hy with h | h
+      · exact .rel _ _ (ordered hx hy h)
+      · exact .symm _ _ (.rel _ _ (ordered hy hx h))
+    have flatten {u v : GridLattice n} (h : Relation.EqvGen (Relation.EqvGen R) u v) :
+        Relation.EqvGen R u v := by
+      induction h with
+      | rel _ _ h => exact h
+      | refl => exact .refl _
+      | symm _ _ _ ih => exact .symm _ _ ih
+      | trans _ _ _ _ _ ih ih' => exact .trans _ _ _ ih ih'
+    intro x
+    by_cases hx : x ∈ S
+    · exact ⟨⟨r, hr⟩, flatten (tack_legs_connected leg hl hedge x hx.1)⟩
+    · exact ⟨⟨x, hx⟩, .refl _⟩
+  have hfin : S.Finite := by
+    apply (Set.finite_Icc (a := fun i => min (r i) (t i)) (b := fun i => max (r i) (t i))).subset
+    rintro x ⟨⟨i, hi⟩, _⟩
+    constructor <;> intro j
+    · rcases lt_trichotomy j i with h | rfl | h
+      · rw [hi.1 j h]; exact min_le_right _ _
+      · exact hi.2.2.1
+      · rw [hi.2.1 j h]; exact min_le_left _ _
+    · rcases lt_trichotomy j i with h | rfl | h
+      · rw [hi.1 j h]; exact le_max_right _ _
+      · exact hi.2.2.2
+      · rw [hi.2.1 j h]; exact le_max_left _ _
+  have hThin : ThinSet s (gridCellUnion s hs S) := by
+    convert lemma3_9 s hs S 1 ?_ using 1
+    · simp
+    · intro z hz hw
+      have hle : z ≤ z + (fun _ => (1 : ℤ)) := fun j => by change z j ≤ z j + 1; omega
+      obtain ⟨i, hi, hi'⟩ := tack_legs_comparable hmove leg hl hz.1 hw.1 (Or.inl hle)
+      obtain ⟨j, hj⟩ : ∃ j : Fin n, j ≠ i := by
+        by_cases h : i = i₀
+        · exact ⟨i₁, fun he => by have hh := congrArg Fin.val (he.trans h); contradiction⟩
+        · exact ⟨i₀, Ne.symm h⟩
+      have he : z j = (z + (fun _ => (1 : ℤ)) : GridLattice n) j := by
+        rcases lt_or_gt_of_ne hj with h | h
+        · exact (hi.1 j h).trans (hi'.1 j h).symm
+        · exact (hi.2.1 j h).trans (hi'.2.1 j h).symm
+      change z j = z j + 1 at he
+      omega
+  let A' := (extend G).obj L
+  have hAg : IsGridExtension G A' := ⟨L, ⟨Iso.refl _⟩⟩
+  have hA' : Indecomposable A' := tack_extend_indecomposable s hs hL
+  have hPFD : P2208_00300.PFD L := by
+    intro x
+    have lift {V W : ModuleCat.{0} k} (e : V ≅ W) [Module.Finite k W] : Module.Finite k V :=
+      Module.Finite.of_injective e.hom.hom ((ModuleCat.mono_iff_injective _).mp inferInstance)
+    by_cases hx : x ∈ S
+    · let e : L.obj x ≅ K := eI.app ⟨x, hx⟩
+      let : Module.Finite k K := inferInstanceAs (Module.Finite k k)
+      exact lift e
+    · let e : L.obj x ≅ X.obj x := eE.app ⟨x, hx⟩
+      let : Module.Finite k (X.obj x) := finitelyPresented_pfd hfp (G x)
+      exact lift e
+  have hAgree : AgreeOutside A A' (gridCellUnion s hs S) := by
+    obtain ⟨e⟩ := regularExtend_agree s hs S (X := X) (Y := L) ⟨eE.symm⟩
+    exact ⟨Functor.isoWhiskerLeft _ eC.symm ≪≫ e⟩
+  have hFP : FinitelyPresented A' := by
+    apply tack_finite_patch (by omega : 1 ≤ n) s hs hfin.toFinset hfp (tack_pfd_extend s hs hPFD) hAg
+    simpa using hAgree
+  have hℓ (j : Fin n) (hj : j ≠ ℓ) : j < ℓ := by
+    have hlt := j.isLt
+    have hne : j.val ≠ n - 1 := fun he => hj (Fin.ext he)
+    change j.val < n - 1
+    omega
+  have i0ℓ : i₀ ≠ ℓ := by
+    intro h
+    have hh := congrArg Fin.val h
+    change 0 = n - 1 at hh
+    omega
+  have hℓne : t ℓ ≠ r ℓ := by
+    have h := hmove ℓ
+    split at h <;> omega
+  have htleg : leg ℓ t := ⟨fun _ _ => rfl, fun j hj => False.elim (hj.not_ge ((le_of_lt (hℓ j hj.ne')))),
+    min_le_right _ _, le_max_right _ _⟩
+  have htS : t ∈ S := ⟨⟨ℓ, htleg⟩, fun h => ht₀.ne (congrFun h i₀)⟩
+  have htR : ¬ t ≤ r := fun h => ht₁.not_ge (h i₁)
+  have last_slice {x : GridLattice n} (hx : ∃ j, leg j x) (he : x ℓ ≠ r ℓ) : leg ℓ x := by
+    obtain ⟨j, hj⟩ := hx
+    by_cases hj' : j = ℓ
+    · simpa only [hj'] using hj
+    · exact (he (hj.2.1 _ (hℓ _ hj'))).elim
+  have hext (d : ℕ) (hd : 0 < d) :
+      let p := t - (d : ℤ) • gridAxis (lastAntennaAxis n hpos)
+      p ∉ S ∧ IsZero (X.obj p) := by
+    have hd' : (0 : ℤ) < d := by exact_mod_cast hd
+    dsimp only
+    unfold lastAntennaAxis
+    split
+    · let p := t - (d : ℤ) • gridAxis i₀
+      change p ∉ S ∧ IsZero (X.obj p)
+      have hpℓ : p ℓ = t ℓ := by simp [p, gridAxis, i0ℓ.symm]
+      have hp0 : p i₀ = t i₀ - d := by simp [p, gridAxis]
+      refine ⟨?_, hzero p (show p i₀ ≤ t i₀ by rw [hp0]; omega)⟩
+      intro hp
+      have hh := (last_slice hp.1 (hpℓ.trans_ne hℓne)).1 i₀ (hℓ _ i0ℓ)
+      rw [hp0] at hh
+      omega
+    · let p := t - (d : ℤ) • gridAxis ℓ
+      change p ∉ S ∧ IsZero (X.obj p)
+      rename_i hnodd
+      have hlEven : ℓ.val % 2 = 0 := by change (n - 1) % 2 = 0; omega
+      have ht' : t ℓ < r ℓ := by simpa only [hlEven, ite_eq_left] using hmove ℓ
+      have hpℓ : p ℓ = t ℓ - d := by simp [p, gridAxis]
+      have hp0 : p i₀ = t i₀ := by simp [p, gridAxis, i0ℓ]
+      refine ⟨?_, hzero p hp0.le⟩
+      intro hp
+      have he : p ℓ ≠ r ℓ := by rw [hpℓ]; omega
+      have hh := (last_slice hp.1 he).2.2.1
+      rw [min_eq_right ht'.le, hpℓ] at hh
+      omega
+  have hside (j : Fin n) (hj : j ≠ lastAntennaAxis n hpos) : t + gridAxis j ∉ S := by
+    let p := t + gridAxis j
+    change p ∉ S
+    intro hp
+    by_cases hj' : j = ℓ
+    · subst j
+      have hnEven : n % 2 = 0 := by
+        by_contra h
+        exact hj (by simp [lastAntennaAxis, h, ℓ])
+      have hlOdd : ℓ.val % 2 ≠ 0 := by change (n - 1) % 2 ≠ 0; omega
+      have ht' : r ℓ < t ℓ := by simpa [hlOdd] using hmove ℓ
+      have hpℓ : p ℓ = t ℓ + 1 := by simp [p, gridAxis]
+      have he : p ℓ ≠ r ℓ := by rw [hpℓ]; omega
+      have hh := (last_slice hp.1 he).2.2.2
+      rw [max_eq_right ht'.le, hpℓ] at hh
+      omega
+    · have hpℓ : p ℓ = t ℓ := by simp [p, gridAxis, Ne.symm hj']
+      have hh := (last_slice hp.1 (hpℓ.trans_ne hℓne)).1 j (hℓ _ hj')
+      have hpj : p j = t j + 1 := by simp [p, gridAxis]
+      rw [hpj] at hh
+      omega
+  let u : L ⟶ G.monotone.functor ⋙ A' := G.monotone.functor.lanUnit.app L
+  let : IsIso u := tack_grid_unit_iso G L
+  refine ⟨A', hA', hFP, ?_, gridCellUnion s hs S, hThin, hAgree⟩
+  refine ⟨hAg, ⟨((asIso u).app t).symm ≪≫ eI.app ⟨t, htS⟩⟩, ?_, ?_⟩
+  · intro d hd
+    obtain ⟨hp, hpZ⟩ := hext d hd
+    exact (hpZ.of_iso (eE.app ⟨_, hp⟩)).of_iso ((asIso u).app _).symm
+  · intro j hj
+    let z := t + gridAxis j
+    let f : t ⟶ z := homOfLE (le_add_gridAxis t j)
+    have hz : z ∉ S := hside j hj
+    have hLzero : L.map f = 0 := by
+      let ex : L.obj t ≅ K := eI.app ⟨t, htS⟩
+      let ey : L.obj z ≅ X.obj z := eE.app ⟨z, hz⟩
+      let exi : K ⟶ X.obj z := exit htS hz (le_add_gridAxis t j)
+      have h : L.map f ≫ ey.hom = ex.hom ≫ exi := he htS hz (le_add_gridAxis t j)
+      have hh : exi = 0 := by simp [exi, exit, htR]
+      exact (cancel_mono ey.hom).mp (by rw [h, hh, comp_zero, zero_comp])
+    apply (cancel_epi (u.app t)).mp
+    rw [comp_zero]
+    exact (u.naturality f).symm.trans (by rw [hLzero, zero_comp])
+
+private theorem tack_five_thin {i j : Fin n} {a b c : ℤ} (hbc : c < b)
+    (U : Set (GridLattice n))
+    (hU : ∀ x ∈ U, (x i ≤ a - 1 ∧ b ≤ x j ∧ x j ≤ b + 4) ∨
+      (a - 2 ≤ x i ∧ x i ≤ a - 1 ∧ c ≤ x j ∧ x j ≤ b - 1) ∨
+      (a - 2 ≤ x i ∧ c - 1 ≤ x j ∧ x j ≤ c)) :
+    ∀ x ∈ U, x + (fun _ => (5 : ℤ)) ∉ U := by
+  intro x hx hy
+  let y : GridLattice n := x + (fun _ => (5 : ℤ))
+  have hi : y i = x i + 5 := rfl
+  have hj : y j = x j + 5 := rfl
+  rcases hU x hx with h | h | h <;> rcases hU y hy with h' | h' | h' <;> omega
+
+private theorem tack_rail {i j : Fin n} (hij : i ≠ j) {a b : ℤ} {r : GridLattice n}
+    (ha : a < r i) (_hb : r j ≤ b) :
+    let _ : SmallCategory (GridLattice n) := Preorder.smallCategory (GridLattice n)
+    ∀ (X : PMod (GridLattice n) k) (hX : Indecomposable X)
+    (hline : Nonempty (X.obj r ≅ ModuleCat.of k k))
+    (hpred : ∀ d : ℕ, 0 < d → IsZero (X.obj (r - (d : ℤ) • gridAxis i)))
+    (hside : ∀ l : Fin n, l ≠ i → X.map (homOfLE (le_add_gridAxis r l)) = 0)
+    (hleft : ∀ x : GridLattice n, x i ≤ a → IsZero (X.obj x)),
+    let p := Function.update r i a
+    let q := Function.update p j b
+    let S : Set (GridLattice n) := (Set.Icc p r ∪ Set.Icc p q) \ {r}
+    let Y : PMod S k := (Functor.const S).obj (ModuleCat.of k k)
+    ∃ L : PMod (GridLattice n) k, Indecomposable L ∧ ∃ (eI : onSet L S ≅ Y)
+      (eE : onSet L Sᶜ ≅ onSet X Sᶜ),
+      ∀ {x y : GridLattice n} (hx : x ∈ S) (hy : y ∉ S) (hxy : x ≤ y),
+        L.map (homOfLE hxy) ≫ eE.hom.app ⟨y, hy⟩ = eI.hom.app ⟨x, hx⟩ ≫
+          (if h : r ≤ y then if x ≤ r then hline.some.inv ≫ X.map (homOfLE h) else 0 else 0) := by
+  dsimp only
+  let : SmallCategory (GridLattice n) := Preorder.smallCategory (GridLattice n)
+  intro X hX hline hpred hside hleft
+  let p := Function.update r i a
+  let q := Function.update p j b
+  let S : Set (GridLattice n) := (Set.Icc p r ∪ Set.Icc p q) \ {r}
+  let K := ModuleCat.of k k
+  let Y : PMod S k := (Functor.const S).obj K
+  have hp_i : p i = a := Function.update_self _ _ _
+  have hp_ne (l : Fin n) (hl : l ≠ i) : p l = r l := Function.update_of_ne hl _ _
+  have hq_i : q i = a := (Function.update_of_ne hij _ _).trans hp_i
+  have hpr : p ≤ r := fun l => by
+    by_cases h : l = i
+    · subst l; exact hp_i.le.trans ha.le
+    · exact (hp_ne l h).le
+  have hpS : p ∈ S := ⟨Or.inl ⟨le_rfl, hpr⟩, fun hp => ha.ne (hp_i.symm.trans (congrFun hp i))⟩
+  have hrS : r ∉ S := fun hr => hr.2 rfl
+  have hfloor {x : GridLattice n} (hx : x ∈ S) : p ≤ x := hx.1.elim And.left And.left
+  have hceil {x : GridLattice n} (hx : x ∈ S) : x i < r i := by
+    rcases hx.1 with hr | hq
+    · refine lt_of_le_of_ne (hr.2 i) ?_
+      intro h
+      apply hx.2
+      funext l
+      by_cases he : l = i
+      · simpa [he] using h
+      · exact le_antisymm (hr.2 l) ((hp_ne l he).ge.trans (hr.1 l))
+    · exact (hq.2 i).trans_lt (hq_i.le.trans_lt ha)
+  have hc {x y z : GridLattice n} (hx : x ∈ S) (hz : z ∈ S) (hxy : x ≤ y) (hyz : y ≤ z) : y ∈ S := by
+    refine ⟨?_, fun h => (hceil hz).not_ge (h ▸ hyz i)⟩
+    have hpy := (hfloor hx).trans hxy
+    exact hz.1.elim (fun hr => Or.inl ⟨hpy, hyz.trans hr.2⟩) (fun hq => Or.inr ⟨hpy, hyz.trans hq.2⟩)
+  have hSX (x : GridLattice n) (hx : x ∈ S) : IsZero (X.obj x) := by
+    rcases hx.1 with hr | hq
+    · let d := (r i - x i).toNat
+      have hlt := hceil hx
+      have hd' : (d : ℤ) = r i - x i := Int.toNat_of_nonneg (by omega)
+      have hd : 0 < d := by omega
+      have he : x = r - (d : ℤ) • gridAxis i := by
+        funext l
+        change x l = r l - (d : ℤ) * gridAxis i l
+        by_cases hl : l = i
+        · subst l; simp [gridAxis]; omega
+        · have hh : x l = r l := le_antisymm (hr.2 l) ((hp_ne l hl).ge.trans (hr.1 l))
+          simp [gridAxis, hl, hh]
+      rw [he]
+      exact hpred d hd
+    · exact hleft x ((hq.2 i).trans_eq hq_i)
+  have horig {z : GridLattice n} (hrz : r ≤ z) (l : Fin n) (hl : l ≠ i) (h : r l < z l) :
+      X.map (homOfLE hrz) = 0 := by
+    have hle : r + gridAxis l ≤ z := fun u => by
+      change r u + (if u = l then 1 else 0) ≤ z u
+      by_cases hu : u = l
+      · subst u; simp; omega
+      · simpa [hu] using hrz u
+    rw [← homOfLE_comp (le_add_gridAxis r l) hle, X.map_comp, hside l hl, zero_comp]
+  have witnessExt {y : GridLattice n} (hpy : p ≤ y) (hy : y ∉ S) (hyr : ¬ r ≤ y) :
+      ∃ l : Fin n, l ≠ i ∧ r l < y l := by
+    by_contra! hn
+    have hfix (l : Fin n) (hl : l ≠ i) : y l = r l :=
+      le_antisymm (hn l hl) ((hp_ne l hl).ge.trans (hpy l))
+    have hi : y i < r i := by
+      by_contra! hn'
+      apply hyr
+      intro l
+      by_cases hl : l = i
+      · simpa [hl] using hn'
+      · exact (hfix l hl).ge
+    have hyr' : y ≤ r := fun l => by
+      by_cases hl : l = i
+      · simpa [hl] using hi.le
+      · exact (hfix l hl).le
+    exact hy ⟨Or.inl ⟨hpy, hyr'⟩, fun h => hi.ne (congrFun h i)⟩
+  let exit {x y : GridLattice n} (hx : x ∈ S) (_ : y ∉ S) (_ : x ≤ y) : Y.obj ⟨x, hx⟩ ⟶ X.obj y :=
+    if h : r ≤ y then if x ≤ r then hline.some.inv ≫ X.map (homOfLE h) else 0 else 0
+  have hei {x y z : GridLattice n} (hx : x ∈ S) (hy : y ∈ S) (hz : z ∉ S)
+      (hxy : x ≤ y) (hyz : y ≤ z) :
+      Y.map (homOfLE (show (⟨x, hx⟩ : S) ≤ ⟨y, hy⟩ from hxy)) ≫ exit hy hz hyz =
+        exit hx hz (hxy.trans hyz) := by
+    change 𝟙 K ≫ exit hy hz hyz = exit hx hz (hxy.trans hyz)
+    rw [Category.id_comp]
+    by_cases hrz : r ≤ z
+    · by_cases hyr : y ≤ r
+      · simp [exit, hrz, hyr, hxy.trans hyr]
+      · by_cases hxr : x ≤ r
+        · have h : ∃ l : Fin n, l ≠ i ∧ r l < y l := by
+            by_contra! hn
+            apply hyr
+            intro l
+            by_cases hl : l = i
+            · simpa [hl] using (hceil hy).le
+            · exact hn l hl
+          obtain ⟨l, hl, hl'⟩ := h
+          simp [exit, hrz, hyr, hxr, horig hrz l hl (hl'.trans_le (hyz l))]
+        · simp [exit, hrz, hyr, hxr]
+    · simp [exit, hrz]
+  have hee {x y z : GridLattice n} (hx : x ∈ S) (hy : y ∉ S) (hz : z ∉ S)
+      (hxy : x ≤ y) (hyz : y ≤ z) :
+      exit hx hy hxy ≫ X.map (homOfLE hyz) = exit hx hz (hxy.trans hyz) := by
+    by_cases hxr : x ≤ r
+    · by_cases hry : r ≤ y
+      · simp only [exit, dite_eq_left hry, ite_eq_left hxr, dite_eq_left (hry.trans hyz), Category.assoc,
+          ← X.map_comp, homOfLE_comp]
+      · by_cases hrz : r ≤ z
+        · obtain ⟨l, hl, hl'⟩ := witnessExt ((hfloor hx).trans hxy) hy hry
+          simp [exit, hxr, hry, hrz, horig hrz l hl (hl'.trans_le (hyz l))]
+        · simp [exit, hry, hrz]
+    · by_cases hry : r ≤ y <;> by_cases hrz : r ≤ z <;> simp [exit, hxr, hry, hrz]
+  obtain ⟨L, eI, eE, he⟩ := tack_splice X Y hc exit hei hee (by
+    intro x y z _ hy _ hxy hyz h
+    rw [← homOfLE_comp hxy hyz, X.map_comp, (hSX y hy).eq_of_tgt (X.map (homOfLE hxy)) 0, zero_comp])
+  refine ⟨L, ?_, eI, eE, he⟩
+  have hE : Indecomposable (onSet L Sᶜ) := tack_iso_indecomposable eE.symm
+    (tack_onset_indecomp hX (fun x hx => hSX x (by simpa using hx)))
+  let ep : L.obj p ≅ K := eI.app ⟨p, hpS⟩
+  let er : L.obj r ≅ X.obj r := eE.app ⟨r, hrS⟩
+  have hIsoR : IsIso (L.map (homOfLE hpr)) := by
+    let exi : K ⟶ X.obj r := exit hpS hrS hpr
+    have h : L.map (homOfLE hpr) ≫ er.hom = ep.hom ≫ exi := he hpS hrS hpr
+    have hh : exi = hline.some.inv := by simp [exi, exit, hpr]
+    let : IsIso (L.map (homOfLE hpr) ≫ er.hom) := by rw [h, hh]; infer_instance
+    exact IsIso.of_isIso_comp_right _ er.hom
+  apply tack_zigzag_cover L hE
+  intro x
+  by_cases hx : x ∈ S
+  · let f : (⟨p, hpS⟩ : S) ⟶ ⟨x, hx⟩ := homOfLE (hfloor hx)
+    let ex : L.obj x ≅ K := eI.app ⟨x, hx⟩
+    have h : L.map (homOfLE (hfloor hx)) ≫ ex.hom = ep.hom ≫ 𝟙 K := eI.hom.naturality f
+    let : IsIso (L.map (homOfLE (hfloor hx)) ≫ ex.hom) := by rw [h, Category.comp_id]; infer_instance
+    have hg : IsIso (L.map (homOfLE (hfloor hx))) := IsIso.of_isIso_comp_right _ ex.hom
+    exact ⟨⟨r, hrS⟩, .trans _ _ _ (.symm _ _ (.rel _ _ ⟨homOfLE (hfloor hx), hg⟩))
+      (.rel _ _ ⟨homOfLE hpr, hIsoR⟩)⟩
+  · exact ⟨⟨x, hx⟩, .refl _⟩
+
+private theorem tack_glue_over_iso {P : Type} [PartialOrder P] {U V : Set P} (h : GlueCover U V)
+    (M : PMod U k) (N : PMod V k) (e : onLeftOverlap (V := V) M ≅ onRightOverlap (U := U) N) :
+    ∃ (L : PMod P k), Nonempty (onSet L U ≅ M) ∧ Nonempty (onSet L V ≅ N) := by
+  let obj (x : V) : ModuleCat k := if hx : x.val ∈ U then M.obj ⟨x.val, hx⟩ else N.obj x
+  let ec (x : V) (hx : x.val ∈ U) : obj x = M.obj ⟨x.val, hx⟩ := dite_eq_left hx
+  let q (x : V) (hx : x.val ∈ U) : M.obj ⟨x.val, hx⟩ ≅ N.obj x := e.app ⟨x.val, hx, x.property⟩
+  let u (x : V) : obj x ≅ N.obj x :=
+    if hx : x.val ∈ U then eqToIso (ec x hx) ≪≫ q x hx else eqToIso (dite_eq_right hx)
+  let N' : PMod V k := {
+    obj := obj
+    map := fun {x y} f => (u x).hom ≫ N.map f ≫ (u y).inv
+    map_id := by intro x; simp
+    map_comp := by intro x y z f g; simp [Category.assoc] }
+  let eu : N' ≅ N := NatIso.ofComponents u (by
+    intro x y f
+    change ((u x).hom ≫ N.map f ≫ (u y).inv) ≫ (u y).hom = (u x).hom ≫ N.map f
+    simp [Category.assoc])
+  let vl (x : ↥(U ∩ V)) : V := ⟨x.val, x.property.2⟩
+  let ul (x : ↥(U ∩ V)) : U := ⟨x.val, x.property.1⟩
+  have eqObj (x : ↥(U ∩ V)) : (onLeftOverlap (V := V) M).obj x = (onRightOverlap (U := U) N').obj x :=
+    (ec (vl x) x.property.1).symm
+  have eqD (x : ↥(U ∩ V)) : u (vl x) = eqToIso (ec (vl x) x.property.1) ≪≫ q (vl x) x.property.1 :=
+    dite_eq_left x.property.1
+  have he : onLeftOverlap (V := V) M = onRightOverlap (U := U) N' := by
+    refine CategoryTheory.Functor.ext eqObj (fun x y f => ?_)
+    let fV : vl x ⟶ vl y := homOfLE (leOfHom f)
+    let fU : ul x ⟶ ul y := homOfLE (leOfHom f)
+    change M.map fU = eqToHom (ec (vl x) x.property.1).symm ≫
+      ((u (vl x)).hom ≫ N.map fV ≫ (u (vl y)).inv) ≫ eqToHom (ec (vl y) y.property.1)
+    rw [eqD x, eqD y]
+    simp only [Iso.trans_hom, Iso.trans_inv, eqToIso.hom, eqToIso.inv, Category.assoc,
+      eqToHom_trans_assoc, eqToHom_refl, Category.id_comp]
+    have hc : M.map fU ≫ (q (vl y) y.property.1).hom = (q (vl x) x.property.1).hom ≫ N.map fV :=
+      e.hom.naturality f
+    apply (cancel_mono (q (vl y) y.property.1).hom).mp
+    simpa [Category.assoc] using hc
+  obtain ⟨L, ⟨h1, h2⟩, _⟩ := lemma3_3 h M N' he
+  exact ⟨L, ⟨eqToIso h1⟩, ⟨eqToIso h2 ≪≫ eu⟩⟩
+
+private theorem tack_zero_exterior_indecomp {P : Type} [PartialOrder P] {X : PMod P k}
+    {S : Set P} (hS : Indecomposable (onSet X S)) (hz : ∀ x ∉ S, IsZero (X.obj x)) : Indecomposable X := by
+  refine ⟨fun h => hS.1 (Functor.isZero _ (fun x => h.obj x.val)), ?_⟩
+  have peel (U V : PMod P k) (e : X ≅ U ⊞ V) (hU : IsZero (onSet U S)) : IsZero U := by
+    let a : U ⟶ X := biprod.inl ≫ e.inv
+    let b : X ⟶ U := e.hom ≫ biprod.fst
+    have h : a ≫ b = 𝟙 U := by simp [a, b]
+    apply Functor.isZero U
+    intro x
+    by_cases hx : x ∈ S
+    · exact hU.obj ⟨x, hx⟩
+    · apply (IsZero.iff_id_eq_zero (U.obj x)).mpr
+      have heq : a.app x ≫ b.app x = 𝟙 (U.obj x) := congrArg (fun f : U ⟶ U => f.app x) h
+      rw [← heq, (hz x hx).eq_of_tgt (a.app x) 0, zero_comp]
+  intro U V e
+  let F := (Functor.whiskeringLeft S P (ModuleCat.{0} k)).obj (intoPoset S)
+  let : PreservesBinaryBiproduct U V F := preservesBinaryBiproduct_of_preservesBinaryProduct F
+  rcases hS.2 _ _ (F.mapIso e ≪≫ F.mapBiprod U V) with hU | hV
+  · exact Or.inl (peel U V e hU)
+  · exact Or.inr (peel V U (e ≪≫ biprod.braiding U V) hV)
+
+private theorem tack_gadget_ports {i j : Fin n} (hij : i ≠ j) (a : GridLattice n) :
+    let _ : SmallCategory (GridLattice n) := Preorder.smallCategory (GridLattice n)
+    let b : GridLattice n := fun l => if l = i ∨ l = j then a l + 4 else a l
+    let T := Set.Icc (a - gridAxis j) b
+    let p (d : ℤ) : GridLattice n := fun l => if l = i then a l + d else if l = j then a l - 1 else a l
+    ∃ W : PMod (GridLattice n) k, Indecomposable W ∧ P2208_00300.PFD W ∧
+      (∀ x ∉ T, IsZero (W.obj x)) ∧
+      (∀ x ∈ T, x j < a j → x i < a i + 3 → IsZero (W.obj x)) ∧
+      Nonempty (W.obj (p 3) ≅ ModuleCat.of k k) ∧ Nonempty (W.obj (p 4) ≅ ModuleCat.of k k) ∧
+      (∀ h : p 3 ≤ p 4, W.map (homOfLE h) = 0) := by
+  dsimp only
+  let : SmallCategory (GridLattice n) := Preorder.smallCategory (GridLattice n)
+  let : SmallCategory GadgetGrid := Preorder.smallCategory GadgetGrid
+  let b : GridLattice n := fun l => if l = i ∨ l = j then a l + 4 else a l
+  let T := Set.Icc (a - gridAxis j) b
+  let V := Set.Icc a b
+  let p (d : ℤ) : GridLattice n := fun l => if l = i then a l + d else if l = j then a l - 1 else a l
+  have haB : a ≤ b := fun l => by change a l ≤ ite _ _ _; split <;> omega
+  have hsub : V ⊆ T := fun x hx => ⟨(show a - gridAxis j ≤ a from fun l => by
+    change a l - (if l = j then 1 else 0) ≤ a l
+    split <;> omega).trans hx.1, hx.2⟩
+  obtain ⟨e, he⟩ := tack_gadget_axis_rectangle hij a
+  let z (x : T) : V := ⟨x.val ⊔ a, le_sup_right, sup_le x.property.2 haB⟩
+  let q : T → GadgetGrid := e ∘ z
+  have hzmono : Monotone z := fun x y h => show x.val ⊔ a ≤ y.val ⊔ a from
+    sup_le_sup_right (show x.val ≤ y.val from h) a
+  have hq : Monotone q := e.monotone.comp hzmono
+  let C := hq.functor
+  let Y := C ⋙ gadget k
+  let f (v : GadgetGrid) : T := ⟨(e.symm v).val, hsub (e.symm v).property⟩
+  have hf : Monotone f := fun _ _ hv => e.symm.monotone hv
+  let F := hf.functor
+  have hsec (v : GadgetGrid) : q (f v) = v := by
+    have hh : z (f v) = e.symm v := Subtype.ext (sup_eq_left.mpr (e.symm v).property.1)
+    change e (z (f v)) = v
+    rw [hh, e.apply_symm_apply]
+  have hFC : F ⋙ C = 𝟭 GadgetGrid := CategoryTheory.Functor.ext hsec (fun _ _ _ => Subsingleton.elim _ _)
+  have hFY : F ⋙ Y = gadget k := by
+    change (F ⋙ C) ⋙ gadget k = gadget k
+    rw [hFC]
+    rfl
+  have hY : Indecomposable Y := by
+    apply tack_monic_cover F Y (tack_iso_indecomposable (eqToIso hFY.symm) (lemma3_12 (k := k)))
+    intro x
+    let v := q x
+    have hh : e.symm v = z x := e.symm_apply_apply (z x)
+    have h : x ≤ f v := by change x.val ≤ (e.symm v).val; rw [hh]; exact le_sup_left
+    have hmap : C.map (homOfLE h) =
+        @eqToHom GadgetGrid (Preorder.smallCategory GadgetGrid).toCategoryStruct (C.obj x) (C.obj (f v)) (hsec v).symm :=
+      Subsingleton.elim _ _
+    refine ⟨v, Or.inl ⟨homOfLE h, ?_⟩⟩
+    change Mono ((gadget k).map (C.map (homOfLE h)))
+    rw [hmap]
+    infer_instance
+  have hT {x y z : GridLattice n} (hx : x ∈ T) (hz : z ∈ T) (hxy : x ≤ y) (hyz : y ≤ z) : y ∈ T :=
+    ⟨hx.1.trans hxy, hyz.trans hz.2⟩
+  obtain ⟨W, eI, eE, _⟩ := tack_splice (0 : PMod (GridLattice n) k) Y hT
+    (fun _ _ _ => 0) (by intros; simp) (by intros; simp) (by intros; simp)
+  have hZ (x : GridLattice n) (hx : x ∉ T) : IsZero (W.obj x) :=
+    (((Functor.isZero_iff _).mp (isZero_zero (PMod (GridLattice n) k))) x).of_iso (eE.app ⟨x, hx⟩)
+  have hW := tack_zero_exterior_indecomp (tack_iso_indecomposable eI.symm hY) hZ
+  have hWF : P2208_00300.PFD W := by
+    intro x
+    by_cases hx : x ∈ T
+    · let u : W.obj x ≅ (gadget k).obj (q ⟨x, hx⟩) := eI.app ⟨x, hx⟩
+      let : Module.Finite k ((gadget k).obj (q ⟨x, hx⟩)) := inferInstanceAs
+        (Module.Finite k (Fin (gadgetDimension (q ⟨x, hx⟩)) → k))
+      exact Module.Finite.of_injective u.hom.hom ((ModuleCat.mono_iff_injective _).mp inferInstance)
+    · let u : W.obj x ≅ ModuleCat.of k PUnit := (hZ x hx).iso (ModuleCat.isZero_of_subsingleton _)
+      exact Module.Finite.of_injective u.hom.hom ((ModuleCat.mono_iff_injective _).mp inferInstance)
+  have hqcoord (x : T) : (q x).1.val = (x.val i - a i).toNat ∧ (q x).2.val = (max (x.val j) (a j) - a j).toNat := by
+    have hx : a i ≤ x.val i := by
+      have hh := x.property.1 i
+      simpa [gridAxis, hij] using hh
+    refine ⟨?_, (he (z x)).2⟩
+    change (e (z x)).1.val = _
+    rw [(he (z x)).1]
+    change (max (x.val i) (a i) - a i).toNat = _
+    rw [max_eq_left hx]
+  have hp (d : ℤ) (hd₁ : 0 ≤ d) (hd₂ : d ≤ 4) : p d ∈ T := by
+    constructor <;> intro l
+    · change a l - gridAxis j l ≤ p d l
+      by_cases hi : l = i <;> by_cases hj : l = j <;> simp [p, gridAxis, hi, hj, hij, hij.symm, hd₁]
+    · change p d l ≤ b l
+      by_cases hi : l = i <;> by_cases hj : l = j <;> simp [p, b, hi, hj, hij, hij.symm, hd₂] <;> omega
+  have hp₃ : p 3 ∈ T := hp 3 (by decide) (by decide)
+  have hp₄ : p 4 ∈ T := hp 4 (by decide) (by decide)
+  have hpq (d : ℤ) (h : p d ∈ T) : (q ⟨p d, h⟩).1.val = d.toNat ∧ (q ⟨p d, h⟩).2.val = 0 := by
+    have hc := hqcoord ⟨p d, h⟩
+    simpa [p, hij, hij.symm] using hc
+  have h₃ : q ⟨p 3, hp₃⟩ = ((3, 0) : GadgetGrid) :=
+    Prod.ext (Fin.ext (hpq 3 hp₃).1) (Fin.ext (hpq 3 hp₃).2)
+  have h₄ : q ⟨p 4, hp₄⟩ = ((4, 0) : GadgetGrid) :=
+    Prod.ext (Fin.ext (hpq 4 hp₄).1) (Fin.ext (hpq 4 hp₄).2)
+  have hport (x : T) (hd : gadgetDimension (q x) = 1) : Nonempty (W.obj x.val ≅ ModuleCat.of k k) :=
+    ⟨eI.app x ≪≫ (tack_gadget_line (q x) hd).some⟩
+  refine ⟨W, hW, hWF, hZ, ?_, hport ⟨p 3, hp₃⟩ (by rw [h₃]; decide), hport ⟨p 4, hp₄⟩ (by rw [h₄]; decide), ?_⟩
+  · intro x hx hxj hxi
+    let u : T := ⟨x, hx⟩
+    obtain ⟨h1, h2⟩ := hqcoord u
+    have h2' : (q u).2.val = 0 := by rw [h2, max_eq_right hxj.le]; simp
+    have h1' : (q u).1.val < 3 := by
+      change (q u).1.val = (x i - a i).toNat at h1
+      omega
+    have hd : gadgetDimension (q u) = 0 := by
+      unfold gadgetDimension
+      have hne₁ : (q u).1 ≠ 4 := fun heq => by have hh := congrArg Fin.val heq; change (q u).1.val = 4 at hh; omega
+      have hne₂ : (q u).2 ≠ 4 := fun heq => by have hh := congrArg Fin.val heq; change (q u).2.val = 4 at hh; omega
+      simp [hne₁, hne₂, h2', h1']
+    have hzero : IsZero ((gadget k).obj (q u)) := by
+      change IsZero (ModuleCat.of k (Fin (gadgetDimension (q u)) → k))
+      rw [hd]
+      exact ModuleCat.isZero_of_subsingleton _
+    exact hzero.of_iso (eI.app u)
+  · intro h
+    let f : (⟨p 3, hp₃⟩ : T) ⟶ ⟨p 4, hp₄⟩ := homOfLE h
+    let e₃ : W.obj (p 3) ≅ (gadget k).obj (q ⟨p 3, hp₃⟩) := eI.app ⟨p 3, hp₃⟩
+    let e₄ : W.obj (p 4) ≅ (gadget k).obj (q ⟨p 4, hp₄⟩) := eI.app ⟨p 4, hp₄⟩
+    have hm : (gadget k).map (C.map f) = 0 := by
+      have hm' : gadgetMatrix k (q ⟨p 3, hp₃⟩) (q ⟨p 4, hp₄⟩) = 0 := by
+        rw [h₃, h₄]
+        funext l u
+        rfl
+      change ModuleCat.ofHom (gadgetMatrix k (q ⟨p 3, hp₃⟩) (q ⟨p 4, hp₄⟩)).mulVecLin = 0
+      rw [hm', Matrix.mulVecLin_zero]
+      rfl
+    have heq : W.map (homOfLE h) ≫ e₄.hom = e₃.hom ≫ (gadget k).map (C.map f) := eI.hom.naturality f
+    apply (cancel_mono e₄.hom).mp
+    rw [heq, hm, comp_zero, zero_comp]
+
+private theorem tack_grid_endpoint_le (u v : ℤ) : gridEndpoint u ≤ gridEndpoint v ↔ u ≤ v :=
+  Iff.trans WithBot.coe_le_coe WithTop.coe_le_coe
+
+private theorem tack_shell_geometry {i j : Fin n} (hij : i ≠ j) (a : GridLattice n) :
+    let b : GridLattice n := fun l => if l = i ∨ l = j then a l + 4 else a l
+    let R : GridRectangle n := ⟨fun l => gridEndpoint (a l), fun l => gridEndpoint (b l),
+      fun l => (tack_grid_endpoint_le _ _).2 (by dsimp [b]; split <;> omega)⟩
+    let T := Set.Icc (a - gridAxis j) b
+    let p (d : ℤ) : GridLattice n := fun l => if l = i then a l + d else if l = j then a l - 1 else a l
+    R.carrier = Set.Icc a b ∧ T ⊆ R.expanded ∧
+      (∀ x ∈ R.expanded, x i ≤ a i + 5 ∧ a j - 1 ≤ x j) ∧
+      (∀ x ∈ T, x ∉ R.carrier → x j = a j - 1) ∧
+      (∀ d : ℤ, 0 ≤ d → d ≤ 4 → p d ∈ R.expanded ∩ R.carrierᶜ) ∧
+      (∀ (r : GridLattice n) (d : ℤ), 0 ≤ d → d ≤ 4 → a i + d < r i → r j < a j - 1 →
+        (∀ l, l ≠ i → l ≠ j → r l = a l) →
+        let p' := Function.update r i (a i + d)
+        let q' := Function.update p' j (a j - 1)
+        let S := (Set.Icc p' r ∪ Set.Icc p' q') \ {r}
+        (∀ x ∈ S, x ∉ R.carrier) ∧ (∀ x ∈ S, x ∈ R.expanded → x = p d) ∧ p d ∈ S ∧
+        ∀ x ∈ S, (x i = a i + d ∧ r j ≤ x j ∧ x j ≤ a j - 1) ∨
+          (a i + d ≤ x i ∧ x j = r j)) := by
+  dsimp only
+  let b : GridLattice n := fun l => if l = i ∨ l = j then a l + 4 else a l
+  let R : GridRectangle n := ⟨fun l => gridEndpoint (a l), fun l => gridEndpoint (b l),
+    fun l => (tack_grid_endpoint_le _ _).2 (by dsimp [b]; split <;> omega)⟩
+  let T := Set.Icc (a - gridAxis j) b
+  let p (d : ℤ) : GridLattice n := fun l => if l = i then a l + d else if l = j then a l - 1 else a l
+  have hcar : R.carrier = Set.Icc a b := by
+    ext x
+    change (∀ l, gridEndpoint (a l) ≤ gridEndpoint (x l) ∧ gridEndpoint (x l) ≤ gridEndpoint (b l)) ↔ a ≤ x ∧ x ≤ b
+    simp only [tack_grid_endpoint_le]
+    exact ⟨fun h => ⟨fun l => (h l).1, fun l => (h l).2⟩, fun h l => ⟨h.1 l, h.2 l⟩⟩
+  have hT : T ⊆ R.expanded := by
+    intro x hx
+    right
+    intro l
+    have hh := hx.1 l
+    change a l - (if l = j then 1 else 0) ≤ x l at hh
+    exact ⟨(tack_grid_endpoint_le _ _).2 (by split at hh <;> omega), (tack_grid_endpoint_le _ _).2 (hx.2 l)⟩
+  have hExp (x : GridLattice n) (hx : x ∈ R.expanded) : x i ≤ a i + 5 ∧ a j - 1 ≤ x j := by
+    have hb : b i = a i + 4 := by simp [b]
+    rcases hx with h | h
+    · have hi := (tack_grid_endpoint_le _ _).1 (h i).2
+      have hj := (tack_grid_endpoint_le _ _).1 (h j).1
+      omega
+    · have hi := (tack_grid_endpoint_le _ _).1 (h i).2
+      have hj := (tack_grid_endpoint_le _ _).1 (h j).1
+      omega
+  have hbot (x : GridLattice n) (hx : x ∈ T) (hn : x ∉ R.carrier) : x j = a j - 1 := by
+    rw [hcar] at hn
+    have hj := hx.1 j
+    change a j - gridAxis j j ≤ x j at hj
+    simp [gridAxis] at hj
+    by_contra h
+    apply hn
+    refine ⟨fun l => ?_, hx.2⟩
+    by_cases hl : l = j
+    · subst l; change a j ≤ x j; omega
+    · have hle := hx.1 l
+      change a l - gridAxis j l ≤ x l at hle
+      simpa [gridAxis, hl] using hle
+  have hp (d : ℤ) (h0 : 0 ≤ d) (h4 : d ≤ 4) : p d ∈ R.expanded ∩ R.carrierᶜ := by
+    refine ⟨hT ?_, ?_⟩
+    · constructor <;> intro l
+      · change a l - gridAxis j l ≤ p d l
+        by_cases hi : l = i <;> by_cases hj : l = j <;> simp [p, gridAxis, hi, hj, h0] <;> omega
+      · change p d l ≤ b l
+        by_cases hi : l = i <;> by_cases hj : l = j <;> simp [p, b, hi, hj, h4] <;> omega
+    · rw [Set.mem_compl_iff, hcar]
+      intro h
+      have hh := h.1 j
+      simp [p, hij.symm] at hh
+  refine ⟨hcar, hT, hExp, hbot, hp, ?_⟩
+  intro r d h0 h4 hi hj he
+  let u := Function.update r i (a i + d)
+  let v := Function.update u j (a j - 1)
+  let S := (Set.Icc u r ∪ Set.Icc u v) \ {r}
+  have hui : u i = a i + d := Function.update_self _ _ _
+  have huj : u j = r j := Function.update_of_ne hij.symm _ _
+  have hvi : v i = a i + d := (Function.update_of_ne hij _ _).trans hui
+  have hvj : v j = a j - 1 := Function.update_self _ _ _
+  have hpc : v = p d := by
+    funext l
+    by_cases hli : l = i
+    · subst l; simpa [p] using hvi
+    · by_cases hlj : l = j
+      · subst l; simpa [p, hli] using hvj
+      · simp [v, u, p, hli, hlj, he l hli hlj]
+  have hcoord (x : GridLattice n) (hx : x ∈ S) :
+      (x i = a i + d ∧ r j ≤ x j ∧ x j ≤ a j - 1) ∨ (a i + d ≤ x i ∧ x j = r j) := by
+    rcases hx.1 with h | h
+    · exact Or.inr ⟨hui ▸ h.1 i, le_antisymm (h.2 j) (huj ▸ h.1 j)⟩
+    · exact Or.inl ⟨le_antisymm (hvi ▸ h.2 i) (hui ▸ h.1 i), huj ▸ h.1 j, hvj ▸ h.2 j⟩
+  refine ⟨?_, ?_, ?_, hcoord⟩
+  · intro x hx hxc
+    rw [hcar] at hxc
+    have hz : a j ≤ x j := hxc.1 j
+    rcases hcoord x hx with h | h <;> omega
+  · intro x hx hxe
+    change x = p d
+    have hz := (hExp x hxe).2
+    rcases hx.1 with h | h
+    · have hh := h.2 j
+      change x j ≤ r j at hh
+      omega
+    · rw [← hpc]
+      apply le_antisymm h.2
+      intro l
+      by_cases hl : l = j
+      · subst l; change v j ≤ x j; exact hvj.symm ▸ hz
+      · exact (Function.update_of_ne hl _ _).le.trans (h.1 l)
+  · change p d ∈ S
+    rw [← hpc]
+    refine ⟨Or.inr ⟨fun l => ?_, le_rfl⟩, fun h => ?_⟩
+    · by_cases hl : l = j
+      · subst l
+        change u j ≤ v j
+        exact (huj.trans_le hj.le).trans_eq hvj.symm
+      · exact (Function.update_of_ne hl _ _).ge
+    · have hh : v i = r i := congrFun h i
+      omega
+
+private theorem tack_biprod_obj {P : Type} [PartialOrder P] (X Y : PMod P k) (x : P) :
+    Nonempty ((X ⊞ Y).obj x ≅ X.obj x ⊞ Y.obj x) := by
+  let F := (evaluation P (ModuleCat.{0} k)).obj x
+  let : PreservesBinaryBiproduct X Y F := preservesBinaryBiproduct_of_preservesBinaryProduct F
+  exact ⟨F.mapBiprod X Y⟩
+
+private theorem tack_biprod_zero_map {P : Type} [PartialOrder P] (X Y : PMod P k) {x y : P}
+    (f : x ⟶ y) (hX : X.map f = 0) (hY : Y.map f = 0) : (X ⊞ Y).map f = 0 := by
+  let F := (evaluation P (ModuleCat.{0} k)).obj y
+  let : PreservesBinaryBiproduct X Y F := preservesBinaryBiproduct_of_preservesBinaryProduct F
+  let e : (X ⊞ Y).obj y ≅ X.obj y ⊞ Y.obj y := F.mapBiprod X Y
+  apply (cancel_mono e.hom).mp
+  apply biprod.hom_ext <;> simp only [Category.assoc, zero_comp]
+  · have eq : e.hom ≫ biprod.fst = (biprod.fst : X ⊞ Y ⟶ X).app y := biprod.lift_fst _ _
+    rw [eq, (biprod.fst : X ⊞ Y ⟶ X).naturality, hX, comp_zero]
+  · have eq : e.hom ≫ biprod.snd = (biprod.snd : X ⊞ Y ⟶ Y).app y := biprod.lift_snd _ _
+    rw [eq, (biprod.snd : X ⊞ Y ⟶ Y).naturality, hY, comp_zero]
+
+private theorem tack_biprod_pfd {P : Type} [PartialOrder P] {X Y : PMod P k}
+    (hX : P2208_00300.PFD X) (hY : P2208_00300.PFD Y) : P2208_00300.PFD (X ⊞ Y) := by
+  intro x
+  let _ : Module.Finite k (X.obj x) := hX x
+  let _ : Module.Finite k (Y.obj x) := hY x
+  let e := (tack_biprod_obj X Y x).some ≪≫ ModuleCat.biprodIsoProd (X.obj x) (Y.obj x)
+  exact Module.Finite.of_injective e.hom.hom ((ModuleCat.mono_iff_injective _).mp inferInstance)
+
+private theorem tack_biprod_fp {A B : PM n k} (hA : FinitelyPresented A) (hB : FinitelyPresented B) :
+    FinitelyPresented (A ⊞ B) := by
+  let F := pairFunction A B
+  have hF (i : WalkingPair) : FinitelyPresented (F i) := by
+    cases i
+    · exact hA
+    · exact hB
+  let e : (∐ F) ≅ A ⊞ B := (biprod.isoCoprod A B).symm
+  obtain ⟨T⟩ := finitelyPresented_coproduct F hF
+  refine ⟨⟨T.generators, T.relations, T.genGrade, T.relGrade, T.relation, T.quotient ≫ e.hom, ?_, ?_⟩⟩
+  · intro p
+    exact (ConcreteCategory.bijective_of_isIso (e.hom.app p)).2.comp (T.surjective p)
+  · intro p
+    rw [T.exact p]
+    ext v
+    change (T.quotient.app p).hom v = 0 ↔ (e.hom.app p).hom ((T.quotient.app p).hom v) = 0
+    rw [← map_zero (e.hom.app p).hom, (ConcreteCategory.bijective_of_isIso (e.hom.app p)).1.eq_iff]
+
+private theorem tack_two_port_iso {Q : Type} [PartialOrder Q] (W X Y : PMod Q k) {p q : Q} (hpq : p ≠ q)
+    (hW : ∀ x, x ≠ p → x ≠ q → IsZero (W.obj x)) (hX : ∀ x, x ≠ p → IsZero (X.obj x))
+    (hY : ∀ x, x ≠ q → IsZero (Y.obj x)) (hWp : Nonempty (W.obj p ≅ ModuleCat.of k k))
+    (hWq : Nonempty (W.obj q ≅ ModuleCat.of k k)) (hXp : Nonempty (X.obj p ≅ ModuleCat.of k k))
+    (hYq : Nonempty (Y.obj q ≅ ModuleCat.of k k)) (hWmap : ∀ f : p ⟶ q, W.map f = 0) (hn : ¬ q ≤ p) :
+    Nonempty (W ≅ X ⊞ Y) := by
+  let e (x : Q) : (X ⊞ Y).obj x ≅ X.obj x ⊞ Y.obj x := (tack_biprod_obj X Y x).some
+  have ep : X.obj p ⊞ Y.obj p ≅ X.obj p := {
+    hom := biprod.fst
+    inv := biprod.inl
+    hom_inv_id := by
+      apply biprod.hom_ext
+      · simp
+      · apply (hY p hpq).eq_of_tgt
+    inv_hom_id := by simp }
+  have eq : X.obj q ⊞ Y.obj q ≅ Y.obj q := {
+    hom := biprod.snd
+    inv := biprod.inr
+    hom_inv_id := by
+      apply biprod.hom_ext
+      · apply (hX q hpq.symm).eq_of_tgt
+      · simp
+    inv_hom_id := by simp }
+  let I (x : Q) : W.obj x ≅ (X ⊞ Y).obj x :=
+    if hx : x = p then eqToIso (congrArg W.obj hx) ≪≫ hWp.some ≪≫ hXp.some.symm ≪≫ ep.symm ≪≫
+      (e p).symm ≪≫ eqToIso (congrArg (X ⊞ Y).obj hx.symm) else
+    if hy : x = q then eqToIso (congrArg W.obj hy) ≪≫ hWq.some ≪≫ hYq.some.symm ≪≫ eq.symm ≪≫
+      (e q).symm ≪≫ eqToIso (congrArg (X ⊞ Y).obj hy.symm) else
+    (hW x hx hy).iso (((biprod_isZero_iff _ _).mpr ⟨hX x hx, hY x hy⟩).of_iso (e x))
+  refine ⟨NatIso.ofComponents I (fun {x y} f => ?_)⟩
+  by_cases hh : x = y
+  · subst y
+    have hf : f = 𝟙 x := Subsingleton.elim _ _
+    simp [hf]
+  · have hXZ : X.map f = 0 := by
+      by_cases hxp : x = p
+      · exact (hX y (fun hy => hh (hxp.trans hy.symm))).eq_of_tgt _ _
+      · exact (hX x hxp).eq_of_src _ _
+    have hYZ : Y.map f = 0 := by
+      by_cases hxq : x = q
+      · exact (hY y (fun hy => hh (hxq.trans hy.symm))).eq_of_tgt _ _
+      · exact (hY x hxq).eq_of_src _ _
+    rw [tack_biprod_zero_map X Y f hXZ hYZ, comp_zero]
+    suffices W.map f = 0 by rw [this, zero_comp]
+    by_cases hxp : x = p
+    · by_cases hyq : y = q
+      · subst x; subst y; exact hWmap f
+      · exact (hW y (fun h => hh (hxp.trans h.symm)) hyq).eq_of_tgt _ _
+    · by_cases hxq : x = q
+      · by_cases hyp : y = p
+        · subst x; subst y; exact (hn (leOfHom f)).elim
+        · exact (hW y hyp (fun h => hh (hxq.trans h.symm))).eq_of_tgt _ _
+      · exact (hW x hxp hxq).eq_of_src _ _
+
+private theorem tack_combine_rails {P : Type} [PartialOrder P] {U V : Set P} (h : GlueCover V U)
+    (W X Y : PMod P k) (hW : Indecomposable (onSet W V))
+    (hX : Indecomposable (onSet X U)) (hY : Indecomposable (onSet Y U))
+    (hWF : P2208_00300.PFD W) (hXF : P2208_00300.PFD X) (hYF : P2208_00300.PFD Y)
+    (p q : ↥(V ∩ U)) (hpq : p ≠ q) (hn : ¬ q ≤ p)
+    (hWa : ∀ x : ↥(V ∩ U), x ≠ p → x ≠ q → IsZero (W.obj x.val))
+    (hXa : ∀ x : ↥(V ∩ U), x ≠ p → IsZero (X.obj x.val))
+    (hYa : ∀ x : ↥(V ∩ U), x ≠ q → IsZero (Y.obj x.val))
+    (hWp : Nonempty (W.obj p.val ≅ ModuleCat.of k k)) (hWq : Nonempty (W.obj q.val ≅ ModuleCat.of k k))
+    (hXp : Nonempty (X.obj p.val ≅ ModuleCat.of k k)) (hYq : Nonempty (Y.obj q.val ≅ ModuleCat.of k k))
+    (hWmap : ∀ f : p.val ⟶ q.val, W.map f = 0) :
+    ∃ L : PMod P k, Indecomposable L ∧ P2208_00300.PFD L ∧ Nonempty (onSet L U ≅ onSet (X ⊞ Y) U) := by
+  let Z := X ⊞ Y
+  let R := (Functor.whiskeringLeft ↥(V ∩ U) P (ModuleCat.{0} k)).obj (intoPoset (V ∩ U))
+  let : PreservesBinaryBiproduct X Y R := preservesBinaryBiproduct_of_preservesBinaryProduct R
+  have eO : Nonempty (R.obj W ≅ R.obj X ⊞ R.obj Y) :=
+    tack_two_port_iso _ _ _ hpq hWa hXa hYa hWp hWq hXp hYq (fun f => hWmap ((intoPoset _).map f)) hn
+  have eO' : onLeftOverlap (V := U) (onSet W V) ≅ onRightOverlap (U := V) (onSet Z U) :=
+    eO.some ≪≫ (R.mapBiprod X Y).symm
+  obtain ⟨L, ⟨eV⟩, ⟨eU⟩⟩ := tack_glue_over_iso h (onSet W V) (onSet Z U) eO'
+  have hZF := tack_biprod_pfd hXF hYF
+  have hLF : P2208_00300.PFD L := by
+    intro x
+    have hx : x ∈ V ∪ U := by rw [h.1]; trivial
+    rcases hx with hx | hx
+    · let e : L.obj x ≅ W.obj x := eV.app ⟨x, hx⟩
+      let := hWF x
+      exact Module.Finite.of_injective e.hom.hom ((ModuleCat.mono_iff_injective _).mp inferInstance)
+    · let e : L.obj x ≅ Z.obj x := eU.app ⟨x, hx⟩
+      let := hZF x
+      exact Module.Finite.of_injective e.hom.hom ((ModuleCat.mono_iff_injective _).mp inferInstance)
+  let O := (Functor.whiskeringLeft U P (ModuleCat.{0} k)).obj (intoPoset U)
+  let : PreservesBinaryBiproduct X Y O := preservesBinaryBiproduct_of_preservesBinaryProduct O
+  let F := pairFunction (onSet X U) (onSet Y U)
+  let eF : (∐ F) ≅ onSet X U ⊞ onSet Y U := (biprod.isoCoprod (onSet X U) (onSet Y U)).symm
+  let D : IndecomposableDecomposition (onSet L U) := {
+    Index := WalkingPair
+    summand := F
+    indecomposable := fun t => by cases t <;> first | exact hX | exact hY
+    decomposition := ⟨eU ≪≫ O.mapBiprod X Y ≪≫ eF.symm⟩ }
+  refine ⟨L, ?_, hLF, ⟨eU⟩⟩
+  apply lemma3_4 (show U ∪ V = Set.univ by rw [Set.union_comm, h.1]) ⟨p.val, p.property.2, p.property.1⟩
+    L hLF (tack_iso_indecomposable eV.symm hW) D
+  intro t hz
+  cases t
+  · have hp : IsZero (X.obj p.val) := hz.obj ⟨p.val, p.property.2, p.property.1⟩
+    exact one_ne_zero ((ModuleCat.isZero_iff_subsingleton.mp (hp.of_iso hXp.some.symm)).elim (1 : k) 0)
+  · have hq : IsZero (Y.obj q.val) := hz.obj ⟨q.val, q.property.2, q.property.1⟩
+    exact one_ne_zero ((ModuleCat.isZero_iff_subsingleton.mp (hq.of_iso hYq.some.symm)).elim (1 : k) 0)
+
+private theorem tack_regular_descend (s : ℝ≥0) (hs : 0 < s) {A : PM n k}
+    (hA : Indecomposable A) (hg : IsGridExtension (regularGrid n s hs) A) :
+    let _ : SmallCategory (GridLattice n) := Preorder.smallCategory (GridLattice n)
+    let X := (regularGrid n s hs).monotone.functor ⋙ A
+    Indecomposable X ∧ Nonempty ((regularFloor_mono (n := n) s).functor ⋙ X ≅ A) := by
+  dsimp only
+  let : SmallCategory (GridLattice n) := Preorder.smallCategory (GridLattice n)
+  let G := regularGrid n s hs
+  let F := (regularFloor_mono (n := n) s).functor
+  let X := G.monotone.functor ⋙ A
+  let c : (extend G).obj X ⟶ A := (G.monotone.functor.lanAdjunction (ModuleCat.{0} k)).counit.app A
+  let eC : (extend G).obj X ≅ A := @asIso _ _ _ _ c (restrictExtend_iso hg)
+  have eX : F ⋙ X ≅ A := (tack_extend_floor_iso G (regularFloor_mono s) (regularFloor_le_iff s hs) X).some ≪≫ eC
+  refine ⟨?_, ⟨eX⟩⟩
+  apply tack_monic_cover F X (tack_iso_indecomposable eX.symm hA)
+  intro x
+  have h : F.obj (G x) = x := regularFloor_grid s hs x
+  exact ⟨G x, Or.inl ⟨eqToHom h.symm, inferInstance⟩⟩
+
+private theorem tack_rail_pfd {P : Type} [PartialOrder P] {S : Set P} {L X : PMod P k}
+    (eI : onSet L S ≅ (Functor.const S).obj (ModuleCat.of k k))
+    (eE : onSet L Sᶜ ≅ onSet X Sᶜ) (hX : P2208_00300.PFD X) : P2208_00300.PFD L := by
+  intro x
+  by_cases hx : x ∈ S
+  · let e : L.obj x ≅ ModuleCat.of k k := eI.app ⟨x, hx⟩
+    exact Module.Finite.of_injective e.hom.hom ((ModuleCat.mono_iff_injective _).mp inferInstance)
+  · let e : L.obj x ≅ X.obj x := eE.app ⟨x, hx⟩
+    let _ := hX x
+    exact Module.Finite.of_injective e.hom.hom ((ModuleCat.mono_iff_injective _).mp inferInstance)
+
+private theorem tack_port_row {i j : Fin n} (_hij : i ≠ j) (a : GridLattice n) {x : GridLattice n}
+    (hx : x ∈ Set.Icc (a - gridAxis j) (fun l => if l = i ∨ l = j then a l + 4 else a l))
+    (hj : x j = a j - 1) :
+    x i < a i + 3 ∨ x = (fun l => if l = i then a l + 3 else if l = j then a l - 1 else a l) ∨
+      x = (fun l => if l = i then a l + 4 else if l = j then a l - 1 else a l) := by
+  have hI := hx.2 i
+  change x i ≤ (if i = i ∨ i = j then a i + 4 else a i) at hI
+  simp at hI
+  have he (d : ℤ) (hd : x i = a i + d) :
+      x = (fun l => if l = i then a l + d else if l = j then a l - 1 else a l) := by
+    funext l
+    by_cases hl : l = i
+    · subst l; simpa using hd
+    · by_cases hl' : l = j
+      · subst l; simpa [hl] using hj
+      · have hb := hx.1 l
+        change a l - gridAxis j l ≤ x l at hb
+        have hu := hx.2 l
+        change x l ≤ (if l = i ∨ l = j then a l + 4 else a l) at hu
+        simp [gridAxis, hl'] at hb
+        simp [hl, hl'] at hu ⊢
+        exact le_antisymm hu hb
+  by_cases hi : x i < a i + 3
+  · exact Or.inl hi
+  · by_cases h3 : x i = a i + 3
+    · exact Or.inr (Or.inl (he 3 h3))
+    · exact Or.inr (Or.inr (he 4 (by omega)))
+
+private theorem tack_rail_agree {P : Type} [PartialOrder P] {R S T : Set P} (X Y X' Y' : PMod P k)
+    (eX : onSet X' Sᶜ ≅ onSet X Sᶜ) (eY : onSet Y' Tᶜ ≅ onSet Y Tᶜ)
+    (hS : R ⊆ Sᶜ) (hT : R ⊆ Tᶜ) : Nonempty (onSet (X' ⊞ Y') R ≅ onSet (X ⊞ Y) R) := by
+  let F := (Functor.whiskeringLeft R P (ModuleCat.{0} k)).obj (intoPoset R)
+  let : PreservesBinaryBiproduct X' Y' F := preservesBinaryBiproduct_of_preservesBinaryProduct F
+  let : PreservesBinaryBiproduct X Y F := preservesBinaryBiproduct_of_preservesBinaryProduct F
+  have u : F.obj X' ≅ F.obj X := Functor.isoWhiskerLeft (inclusion hS) eX
+  have v : F.obj Y' ≅ F.obj Y := Functor.isoWhiskerLeft (inclusion hT) eY
+  exact ⟨F.mapBiprod X' Y' ≪≫ biprod.mapIso u v ≪≫ (F.mapBiprod X Y).symm⟩
+
+private theorem tack_rail_fin {i j : Fin n} {r : GridLattice n} (a b : ℤ) :
+    let p := Function.update r i a
+    let q := Function.update p j b
+    ((Set.Icc p r ∪ Set.Icc p q) \ {r}).Finite := by
+  dsimp only
+  exact ((Set.finite_Icc _ _).union (Set.finite_Icc _ _)).subset Set.sdiff_subset
 
 /-- Lemma 3.20, pp. 17–19. Join adjacent aligned antennas with the gadget enlarged by the two lower
 vertices (3,-1) and (4,-1). Their upward maps are identities, and their horizontal map is zero. -/
@@ -1397,7 +2752,144 @@ theorem lemma3_20 (s : ℝ≥0) (hs : 0 < s) {i j : Fin n} (hij : i ≠ j)
     (hattachB : Antenna (regularGrid n s hs) B i (r - gridAxis j)) :
     ∃ M : PM n k, Indecomposable M ∧ FinitelyPresented M ∧ IsGridExtension (regularGrid n s hs) M ∧
       ∃ U, ThinSet (5 * s) U ∧ AgreeOutside M (A ⊞ B) U := by
-  sorry
+  let : SmallCategory (GridLattice n) := Preorder.smallCategory (GridLattice n)
+  let G := regularGrid n s hs
+  let F := (regularFloor_mono (n := n) s).functor
+  let X := G.monotone.functor ⋙ A
+  let Y := G.monotone.functor ⋙ B
+  let r' := r - gridAxis j
+  obtain ⟨cA, hA₀⟩ := presented_grid_zero_below hfpA s hs i
+  obtain ⟨cB, hB₀⟩ := presented_grid_zero_below hfpB s hs i
+  let c := min (min cA cB) (r i - 1)
+  let a : GridLattice n := fun l => if l = i then c - 5 else if l = j then r l + 2 else r l
+  let b : GridLattice n := fun l => if l = i ∨ l = j then a l + 4 else a l
+  let R : GridRectangle n := ⟨fun l => gridEndpoint (a l), fun l => gridEndpoint (b l),
+    fun l => (tack_grid_endpoint_le _ _).2 (by dsimp [b]; split <;> omega)⟩
+  let T := Set.Icc (a - gridAxis j) b
+  let p (d : ℤ) : GridLattice n := fun l => if l = i then a l + d else if l = j then a l - 1 else a l
+  have hci : c ≤ r i - 1 := min_le_right _ _
+  have hcA : c ≤ cA := (min_le_left _ _).trans (min_le_left _ _)
+  have hcB : c ≤ cB := (min_le_left _ _).trans (min_le_right _ _)
+  have hai : a i = c - 5 := by simp [a]
+  have haj : a j = r j + 2 := by simp [a, hij.symm]
+  have hr'i : r' i = r i := by simp [r', gridAxis, hij]
+  have hr'j : r' j = r j - 1 := by simp [r', gridAxis]
+  have hrflat (l : Fin n) (hi : l ≠ i) (hj : l ≠ j) : r l = a l := by simp [a, hi, hj]
+  have hr'flat (l : Fin n) (hi : l ≠ i) (hj : l ≠ j) : r' l = a l := by simp [r', gridAxis, a, hi, hj]
+  have hcutX (x : GridLattice n) (hx : x i ≤ c) : IsZero (X.obj x) := hA₀ x (hx.trans hcA)
+  have hcutY (x : GridLattice n) (hx : x i ≤ c) : IsZero (Y.obj x) := hB₀ x (hx.trans hcB)
+  obtain ⟨hX, ⟨eX⟩⟩ := tack_regular_descend s hs hA hattachA.1
+  obtain ⟨hY, ⟨eY⟩⟩ := tack_regular_descend s hs hB hattachB.1
+  have hAι : a i + 4 < r i := by omega
+  have hBι : a i + 3 < r' i := by omega
+  have hAj : r j < a j - 1 := by omega
+  have hBj : r' j < a j - 1 := by omega
+  let u := Function.update r i (a i + 4)
+  let v := Function.update r' i (a i + 3)
+  let S := (Set.Icc u r ∪ Set.Icc u (Function.update u j (a j - 1))) \ {r}
+  let S' := (Set.Icc v r' ∪ Set.Icc v (Function.update v j (a j - 1))) \ {r'}
+  obtain ⟨X', hX', eXI, eXE, _⟩ := tack_rail hij hAι hAj.le X hX hattachA.2.1 hattachA.2.2.1
+    hattachA.2.2.2 (fun x hx => hcutX x (by omega))
+  obtain ⟨Y', hY', eYI, eYE, _⟩ := tack_rail hij hBι hBj.le Y hY hattachB.2.1 hattachB.2.2.1
+    hattachB.2.2.2 (fun x hx => hcutY x (by omega))
+  obtain ⟨hR, hT, hExp, hbot, hp, hgeom⟩ := tack_shell_geometry hij a
+  obtain ⟨hSv, hSp, hpS, hSb⟩ := hgeom r 4 (by decide) (by decide) hAι hAj hrflat
+  obtain ⟨hS'v, hS'p, hpS', hS'b⟩ := hgeom r' 3 (by decide) (by decide) hBι hBj hr'flat
+  have hxz (x : GridLattice n) (hx : x ∉ S) (hi : x i ≤ c) : IsZero (X'.obj x) :=
+    (hcutX x hi).of_iso (eXE.app ⟨x, hx⟩)
+  have hyz (x : GridLattice n) (hx : x ∉ S') (hi : x i ≤ c) : IsZero (Y'.obj x) :=
+    (hcutY x hi).of_iso (eYE.app ⟨x, hx⟩)
+  have hcarr (x : GridLattice n) (hx : x ∈ R.carrier) : x i ≤ c := by
+    rw [hR] at hx
+    have hh := hx.2 i
+    change x i ≤ b i at hh
+    simp [b] at hh
+    omega
+  have hX'R : Indecomposable (onSet X' R.carrierᶜ) := tack_onset_indecomp hX' (fun x hx => by
+    have hxR : x ∈ R.carrier := by simpa using hx
+    exact hxz x (fun h => hSv x h hxR) (hcarr x hxR))
+  have hY'R : Indecomposable (onSet Y' R.carrierᶜ) := tack_onset_indecomp hY' (fun x hx => by
+    have hxR : x ∈ R.carrier := by simpa using hx
+    exact hyz x (fun h => hS'v x h hxR) (hcarr x hxR))
+  have hX'F := tack_rail_pfd eXI eXE (fun x => finitelyPresented_pfd hfpA (G x))
+  have hY'F := tack_rail_pfd eYI eYE (fun x => finitelyPresented_pfd hfpB (G x))
+  obtain ⟨W, hW, hWF, hWZ, hWz, hW3, hW4, hWmap⟩ := tack_gadget_ports (k := k) hij a
+  have hWR : Indecomposable (onSet W R.expanded) := tack_onset_indecomp hW
+    (fun x hx => hWZ x (fun h => hx (hT h)))
+  let O := R.expanded ∩ R.carrierᶜ
+  let p3 : O := ⟨p 3, hp 3 (by decide) (by decide)⟩
+  let p4 : O := ⟨p 4, hp 4 (by decide) (by decide)⟩
+  have hh43 : ¬ p4 ≤ p3 := by
+    intro h
+    have hi : p 4 i ≤ p 3 i := h i
+    simp [p] at hi
+  have hh34 : p3 ≠ p4 := fun h => hh43 (le_of_eq h.symm)
+  have hW' (x : O) (h3 : x ≠ p3) (h4 : x ≠ p4) : IsZero (W.obj x.val) := by
+    by_cases hx : x.val ∈ T
+    · have hj := hbot x.val hx x.property.2
+      rcases tack_port_row hij a hx hj with hi | hi | hi
+      · exact hWz x.val hx (by omega) hi
+      · exact (h3 (Subtype.ext hi)).elim
+      · exact (h4 (Subtype.ext hi)).elim
+    · exact hWZ x.val hx
+  have hX'' (x : O) (h4 : x ≠ p4) : IsZero (X'.obj x.val) :=
+    hxz x.val (fun h => h4 (Subtype.ext (hSp x.val h x.property.1))) (by have := (hExp x.val x.property.1).1; omega)
+  have hY'' (x : O) (h3 : x ≠ p3) : IsZero (Y'.obj x.val) :=
+    hyz x.val (fun h => h3 (Subtype.ext (hS'p x.val h x.property.1))) (by have := (hExp x.val x.property.1).1; omega)
+  have hX4 : Nonempty (X'.obj (p 4) ≅ ModuleCat.of k k) := ⟨eXI.app ⟨p 4, hpS⟩⟩
+  have hY3 : Nonempty (Y'.obj (p 3) ≅ ModuleCat.of k k) := ⟨eYI.app ⟨p 3, hpS'⟩⟩
+  obtain ⟨L, hL, hLF, ⟨eL⟩⟩ := tack_combine_rails (corollary3_6 R) W Y' X' hWR hY'R hX'R hWF hY'F hX'F
+    p3 p4 hh34 hh43 hW' hY'' hX'' hW3 hW4 hY3 hX4 (fun f => hWmap (leOfHom f))
+  let E := R.carrier ∪ S ∪ S'
+  have hEF : E.Finite := by
+    change (R.carrier ∪ S ∪ S').Finite
+    rw [hR]
+    exact ((Set.finite_Icc a b).union (tack_rail_fin (i := i) (j := j) (r := r) _ _)).union
+      (tack_rail_fin (i := i) (j := j) (r := r') _ _)
+  have hThin : ThinSet (5 * s) (gridCellUnion s hs E) := by
+    apply lemma3_9 s hs E 5
+    apply tack_five_thin (i := i) (j := j) (a := c) (b := a j) (c := r j) (by omega) E
+    intro x hx
+    rcases hx with (hx | hx) | hx
+    · rw [hR] at hx
+      have hi := hx.2 i
+      have hj := hx.2 j
+      change x i ≤ b i at hi
+      change x j ≤ b j at hj
+      simp [b] at hi hj
+      exact Or.inl ⟨by omega, hx.1 j, hj⟩
+    · rcases hSb x hx with h | h
+      · exact Or.inr (Or.inl ⟨by omega, by omega, h.2.1, h.2.2⟩)
+      · exact Or.inr (Or.inr ⟨by omega, by omega, h.2.le⟩)
+    · rcases hS'b x hx with h | h
+      · by_cases hh : r j ≤ x j
+        · exact Or.inr (Or.inl ⟨by omega, by omega, hh, h.2.2⟩)
+        · exact Or.inr (Or.inr ⟨by omega, by omega, by omega⟩)
+      · exact Or.inr (Or.inr ⟨by omega, by omega, by omega⟩)
+  have hER : Eᶜ ⊆ R.carrierᶜ := fun _ hx hr => hx (Or.inl (Or.inl hr))
+  have hES : Eᶜ ⊆ Sᶜ := fun _ hx hs => hx (Or.inl (Or.inr hs))
+  have hES' : Eᶜ ⊆ S'ᶜ := fun _ hx hs => hx (Or.inr hs)
+  have eGrid : Nonempty (onSet L Eᶜ ≅ onSet (X ⊞ Y) Eᶜ) := by
+    have e₁ : onSet L Eᶜ ≅ onSet (Y' ⊞ X') Eᶜ := Functor.isoWhiskerLeft (inclusion hER) eL
+    have e₂ := (tack_rail_agree Y X Y' X' eYE eXE hES' hES).some
+    have e₃ := Functor.isoWhiskerLeft (intoPoset Eᶜ) (biprod.braiding Y X)
+    exact ⟨e₁ ≪≫ e₂ ≪≫ e₃⟩
+  let V := (extend G).obj L
+  let Z := X ⊞ Y
+  let W' := (extend G).obj Z
+  let H := (Functor.whiskeringLeft (Grade n) (GridLattice n) (ModuleCat.{0} k)).obj F
+  let : PreservesBinaryBiproduct X Y H := preservesBinaryBiproduct_of_preservesBinaryProduct H
+  have eW : W' ≅ A ⊞ B := (tack_extend_floor_iso G (regularFloor_mono s) (regularFloor_le_iff s hs) Z).some.symm ≪≫
+    H.mapBiprod X Y ≪≫ biprod.mapIso eX eY
+  have hAgree : AgreeOutside V (A ⊞ B) (gridCellUnion s hs E) := by
+    obtain ⟨e⟩ := regularExtend_agree s hs E (X := L) (Y := Z) eGrid
+    exact ⟨e ≪≫ Functor.isoWhiskerLeft _ eW⟩
+  have hV : IsGridExtension G V := ⟨L, ⟨Iso.refl _⟩⟩
+  have hVFp : FinitelyPresented V := by
+    apply tack_finite_patch (by omega : 1 ≤ n) s hs hEF.toFinset (tack_biprod_fp hfpA hfpB)
+      (tack_pfd_extend s hs hLF) hV
+    simpa using (show AgreeOutside (A ⊞ B) V (gridCellUnion s hs E) from ⟨hAgree.some.symm⟩)
+  exact ⟨V, tack_extend_indecomposable s hs hL, hVFp, hV, gridCellUnion s hs E, hThin, hAgree⟩
 
 private theorem tack_interleaved_agree {A B : PM n k} {s : ℝ≥0} (hs : 0 < s)
     (h : ∃ U, ThinSet s U ∧ AgreeOutside A B U) : Interleaved A B s := by
