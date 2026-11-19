@@ -54,9 +54,9 @@ local instance [Finite P] : Fintype (ReverseUpsets P) := Fintype.ofFinite _
 
 local instance [Finite P] : LocallyFiniteOrder (ReverseUpsets P) := Fintype.toLocallyFiniteOrder
 
-/-- Section 7, p. 28. The endomorphism algebra of the sum of nonempty upsets is
-the incidence algebra of the reverse-inclusion poset. -/
-theorem upsetSum_end [Finite P] :
+/-- Section 7, p. 28. A greatest point ensures each nonempty upset is connected,
+as in the grid of Theorem 7.2. The upset generator has the reverse-inclusion incidence algebra. -/
+theorem upsetSum_end [Finite P] [OrderTop P] :
     Nonempty (End (upsetSum P k) ≃ₐ[k] IncidenceAlgebra k (ReverseUpsets P)) := by
   sorry
 
@@ -100,8 +100,8 @@ def upsetHom (P : Type) [PartialOrder P] (k : Type) [Field k] :
   linearYoneda k (C := PMod P k) ⋙ (Functor.whiskeringLeft _ _ _).obj (opOp (ReverseUpsets P) ⋙ (upsetModules P k).op)
 
 /-- Section 7, p. 28. Hom from the upset generator induces an equivalence on
-projectives and preserves relative projective dimension. -/
-theorem upsetHom_projective_equivalence [Finite P] :
+projectives and preserves relative projective dimension. Results used: `upsetSum_end`. -/
+theorem upsetHom_projective_equivalence [Finite P] [OrderTop P] :
     let A : ObjectProperty (PMod P k) := limitExact.Projective
     let B : ObjectProperty (PMod (ReverseUpsets P) k) := finiteOrdinaryExact.Projective
     ∃ e : A.FullSubcategory ≌ B.FullSubcategory,
