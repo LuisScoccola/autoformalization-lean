@@ -22,11 +22,361 @@ section Incidence
 
 variable [LocallyFiniteOrder P]
 
+private theorem incidence_mul_univ [Fintype P] (f g : IncidenceAlgebra k P) (a b : P) :
+    (f * g) a b = ∑ i : P, f a i * g i b := by
+  rw [IncidenceAlgebra.mul_apply]
+  apply Finset.sum_subset (Finset.subset_univ _)
+  intro i _ hi
+  by_cases hai : a ≤ i
+  · have hib : ¬ i ≤ b := fun h => hi (Finset.mem_Icc.mpr ⟨hai, h⟩)
+    rw [IncidenceAlgebra.apply_eq_zero_of_not_le hib, mul_zero]
+  · rw [IncidenceAlgebra.apply_eq_zero_of_not_le hai, zero_mul]
+
+private theorem incidence_product_module [Fintype P] (M : PMod P k) :
+    ∃ m : Module (IncidenceAlgebra k P)ᵐᵒᵖ (∀ a : P, M.obj a),
+      letI := m
+      ∀ (f : IncidenceAlgebra k P) (x : ∀ a : P, M.obj a) (b : P),
+        (MulOpposite.op f • x) b =
+          ∑ a : P, f a b • (if h : a ≤ b then (M.map (homOfLE h)).hom else 0) (x a) := by
+  classical
+  let edge (a b : P) : M.obj a →ₗ[k] M.obj b :=
+    if h : a ≤ b then (M.map (homOfLE h)).hom else 0
+  have hrefl (a : P) (x : M.obj a) : edge a a x = x := by
+    simp only [edge, dite_eq_left le_rfl]
+    rw [show homOfLE (le_rfl : a ≤ a) = 𝟙 a from Subsingleton.elim _ _, M.map_id]
+    rfl
+  have hcomp {a b c : P} (hab : a ≤ b) (hbc : b ≤ c) (x : M.obj a) :
+      edge b c (edge a b x) = edge a c x := by
+    simp only [edge, dite_eq_left hab, dite_eq_left hbc, dite_eq_left (hab.trans hbc)]
+    rw [show homOfLE (hab.trans hbc) = homOfLE hab ≫ homOfLE hbc from rfl, M.map_comp]
+    rfl
+  let act (f : IncidenceAlgebra k P) (x : ∀ a : P, M.obj a) (b : P) : M.obj b :=
+    ∑ a : P, f a b • edge a b (x a)
+  let m : Module (IncidenceAlgebra k P)ᵐᵒᵖ (∀ a : P, M.obj a) := {
+    smul f x := act f.unop x
+    one_smul x := by
+      funext b
+      change act 1 x b = x b
+      simp only [act]
+      rw [Finset.sum_eq_single_of_mem b (Finset.mem_univ b)]
+      · simp [hrefl]
+      · intro a _ ha
+        simp [ha]
+    mul_smul f g x := by
+      funext c
+      change act (g.unop * f.unop) x c = act f.unop (act g.unop x) c
+      simp only [act, incidence_mul_univ, Finset.sum_smul, map_sum, Finset.smul_sum, map_smul]
+      rw [Finset.sum_comm]
+      apply Finset.sum_congr rfl
+      intro b _
+      apply Finset.sum_congr rfl
+      intro a _
+      by_cases hab : a ≤ b
+      · by_cases hbc : b ≤ c
+        · rw [hcomp hab hbc, smul_smul, mul_comm]
+        · rw [IncidenceAlgebra.apply_eq_zero_of_not_le hbc, mul_zero, zero_smul, zero_smul]
+      · rw [IncidenceAlgebra.apply_eq_zero_of_not_le hab, zero_mul, zero_smul, zero_smul, smul_zero]
+    smul_zero f := by
+      funext b
+      change act f.unop 0 b = 0
+      simp [act]
+    smul_add f x y := by
+      funext b
+      change act f.unop (x + y) b = act f.unop x b + act f.unop y b
+      simp only [act, Pi.add_apply, map_add, smul_add, Finset.sum_add_distrib]
+    zero_smul x := by
+      funext b
+      change act 0 x b = 0
+      simp [act]
+    add_smul f g x := by
+      funext b
+      change act (f.unop + g.unop) x b = act f.unop x b + act g.unop x b
+      simp only [act, IncidenceAlgebra.add_apply, add_smul, Finset.sum_add_distrib] }
+  exact ⟨m, fun _ _ _ => rfl⟩
+
+private theorem incidence_unit_left [Fintype P] {a b : P} (hab : a ≤ b)
+    (f : IncidenceAlgebra k P) (i j : P) :
+    (intervalUnit k hab * f) i j = if i = a then f b j else 0 := by
+  rw [incidence_mul_univ, Finset.sum_eq_single_of_mem b (Finset.mem_univ b)]
+  · by_cases h : i = a <;> simp [intervalUnit, h]
+  · intro t _ ht
+    simp [intervalUnit, ht]
+
+private theorem incidence_units_mul [Fintype P] {a b c d : P} (hab : a ≤ b) (hcd : c ≤ d) :
+    intervalUnit k hab * intervalUnit k hcd =
+      if h : b = c then intervalUnit k (hab.trans (h.symm ▸ hcd)) else 0 := by
+  ext i j hij
+  rw [incidence_unit_left]
+  by_cases h : b = c
+  · subst c
+    by_cases hi : i = a <;> simp [intervalUnit, hi]
+  · simp [h, intervalUnit]
+
+private theorem incidence_row_expansion [Fintype P] (f : IncidenceAlgebra k P) (a : P) :
+    intervalUnit k (le_refl a) * f =
+      ∑ b : P, if h : a ≤ b then f a b • intervalUnit k h else 0 := by
+  ext i j hij
+  rw [incidence_unit_left]
+  let coord : IncidenceAlgebra k P →+ k := ⟨⟨(· i j), rfl⟩, fun _ _ => rfl⟩
+  change _ = coord _
+  rw [map_sum, Finset.sum_eq_single_of_mem j (Finset.mem_univ j)]
+  · by_cases h : a ≤ j
+    · by_cases hi : i = a <;> simp [coord, h, intervalUnit, hi, IncidenceAlgebra.constSMul_apply]
+    · have hi : i ≠ a := fun e => h (e ▸ hij)
+      simp [coord, h, hi]
+  · intro b _ hb
+    by_cases h : a ≤ b <;> simp [coord, h, intervalUnit, Ne.symm hb, IncidenceAlgebra.constSMul_apply]
+
+private theorem incidence_diag_sum [Fintype P] :
+    (∑ a : P, intervalUnit k (le_refl a)) = 1 := by
+  ext a b hab
+  let coord : IncidenceAlgebra k P →+ k := ⟨⟨(· a b), rfl⟩, fun _ _ => rfl⟩
+  change coord _ = _
+  rw [map_sum, Finset.sum_eq_single_of_mem a (Finset.mem_univ a)]
+  · simp [coord, intervalUnit, eq_comm]
+  · intro i _ hi
+    simp [coord, intervalUnit, Ne.symm hi]
+
+private theorem incidence_diagram_product [Finite P] :
+    ∃ F : PMod P k ⥤ ModuleCat.{0} (IncidenceAlgebra k P)ᵐᵒᵖ,
+      F.Full ∧ F.Faithful ∧ F.Additive ∧ F.EssSurj ∧
+      ∀ (M : PMod P k) (a : P), (∀ x : F.obj M, MulOpposite.op (intervalUnit k (le_refl a)) • x = 0) ↔
+        Subsingleton (M.obj a) := by
+  classical
+  letI := Fintype.ofFinite P
+  choose m hm using fun M : PMod P k => incidence_product_module M
+  let X (M : PMod P k) : ModuleCat (IncidenceAlgebra k P)ᵐᵒᵖ :=
+    letI := m M
+    ModuleCat.of _ (∀ a : P, M.obj a)
+  let edge (M : PMod P k) (a b : P) : M.obj a →ₗ[k] M.obj b :=
+    if h : a ≤ b then (M.map (homOfLE h)).hom else 0
+  have hact (M : PMod P k) (r : IncidenceAlgebra k P) (x : X M) (b : P) :
+      (MulOpposite.op r • x) b = ∑ a : P, r a b • edge M a b (x a) := hm M r x b
+  have hrefl (M : PMod P k) (a : P) (x : M.obj a) : edge M a a x = x := by
+    simp only [edge, dite_eq_left le_rfl]
+    rw [show homOfLE (le_rfl : a ≤ a) = 𝟙 a from Subsingleton.elim _ _, M.map_id]
+    rfl
+  have hsingle (M : PMod P k) {a b : P} (h : a ≤ b) (x : X M) :
+      (MulOpposite.op (intervalUnit k h) • x) = Pi.single b (M.map (homOfLE h) (x a)) := by
+    funext c
+    rw [hact, Finset.sum_eq_single_of_mem a (Finset.mem_univ a)]
+    · by_cases hc : c = b
+      · subst c
+        simp [intervalUnit, edge, h]
+      · simp [intervalUnit, hc]
+    · intro i _ hi
+      simp [intervalUnit, hi]
+  have hbase (M : PMod P k) (s : k) (x : X M) :
+      (MulOpposite.op (algebraMap k (IncidenceAlgebra k P) s) • x) = (s • (show ∀ a : P, M.obj a from x)) := by
+    funext b
+    rw [hact, Finset.sum_eq_single_of_mem b (Finset.mem_univ b)]
+    · change (s • (1 : IncidenceAlgebra k P)) b b • edge M b b (x b) = s • x b
+      simp [IncidenceAlgebra.constSMul_apply, hrefl]
+    · intro a _ ha
+      change (s • (1 : IncidenceAlgebra k P)) a b • edge M a b (x a) = 0
+      simp [IncidenceAlgebra.constSMul_apply, ha]
+  have hdiag (M : PMod P k) (a : P) (x : X M) :
+      (MulOpposite.op (intervalUnit k (le_refl a)) • x) = Pi.single a (x a) := by
+    rw [hsingle, show homOfLE (le_rfl : a ≤ a) = 𝟙 a from Subsingleton.elim _ _, M.map_id]
+    rfl
+  have hnat {M N : PMod P k} (f : M ⟶ N) (r : IncidenceAlgebra k P) (x : X M) (b : P) :
+      f.app b ((MulOpposite.op r • x) b) =
+        (MulOpposite.op r • (show X N from fun a => f.app a (x a))) b := by
+    change (f.app b).hom ((MulOpposite.op r • x) b) = _
+    simp only [hact, map_sum, map_smul]
+    apply Finset.sum_congr rfl
+    intro a _
+    congr 1
+    by_cases hab : a ≤ b
+    · simp only [edge, dite_eq_left hab]
+      exact congrArg (fun g : M.obj a ⟶ N.obj b => g (x a)) (f.naturality (homOfLE hab))
+    · simp [edge, hab]
+  let F : PMod P k ⥤ ModuleCat (IncidenceAlgebra k P)ᵐᵒᵖ := {
+    obj := X
+    map f := ModuleCat.ofHom {
+      toFun x a := f.app a (x a)
+      map_add' x y := funext fun a => (f.app a).hom.map_add (x a) (y a)
+      map_smul' r x := funext fun a => hnat f r.unop x a }
+    map_id _ := rfl
+    map_comp _ _ := rfl }
+  refine ⟨F, ⟨?_⟩, ⟨?_⟩, ⟨?_⟩, ⟨?_⟩, ?_⟩
+  · intro M N f
+    change X M ⟶ X N at f
+    have hfd (a : P) (x : X M) :
+        f (Pi.single a (x a)) = Pi.single a (f x a) := by
+      rw [← hdiag M, ← hdiag N]
+      exact f.hom.map_smul _ _
+    let p (a : P) : M.obj a →ₗ[k] N.obj a := {
+      toFun x := f (Pi.single a x) a
+      map_add' x y := by
+        rw [Pi.single_add]
+        exact congrFun (f.hom.map_add (Pi.single a x) (Pi.single a y)) a
+      map_smul' s x := by
+        change f (Pi.single a (s • x)) a = s • f (Pi.single a x) a
+        rw [Pi.single_smul, ← hbase M, show
+          f (MulOpposite.op (algebraMap k (IncidenceAlgebra k P) s) • Pi.single a x) = _
+          from f.hom.map_smul _ _, hbase N]
+        rfl }
+    let t : M ⟶ N := {
+      app a := ModuleCat.ofHom (p a)
+      naturality a b g := by
+        apply ModuleCat.hom_ext
+        apply LinearMap.ext
+        intro x
+        change f (Pi.single b (M.map g x)) b = N.map g (f (Pi.single a x) a)
+        have h := congrFun (f.hom.map_smul (MulOpposite.op (intervalUnit k (leOfHom g))) (Pi.single a x)) b
+        change f (MulOpposite.op (intervalUnit k (leOfHom g)) • Pi.single a x) b =
+          (MulOpposite.op (intervalUnit k (leOfHom g)) • f (Pi.single a x)) b at h
+        have hg : homOfLE (leOfHom g) = g := Subsingleton.elim _ _
+        rw [← hg]
+        simpa only [hsingle, Pi.single_eq_same] using h }
+    refine ⟨t, ?_⟩
+    apply ModuleCat.hom_ext
+    apply LinearMap.ext
+    intro x
+    funext a
+    exact (congrFun (hfd a x) a).trans (Pi.single_eq_same _ _)
+  · intro M N f g h
+    apply NatTrans.ext
+    funext a
+    apply ModuleCat.hom_ext
+    apply LinearMap.ext
+    intro x
+    have hh := congrArg (fun t : X M ⟶ X N => t (Pi.single a x) a) h
+    change f.app a ((Pi.single a x : ∀ b : P, M.obj b) a) =
+      g.app a ((Pi.single a x : ∀ b : P, M.obj b) a) at hh
+    simpa only [Pi.single_eq_same] using hh
+  · intros
+    rfl
+  · intro W
+    let c : k →+* (IncidenceAlgebra k P)ᵐᵒᵖ := (algebraMap k (IncidenceAlgebra k P)).toOpposite
+      (fun x y => Algebra.commutes x (algebraMap k (IncidenceAlgebra k P) y))
+    letI : Module k W := Module.compHom W c
+    let e {a b : P} (h : a ≤ b) : (IncidenceAlgebra k P)ᵐᵒᵖ := MulOpposite.op (intervalUnit k h)
+    let d (a : P) := e (le_refl a)
+    have hsComm (r : (IncidenceAlgebra k P)ᵐᵒᵖ) (s : k) (w : W) : r • (s • w) = s • (r • w) := by
+      change r • (c s • w) = c s • (r • w)
+      rw [← mul_smul, ← mul_smul]
+      congr 1
+      exact MulOpposite.unop_injective (Algebra.commutes s r.unop)
+    have ep {a b c' : P} (h : a ≤ b) (h' : b ≤ c') : e h' * e h = e (h.trans h') := by
+      apply MulOpposite.unop_injective
+      exact (incidence_units_mul h h').trans (dite_eq_left rfl)
+    have dz {a b : P} (h : a ≠ b) : d a * d b = 0 := by
+      apply MulOpposite.unop_injective
+      exact (incidence_units_mul (le_refl b) (le_refl a)).trans (dite_eq_right h.symm)
+    have sumd : (∑ a : P, d a) = 1 := by
+      change (∑ a : P, MulOpposite.opAddEquiv (intervalUnit k (le_refl a))) = _
+      rw [← map_sum, incidence_diag_sum]
+      rfl
+    let fixed (a : P) : Submodule k W := {
+      carrier := {w | d a • w = w}
+      zero_mem' := smul_zero _
+      add_mem' := by
+        intro x y hx hy
+        change d a • x = x at hx
+        change d a • y = y at hy
+        change d a • (x + y) = x + y
+        rw [smul_add, hx, hy]
+      smul_mem' := by
+        intro s w hw
+        change d a • w = w at hw
+        change d a • (s • w) = s • w
+        rw [hsComm, hw] }
+    let M : PMod P k := {
+      obj a := ModuleCat.of k (fixed a)
+      map {a b} g := ModuleCat.ofHom {
+        toFun x := ⟨e (leOfHom g) • x.val, by
+          change d b • (e (leOfHom g) • x.val) = _
+          rw [← mul_smul, ep]⟩
+        map_add' x y := Subtype.ext (smul_add _ x.val y.val)
+        map_smul' s x := Subtype.ext (hsComm _ s x.val) }
+      map_id a := by
+        apply ModuleCat.hom_ext
+        apply LinearMap.ext
+        intro x
+        apply Subtype.ext
+        exact x.property
+      map_comp f g := by
+        apply ModuleCat.hom_ext
+        apply LinearMap.ext
+        intro x
+        apply Subtype.ext
+        change e _ • x.val = e (leOfHom g) • (e (leOfHom f) • x.val)
+        rw [← mul_smul, ep] }
+    let T (x : X M) : W := ∑ a : P, (x a).val
+    have hdT (x : X M) (a : P) : d a • T x = (x a).val := by
+      simp only [T, Finset.smul_sum]
+      rw [Finset.sum_eq_single_of_mem a (Finset.mem_univ a)]
+      · exact (x a).property
+      · intro b _ hb
+        conv_lhs => rw [← (show d b • (x b).val = (x b).val from (x b).property)]
+        rw [← mul_smul, dz hb.symm, zero_smul]
+    have hTlin (r : IncidenceAlgebra k P) (x : X M) : T (MulOpposite.op r • x) = MulOpposite.op r • T x := by
+      have hmap (a b : P) : ((edge M a b (x a)) : fixed b).val =
+          if h : a ≤ b then e h • (x a).val else 0 := by
+        by_cases h : a ≤ b <;> simp [edge, h, M]
+      simp only [T, hact, Finset.smul_sum]
+      change (∑ b : P, (((∑ a : P, r a b • edge M a b (x a)) : fixed b) : W)) = _
+      simp only [Submodule.coe_sum]
+      rw [Finset.sum_comm]
+      apply Finset.sum_congr rfl
+      intro a _
+      have hx : d a • (x a).val = (x a).val := (x a).property
+      conv_rhs => rw [← hx, ← mul_smul]
+      change _ = MulOpposite.op (intervalUnit k (le_refl a) * r) • (x a).val
+      rw [incidence_row_expansion]
+      change _ = MulOpposite.opAddEquiv (∑ b : P, if h : a ≤ b then r a b • intervalUnit k h else 0) • _
+      rw [map_sum, Finset.sum_smul]
+      apply Finset.sum_congr rfl
+      intro b _
+      change (((r a b • edge M a b (x a)) : fixed b) : W) = _
+      rw [Submodule.coe_smul, hmap]
+      by_cases h : a ≤ b
+      · simp only [dite_eq_left h]
+        change c (r a b) • (e h • (x a).val) = _
+        rw [← mul_smul]
+        congr 1
+        apply MulOpposite.unop_injective
+        exact ((Algebra.commutes (r a b) (intervalUnit k h)).symm.trans (Algebra.smul_def ..).symm)
+      · simp [h]
+    let t : X M ⟶ W := ModuleCat.ofHom {
+      toFun := T
+      map_add' x y := Finset.sum_add_distrib
+      map_smul' r x := hTlin r.unop x }
+    have hbij : Function.Bijective t := by
+      constructor
+      · intro x y h
+        funext a
+        apply Subtype.ext
+        exact (hdT x a).symm.trans ((congrArg (fun w : W => d a • w) h).trans (hdT y a))
+      · intro w
+        refine ⟨fun a => ⟨d a • w, ?_⟩, ?_⟩
+        · change d a • (d a • w) = _
+          rw [← mul_smul, ep]
+        · change (∑ a : P, d a • w) = w
+          rw [← Finset.sum_smul, sumd, one_smul]
+    letI : IsIso t := (ConcreteCategory.isIso_iff_bijective _).mpr hbij
+    exact ⟨M, ⟨asIso t⟩⟩
+  · intro M a
+    change (∀ x : X M, _) ↔ _
+    constructor
+    · intro h
+      have hz (y : M.obj a) : y = 0 := by
+        have hy := congrFun (h (Pi.single a y)) a
+        change (MulOpposite.op (intervalUnit k (le_refl a)) • (Pi.single a y : X M)) a = 0 at hy
+        simpa only [hdiag, Pi.single_eq_same] using hy
+      exact ⟨fun x y => (hz x).trans (hz y).symm⟩
+    · intro h x
+      rw [hdiag, h.elim (x a) 0, Pi.single_zero]
+
 /-- Lemma 2.1, pp. 6 and 31–32. For a finite poset, diagrams of vector spaces are
 right modules over the incidence algebra. `ModuleCat` uses left modules in the same universe. -/
 theorem lemma2_1_finite [Finite P] :
     ∃ e : PMod P k ≌ ModuleCat.{0} (IncidenceAlgebra k P)ᵐᵒᵖ, e.functor.Additive := by
-  sorry
+  obtain ⟨F, hFull, hFaithful, hAdd, hSurj, _⟩ := incidence_diagram_product (P := P) (k := k)
+  letI : F.IsEquivalence := ⟨hFaithful, hFull, hSurj⟩
+  exact ⟨F.asEquivalence, hAdd⟩
 
 def removedDiagonal (k : Type) [Field k] (Q : Finset P) : IncidenceAlgebra k P :=
   ∑ q ∈ Q, intervalUnit k (le_refl q)
@@ -216,6 +566,129 @@ theorem lemma5_5_basis [Finite P] (Q : Finset P) :
 def VanishesOn (Q : Set P) : ObjectProperty (PMod P k) :=
   fun M => ∀ q ∈ Q, Subsingleton (M.obj q)
 
+private theorem incidence_restrict_full {R S : Type} [Ring R] [Ring S]
+    (f : R →+* S) (hf : Function.Surjective f) : (ModuleCat.restrictScalars.{0} f).Full := by
+  constructor
+  intro M N g
+  let p : M ⟶ N := ModuleCat.ofHom {
+    toFun := g
+    map_add' := g.hom.map_add
+    map_smul' s x := by
+      obtain ⟨r, rfl⟩ := hf s
+      exact g.hom.map_smul r x }
+  exact ⟨p, rfl⟩
+
+private theorem incidence_annihilation_iso {R : Type} [Ring R] (I : TwoSidedIdeal R)
+    {X Y : ModuleCat.{0} Rᵐᵒᵖ} (e : X ≅ Y)
+    (hX : ∀ r ∈ I, ∀ x : X, MulOpposite.op r • x = 0) :
+    ∀ r ∈ I, ∀ y : Y, MulOpposite.op r • y = 0 := by
+  intro r hr y
+  have h : e.hom (e.inv y) = y := by
+    exact congrArg (fun t : Y ⟶ Y => t y) e.inv_hom_id
+  rw [← h, ← e.hom.hom.map_smul, hX r hr, map_zero]
+
+private theorem incidence_restrict_image {R : Type} [Ring R] (I : TwoSidedIdeal R)
+    (W : ModuleCat.{0} Rᵐᵒᵖ) :
+    (ModuleCat.restrictScalars.{0} I.ringCon.mk'.op).essImage W ↔
+      ∀ r ∈ I, ∀ x : W, MulOpposite.op r • x = 0 := by
+  let c := I.ringCon
+  let f : Rᵐᵒᵖ →+* c.Quotientᵐᵒᵖ := c.mk'.op
+  change (ModuleCat.restrictScalars.{0} f).essImage W ↔ _
+  constructor
+  · rintro ⟨V, ⟨e⟩⟩
+    apply incidence_annihilation_iso I e
+    intro r hr x
+    have hz : c.mk' r = 0 := by
+      apply Quotient.sound
+      exact (TwoSidedIdeal.rel_iff I r 0).mpr (by simpa using hr)
+    change MulOpposite.op (c.mk' r) • (show V from x) = 0
+    rw [hz, MulOpposite.op_zero, zero_smul]
+  · intro hW
+    have hf : Function.Surjective f := by
+      intro s
+      obtain ⟨r, hr⟩ := c.mk'_surjective s.unop
+      exact ⟨MulOpposite.op r, MulOpposite.unop_injective hr⟩
+    let act (s : c.Quotientᵐᵒᵖ) (x : W) : W := Quotient.liftOn s.unop (fun r => MulOpposite.op r • x)
+      (fun r s hrs => by
+        have hz := hW (r - s) ((TwoSidedIdeal.rel_iff I r s).mp hrs) x
+        change MulOpposite.opAddEquiv (r - s) • x = 0 at hz
+        change MulOpposite.opAddEquiv r • x = MulOpposite.opAddEquiv s • x
+        simpa only [map_sub, sub_smul, sub_eq_zero] using hz)
+    have hact (r : Rᵐᵒᵖ) (x : W) : act (f r) x = r • x := rfl
+    let mod : Module c.Quotientᵐᵒᵖ W := {
+      smul := act
+      one_smul x := by change act 1 x = _; rw [← f.map_one, hact, one_smul]
+      mul_smul s t x := by
+        obtain ⟨r, rfl⟩ := hf s
+        obtain ⟨u, rfl⟩ := hf t
+        change act (f r * f u) x = act (f r) (act (f u) x)
+        rw [← f.map_mul, hact, hact, hact, mul_smul]
+      smul_zero s := by
+        obtain ⟨r, rfl⟩ := hf s
+        change act (f r) 0 = 0
+        rw [hact, smul_zero]
+      smul_add s x y := by
+        obtain ⟨r, rfl⟩ := hf s
+        change act (f r) (x + y) = act (f r) x + act (f r) y
+        simp only [hact, smul_add]
+      zero_smul x := by change act 0 x = _; rw [← f.map_zero, hact, zero_smul]
+      add_smul s t x := by
+        obtain ⟨r, rfl⟩ := hf s
+        obtain ⟨u, rfl⟩ := hf t
+        change act (f r + f u) x = act (f r) x + act (f u) x
+        simp only [← f.map_add, hact, add_smul] }
+    let V : ModuleCat.{0} c.Quotientᵐᵒᵖ :=
+      letI := mod
+      ModuleCat.of _ W
+    let g : (ModuleCat.restrictScalars f).obj V ⟶ W := ModuleCat.ofHom {
+      toFun x := x
+      map_add' _ _ := rfl
+      map_smul' r x := hact r x }
+    have : IsIso g := (ConcreteCategory.isIso_iff_bijective _).mpr Function.bijective_id
+    exact ⟨V, ⟨asIso g⟩⟩
+
+private theorem incidence_factor_equivalence {C D E : Type 1}
+    [Category.{0} C] [Category.{0} D] [Category.{0} E]
+    (G : C ⥤ E) (H : D ⥤ E) [G.Full] [G.Faithful] [H.Full] [H.Faithful]
+    (himage : ∀ W, H.essImage W ↔ G.essImage W) :
+    ∃ e : C ≌ D, Nonempty (e.functor ⋙ H ≅ G) := by
+  have hG (X : C) : H.essImage (G.obj X) := (himage _).mpr ⟨X, ⟨Iso.refl _⟩⟩
+  let F := Functor.essImage.liftFunctor G H hG
+  let α : F ⋙ H ≅ G := Functor.essImage.liftFunctorCompIso G H hG
+  have hFaithful : F.Faithful := Functor.Faithful.of_comp_iso α
+  have hFull : F.Full := Functor.Full.of_comp_faithful_iso α
+  have hSurj : F.EssSurj := ⟨fun W => by
+    obtain ⟨X, ⟨u⟩⟩ := (himage (H.obj W)).mp ⟨W, ⟨Iso.refl _⟩⟩
+    exact ⟨X, ⟨H.preimageIso (α.app X ≪≫ u)⟩⟩⟩
+  let : F.IsEquivalence := ⟨hFaithful, hFull, hSurj⟩
+  exact ⟨F.asEquivalence, ⟨α⟩⟩
+
+private theorem incidence_annihilates_removed_iff (Q : Finset P)
+    (W : ModuleCat.{0} (IncidenceAlgebra k P)ᵐᵒᵖ) :
+    (∀ r ∈ removedIdeal k Q, ∀ x : W, MulOpposite.op r • x = 0) ↔
+      ∀ a ∈ Q, ∀ x : W, MulOpposite.op (intervalUnit k (le_refl a)) • x = 0 := by
+  refine ⟨fun h a ha => h _ (intervalUnit_mem_removedIdeal Q ha le_rfl le_rfl), ?_⟩
+  intro h r hr
+  change r ∈ TwoSidedIdeal.span {removedDiagonal k Q} at hr
+  refine TwoSidedIdeal.span_induction (p := fun f _ => ∀ x : W, MulOpposite.op f • x = 0)
+    ?_ ?_ ?_ ?_ ?_ ?_ hr
+  · intro f hf x
+    have he : f = removedDiagonal k Q := hf
+    subst f
+    change MulOpposite.opAddEquiv (∑ a ∈ Q, intervalUnit k (le_refl a)) • x = 0
+    rw [map_sum, Finset.sum_smul]
+    exact Finset.sum_eq_zero fun a ha => h a ha x
+  · intro x
+    rw [MulOpposite.op_zero, zero_smul]
+  · intro f g _ _ hf hg x
+    rw [MulOpposite.op_add, add_smul, hf, hg, add_zero]
+  · intro f _ hf x
+    rw [MulOpposite.op_neg, neg_smul, hf, neg_zero]
+  · intro f g _ hg x
+    rw [MulOpposite.op_mul, mul_smul, hg]
+  · intro f g _ hg x
+    rw [MulOpposite.op_mul, mul_smul, hg, smul_zero]
+
 /-- Lemma 5.5, p. 17. Restriction of scalars identifies quotient modules with
 incidence diagrams that vanish at the removed vertices, in the same module universe. -/
 theorem quotient_diagram_equivalence [Finite P] (Q : Finset P) :
@@ -223,7 +696,35 @@ theorem quotient_diagram_equivalence [Finite P] (Q : Finset P) :
       ∃ d : PMod P k ≌ ModuleCat.{0} (IncidenceAlgebra k P)ᵐᵒᵖ,
         Nonempty (e.functor ⋙ ModuleCat.restrictScalars ((removedIdeal k Q).ringCon.mk'.op) ≅
           (VanishesOn (k := k) (Q : Set P)).ι ⋙ d.functor) := by
-  sorry
+  obtain ⟨F, hF, hF', _, hF'', hd⟩ := incidence_diagram_product (P := P) (k := k)
+  let : F.IsEquivalence := ⟨hF', hF, hF''⟩
+  let I := removedIdeal k Q
+  let f := I.ringCon.mk'.op
+  let H := ModuleCat.restrictScalars.{0} f
+  let G := (VanishesOn (k := k) (Q : Set P)).ι ⋙ F
+  have hf : Function.Surjective f := by
+    intro s
+    obtain ⟨r, hr⟩ := I.ringCon.mk'_surjective s.unop
+    exact ⟨MulOpposite.op r, MulOpposite.unop_injective hr⟩
+  let : H.Full := incidence_restrict_full f hf
+  let : H.Faithful := inferInstanceAs (ModuleCat.restrictScalars f).Faithful
+  let : G.Full := Functor.Full.comp _ _
+  let : G.Faithful := Functor.Faithful.comp _ _
+  have hdiag (M : PMod P k) : VanishesOn (Q : Set P) M ↔
+      ∀ r ∈ I, ∀ x : F.obj M, MulOpposite.op r • x = 0 := by
+    rw [incidence_annihilates_removed_iff]
+    exact ⟨fun h a ha => (hd M a).mpr (h a ha), fun h a ha => (hd M a).mp (h a ha)⟩
+  have himage (W : ModuleCat.{0} (IncidenceAlgebra k P)ᵐᵒᵖ) : H.essImage W ↔ G.essImage W := by
+    change (ModuleCat.restrictScalars I.ringCon.mk'.op).essImage W ↔ _
+    rw [incidence_restrict_image]
+    constructor
+    · intro hW
+      obtain ⟨M, ⟨u⟩⟩ := hF''.mem_essImage W
+      exact ⟨⟨M, (hdiag M).mpr (incidence_annihilation_iso I u.symm hW)⟩, ⟨u⟩⟩
+    · rintro ⟨M, ⟨u⟩⟩
+      exact incidence_annihilation_iso I u ((hdiag M.obj).mp M.property)
+  obtain ⟨e, h⟩ := incidence_factor_equivalence G H himage
+  exact ⟨e, F.asEquivalence, h⟩
 
 end Incidence
 
