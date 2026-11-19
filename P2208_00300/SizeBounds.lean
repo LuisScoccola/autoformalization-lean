@@ -1,4 +1,5 @@
 import P2208_00300.RankStability
+import P2208_00300.BettiExt
 import P2112_11901.Betti
 import Mathlib.Analysis.SpecialFunctions.Pow.Real
 
