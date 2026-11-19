@@ -8,8 +8,9 @@ Lean formalizations of papers by Luis Scoccola.
 |:---|:---|---:|---:|---:|---:|---:|:---|
 | [ScoccolaPhd](ScoccolaPhd/README.md) | Luis N. Scoccola, *Locally Persistent Categories and Metric Properties of Interleaving Distances* (PhD thesis, Western University, 2020) | 20,210 | 779/783 | 3 | 10/10 | 21 (2 open) | `Classical.choice`, `Quot.sound`, `propext` |
 | [P2411_19319](P2411_19319/README.md) | Riju Bindua, Thomas Brüstle, Luis Scoccola, *Decomposing zero-dimensional persistent homology over rooted tree quivers* ([arXiv:2411.19319](https://arxiv.org/abs/2411.19319), 2024) | 13,935 | 578/578 | 0 | 5/5 | 11 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
-| [Persistence](Persistence/README.md) | Autoformalization project, *Shared persistence library* (Lean library, 2026) | 725 | 39/39 | 0 | 1/1 | 0 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
-| [P2410_22242](P2410_22242/README.md) | Yuan Luo, Dmitriy Morozov, Luis Scoccola, *Computing Betti tables and minimal presentations of zero-dimensional persistent homology* ([arXiv:2410.22242](https://arxiv.org/abs/2410.22242), 2024) | 13,084 | 525/525 | 0 | 6/6 | 14 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
+| [Persistence](Persistence/README.md) | Autoformalization project, *Shared persistence library* (Lean library, 2026) | 786 | 40/40 | 0 | 1/1 | 0 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
+| [P2410_22242](P2410_22242/README.md) | Yuan Luo, Dmitriy Morozov, Luis Scoccola, *Computing Betti tables and minimal presentations of zero-dimensional persistent homology* ([arXiv:2410.22242](https://arxiv.org/abs/2410.22242), 2024) | 13,028 | 525/525 | 0 | 6/6 | 14 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
+| [P2112_11901](P2112_11901/README.md) | Steve Oudot, Luis Scoccola, *On the stability of multigraded Betti numbers and Hilbert functions* ([arXiv:2112.11901](https://arxiv.org/abs/2112.11901), 2021) | 1,779 | 8/113 | 103 | 0/7 | 7 (7 open) | `Classical.choice`, `Quot.sound`, `propext` |
 
 <!-- END GENERATED: projects -->
 

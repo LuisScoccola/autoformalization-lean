@@ -40,12 +40,12 @@ contains `sorry`. A **proved** result uses only `propext`,
 |  | [Higher.lean](Higher.lean) | 407 | 14 | 8 | 0 | 0 | 866 (<code>cohom_finrank_congr</code>) | 7,817 (<code>simple_finrank</code>) | [<code>simple_subsingleton</code>](Higher.lean#L199) | — |
 |  | [Igusa.lean](Igusa.lean) | 1,082 | 29 | 0 | 0 | 0 | 1,930 (<code>igusa_eval_differential</code>) | 18,346 (<code>igusa_chain_cohom_finrank</code>) | [<code>igusa_eval_radical</code>](Igusa.lean#L588) | — |
 |  | [MinimalGraphs.lean](MinimalGraphs.lean) | 546 | 17 | 4 | 0 | 0 | 1,078 (<code>FGraph.spliced_min_res._proof_1_3</code>) | 5,447 (<code>FGraph.lemma3_1_isRes</code>) | [<code>FGraph.edge_minimal_kernel_coord</code>](MinimalGraphs.lean#L216) | — |
-|  | [Modules.lean](Modules.lean) | 285 | 12 | 0 | 0 | 0 | 410 (<code>exists_S</code>) | 13,729 (<code>lemma2_14_le</code>) | [<code>exists_S</code>](Modules.lean#L18) | — |
+|  | [Modules.lean](Modules.lean) | 229 | 12 | 0 | 0 | 0 | 410 (<code>exists_S</code>) | 8,451 (<code>lemmaA_1_counterexample</code>) | [<code>exists_S</code>](Modules.lean#L18) | — |
 |  | [Multicritical.lean](Multicritical.lean) | 350 | 12 | 18 | 2 | 0 | 378 (<code>MGraph.Choice.mk.injEq</code>) | 3,333 (<code>MGraph.multicritical_counterexample</code>) | [<code>MGraph.mc1_fv_ne</code>](Multicritical.lean#L176) | — |
 |  | [PosetCohom.lean](PosetCohom.lean) | 578 | 17 | 0 | 0 | 0 | 819 (<code>suspension_cochain_data</code>) | 122,973 (<code>exists_poset_cohom_one_data</code>) | [<code>suspension_cohom_zero</code>](PosetCohom.lean#L480) | — |
 |  | [TheoremD.lean](TheoremD.lean) | 464 | 8 | 0 | 0 | 0 | 1,376 (<code>finite_kernel_cover_scalar_descent</code>) | 61,440 (<code>h0_resolvable_scalar_descent</code>) | [<code>h0_resolvable_scalar_descent</code>](TheoremD.lean#L319) | — |
 |  | [P2410_22242.lean](../P2410_22242.lean) | 16 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **13,084** | **530** | **117** | **8** | **0** | **2,638** (<code>even_beta</code>) | **122,973** (<code>exists_poset_cohom_one_data</code>) | | |
+| **Total / maximum** | | **13,028** | **530** | **117** | **8** | **0** | **2,638** (<code>even_beta</code>) | **122,973** (<code>exists_poset_cohom_one_data</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.

@@ -39,9 +39,9 @@ _No changes recorded yet._
 
 | Prefix | File | Lines | Statements | Defs | Types | `sorry`s | Max statement DAG (statement) | Max proof DAG (proof) | Max proof dependency footprint | Theorems with `sorry` |
 |:---|:---|---:|---:|---:|---:|---:|:---|:---|:---|:---|
-|  | [Modules.lean](Modules.lean) | 724 | 39 | 22 | 1 | 0 | 1,374 (<code>step_full</code>) | 39,792 (<code>exists_min_res</code>) | [<code>lemma2_5</code>](Modules.lean#L242) | — |
+|  | [Modules.lean](Modules.lean) | 785 | 40 | 22 | 1 | 0 | 1,374 (<code>step_full</code>) | 39,792 (<code>exists_min_res</code>) | [<code>lemma2_5</code>](Modules.lean#L242) | — |
 |  | [Persistence.lean](../Persistence.lean) | 1 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **725** | **39** | **22** | **1** | **0** | **1,374** (<code>step_full</code>) | **39,792** (<code>exists_min_res</code>) | | |
+| **Total / maximum** | | **786** | **40** | **22** | **1** | **0** | **1,374** (<code>step_full</code>) | **39,792** (<code>exists_min_res</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.

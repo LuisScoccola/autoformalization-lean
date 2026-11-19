@@ -719,6 +719,67 @@ theorem exists_min_res {M : PMod P k} {n : ℕ} (C0 : Resolution M) (h0 : C0.IsR
     have := ((S (i + 1)).2.2.2.2.2 hi).1
     cases i <;> exact this
 
+theorem Resolution.fiberCard_le_of_isMinRes {M : PMod P k} {n : ℕ}
+    {C C' : Resolution M} (hC : C.IsMinRes n) (hC' : C'.IsRes n) (i : ℕ) (hi : i ≤ n) (r : P) :
+    fiberCard (C.g i) r ≤ fiberCard (C'.g i) r := by
+  obtain ⟨hCfin, hCcov, hCmin⟩ := hC
+  obtain ⟨hC'fin, hC'surj, hC'cov⟩ := hC'
+  have hCcov' : IsMinCover C.ε (fun _ => ⊤) := hCcov
+  have hCsurj : IsSurj C.ε := fun r => LinearMap.range_eq_top.mp (hCcov'.2.1 r)
+  have main : ∀ j, j ≤ n → ∃ (φ : free k (C.I j) (C.g j) ⟶ free k (C'.I j) (C'.g j))
+      (ψ : free k (C'.I j) (C'.g j) ⟶ free k (C.I j) (C.g j)), φ ≫ ψ = 𝟙 _ ∧
+      (∀ r x, x ∈ C.kerAt j r → (φ.app r).hom x ∈ C'.kerAt j r) ∧
+      (∀ r y, y ∈ C'.kerAt j r → (ψ.app r).hom y ∈ C.kerAt j r) := by
+    intro j
+    induction j with
+    | zero =>
+      intro _
+      obtain ⟨φ0, hφ0⟩ := lemma2_4 C'.ε hC'surj (C.g 0) C.ε
+      obtain ⟨ψ0, hψ0⟩ := lemma2_4 C.ε hCsurj (C'.g 0) C'.ε
+      have hθ : (φ0 ≫ ψ0) ≫ C.ε = C.ε := by rw [Category.assoc, hψ0, hφ0]
+      haveI : IsIso (φ0 ≫ ψ0) := isIso_of_comp_eq hCcov' _ hθ
+      obtain ⟨ψ1, hψ1, hψ1z⟩ := retract_fix φ0 ψ0
+      refine ⟨φ0, ψ1, hψ1, ?_, ?_⟩
+      · intro r x hx
+        rw [mem_kerAt_zero] at hx ⊢
+        rw [comp_eq_apply hφ0]; exact hx
+      · intro r y hy
+        rw [mem_kerAt_zero] at hy ⊢
+        have h2 : ψ1 ≫ C.ε = C'.ε := by rw [hψ1z C.ε hθ, hψ0]
+        rw [comp_eq_apply h2]; exact hy
+    | succ j ih =>
+      intro hj
+      have hjn : j < n := hj
+      obtain ⟨φ, ψ, hφψ, hφ, hψ⟩ := ih hjn.le
+      obtain ⟨hfinj, hcovj, hminj⟩ := hCmin j hjn
+      have hcov' := hC'cov j hjn
+      obtain ⟨φ', hφ'⟩ := lift_through_cover hcov' (C.d j ≫ φ) (fun r x =>
+        hφ r _ ((hcovj r).le ⟨x, rfl⟩))
+      obtain ⟨ψ', hψ'⟩ := lift_through_cover hcovj (C'.d j ≫ ψ) (fun r y =>
+        hψ r _ ((hcov' r).le ⟨y, rfl⟩))
+      have hθ : (φ' ≫ ψ') ≫ C.d j = C.d j := by
+        rw [Category.assoc, hψ', ← Category.assoc, hφ', Category.assoc, hφψ, Category.comp_id]
+      haveI : IsIso (φ' ≫ ψ') := isIso_of_comp_eq ⟨hfinj, hcovj, hminj⟩ _ hθ
+      obtain ⟨ψ'', hψ''1, hψ''z⟩ := retract_fix φ' ψ'
+      have hψ''d : ψ'' ≫ C.d j = C'.d j ≫ ψ := by rw [hψ''z _ hθ, hψ']
+      refine ⟨φ', ψ'', hψ''1, ?_, ?_⟩
+      · intro r x hx
+        rw [mem_kerAt_succ] at hx ⊢
+        rw [comp_eq_apply hφ']
+        show (φ.app r).hom (((C.d j).app r).hom x) = 0
+        rw [hx, map_zero]
+      · intro r y hy
+        rw [mem_kerAt_succ] at hy ⊢
+        rw [comp_eq_apply hψ''d]
+        show (ψ.app r).hom (((C'.d j).app r).hom y) = 0
+        rw [hy, map_zero]
+  obtain ⟨φ, ψ, hφψ, -, -⟩ := main i hi
+  haveI := hCfin i hi
+  haveI := hC'fin i hi
+  refine fiber_le_of_retract φ ψ r (fun x => ?_)
+  have := comp_eq_apply hφψ r x
+  simpa using this
+
 end Resolutions
 
 end P2410_22242
