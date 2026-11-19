@@ -205,7 +205,9 @@ private theorem finite_singularHomology_zero_of_finite_cells (L : Set X) [CWComp
     (DirectSum.linearEquivFunOnFintype k (ZerothHomotopy L) (fun _ => k))
   exact Module.Finite.equiv el.symm
 
-/-- Section 8.2, p. 20. Homology of a finite CW sublevel filtration is finitely presented.
+/-- Corollary 8.3, p. 20. Homology of a finite CW sublevel filtration is finitely presented.
+**Gap (proof gap).** The formalization lacks the excision computation of relative homology
+for consecutive CW skeleta. Degree zero and reduction to pointwise finite dimension are proved.
 Results used: the finite cellular chain complexes and the grid of grades of the cells. -/
 theorem sublevelHomology_finitelyPresented [T2Space X] {K : Set X} [CWComplex K]
     [Fintype (CWCells K)] {f : CWCells K → Grade n} (hf : MonotoneCellGrades f) (i : ℕ) :
@@ -471,7 +473,9 @@ private theorem presents_of_iso {r c : ℕ} {A : Matrix (Fin r) (Fin c) k}
     change (π.app x).hom y = 0 ↔ (e.app x).toLinearEquiv ((π.app x).hom y) = 0
     exact ((e.app x).toLinearEquiv.map_eq_zero_iff).symm
 
-/-- Section 8.2, p. 20. The across-degree 1-presentation bound for cellular filtrations.
+/-- Corollary 8.3, p. 20. The across-degree 1-presentation bound for cellular filtrations.
+**Gap (proof gap).** The formalization lacks a cellular-to-singular comparison natural under
+sublevel inclusions and the across-degree count of row and column charges.
 Source: arXiv:2106.13589, Theorem 1.9(i), p=1. Results used: compatible cellular boundary
 matrices and the across-degree Betti stability of presentations. -/
 theorem cellular_presentation_stability [T2Space X] {K : Set X} [CWComplex K]
