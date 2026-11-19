@@ -661,7 +661,21 @@ theorem wild_representation (P : Type) [LinearOrder P] (hP : Nonempty (Fin 4 ↪
       (∀ M : ModuleCat.{0} A, Module.Finite k M → Indecomposable M → Indecomposable (F.obj M)) ∧
       (∀ M N : ModuleCat.{0} A, Module.Finite k M → Module.Finite k N →
         Nonempty (F.obj M ≅ F.obj N) → Nonempty (M ≅ N)) := by
-  sorry
+  obtain ⟨j⟩ := hP
+  obtain ⟨d, v, hv⟩ := Module.Finite.exists_fin (R := k) (M := A)
+  let b := Fin.snoc (α := fun _ : Fin (d + 1) => A) v 0
+  have hb : Submodule.span k (Set.range b) = ⊤ := by
+    rw [← top_le_iff, ← hv]
+    exact Submodule.span_mono (by rintro _ ⟨i, rfl⟩; exact ⟨i.castSucc, Fin.snoc_castSucc _ _ _⟩)
+  letI : Category (Fin n → P) := Preorder.smallCategory _
+  let G := wildOrderEmbedding hn j
+  let J : WildNode ⥤ (Fin n → P) := G.monotone.functor
+  let L := J.lan (H := ModuleCat.{0} k)
+  letI : L.IsLeftAdjoint := (J.lanAdjunction (ModuleCat.{0} k)).isLeftAdjoint
+  let F := wildFunctor (k := k) b ⋙ L
+  have hF : F.FullyFaithful := (wildFullyFaithful b hb).comp (wildLanFullyFaithful G)
+  exact ⟨F, fun M hM => wildLanPresentation J _ (wildFinitePresentation _ (wildPfd b hM)),
+    fun _ _ hM => wildIndecomposable F hF hM, fun _ _ _ _ ⟨e⟩ => ⟨hF.preimageIso e⟩⟩
 
 def PrimitiveIdempotent {R : Type*} [Ring R] (x : R) : Prop :=
   IsIdempotentElem x ∧ x ≠ 0 ∧ ∀ i e, IsIdempotentElem i → IsIdempotentElem e →
