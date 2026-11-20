@@ -160,11 +160,11 @@ class Project:
         return LEAN_ROOT / self.lib
 
     def module(self, path: Path) -> str:
-        return self.lib if path.parent == LEAN_ROOT else f"{self.lib}.{path.stem}"
+        return ".".join(path.relative_to(LEAN_ROOT).with_suffix("").parts)
 
     def link(self, path: Path) -> str:
         """Path of `path` relative to the project's README."""
-        return f"../{path.name}" if path.parent == LEAN_ROOT else path.name
+        return f"../{path.name}" if path.parent == LEAN_ROOT else path.relative_to(self.dir).as_posix()
 
 
 def natural_key(path: Path):
@@ -181,7 +181,7 @@ def load_projects() -> list[Project]:
                 if not l.get("srcDir", "").startswith("vendor/")):
         if lib not in works:
             raise RuntimeError(f"lean_lib {lib} has no [{lib}] table in works.toml")
-        files = [LEAN_ROOT / f"{lib}.lean", *sorted((LEAN_ROOT / lib).glob("*.lean"), key=natural_key)]
+        files = [LEAN_ROOT / f"{lib}.lean", *sorted((LEAN_ROOT / lib).rglob("*.lean"), key=natural_key)]
         projects.append(Project(lib, works[lib], [f for f in files if f.exists()]))
     return projects
 
@@ -398,7 +398,7 @@ def stats_block(p: Project) -> str:
         else:
             ds = sorted({short(x, p) for x in m["direct_sorry"]})
             names = ", ".join(f"<code>{html.escape(x)}</code>" for x in ds) or "—"
-        prefix, suffix = file_parts(f)
+        prefix, suffix = ("", rel) if f.parent not in (p.dir, LEAN_ROOT) else file_parts(f)
         cell = f"**{prefix}**" if prefix and prefix != prev else ""
         prev = prefix
         vals = [c[k] for k in ("lines", "statements", "defs", "types", "sorry")]
