@@ -712,7 +712,201 @@ theorem corollary4_6 (I : Spread Grade2) (hI : I.set.Finite) :
   simp [xGrade, yGrade, xyGrade, Prod.sub_def]
   rfl
 
+private theorem rankAt_iso {M N : PMod P k} (e : M ≅ N) {a b : P} (h : a ≤ b) :
+    rankAt M h = rankAt N h := by
+  let g := (e.app a).toLinearEquiv
+  let d := (e.app b).toLinearEquiv
+  have hn : M.map (homOfLE h) ≫ (e.app b).hom = (e.app a).hom ≫ N.map (homOfLE h) :=
+    e.hom.naturality _
+  have he : d.toLinearMap.comp (M.map (homOfLE h)).hom = (N.map (homOfLE h)).hom.comp g.toLinearMap :=
+    congrArg ModuleCat.Hom.hom hn
+  have hr := congrArg LinearMap.range he
+  rw [LinearMap.range_comp, LinearMap.range_comp_of_range_eq_top _ g.range] at hr
+  exact congrArg (fun x : ℕ => (x : ℤ)) ((d.finrank_map_eq _).symm.trans
+    (congrArg (fun U : Submodule k (N.obj b) => Module.finrank k U) hr))
+
+private theorem rankAt_congr_source (M : PMod P k) {a a' b : P}
+    (h : a ≤ b) (h' : a' ≤ b) (e : a = a') : rankAt M h = rankAt M h' := by
+  subst a'
+  rfl
+
+private theorem rankAt_source_zero (M : PMod P k) {a b : P} (h : a ≤ b) (hz : IsZero (M.obj a)) :
+    rankAt M h = 0 := by
+  rw [rankAt, hz.eq_of_src (M.map (homOfLE h)) 0, ModuleCat.hom_zero, LinearMap.range_zero, finrank_bot]
+  rfl
+
+private theorem rankAt_target_zero (M : PMod P k) {a b : P} (h : a ≤ b) (hz : IsZero (M.obj b)) :
+    rankAt M h = 0 := by
+  rw [rankAt, hz.eq_of_tgt (M.map (homOfLE h)) 0, ModuleCat.hom_zero, LinearMap.range_zero, finrank_bot]
+  rfl
+
+set_option maxHeartbeats 600000 in
+private theorem incoming_rank_functionals [Fintype P] {Q B : Type} [PartialOrder Q]
+    (i : P ↪o Q) (f : B → Q → Q) (hf : ∀ b q, f b q ≤ q)
+    (hc : ∀ a d : P, ∀ q : Q, i a ≤ q → q ≤ i d → q ∈ Set.range i) :
+    ∃ A : B → (Segment P → ℤ) →+ ℤ,
+      (∀ b (M : FinRepCat P k) (N : PMod Q k) (hN : FiniteRep N),
+        (pullbackRep i.toOrderHom N ≅ toAmbient M) →
+        (∀ q, q ∉ Set.range i → IsZero (N.obj q)) →
+        A b ((spreadRankInvariant (k := k) Segment.spread).value M) = totalIncomingRank N hN (f b) (hf b)) ∧
+      ∀ b (S : Segment P), A b ((spreadRankInvariant (k := k) Segment.spread).value (segmentBasis k S)) =
+        ∑ p : P, if p ≤ S.right ∧ i S.left ≤ f b (i p) then 1 else 0 := by
+  classical
+  let T (b : B) (p : P) : Prop := f b (i p) ∈ Set.range i
+  let s (b : B) (p : P) (h : T b p) : Segment P :=
+    ⟨h.choose, p, i.le_iff_le.mp (by rw [show i h.choose = f b (i p) from h.choose_spec]; exact hf b (i p))⟩
+  let w (b : B) (r : Segment P → ℤ) (p : P) : ℤ := if h : T b p then r (s b p h) else 0
+  let A (b : B) : (Segment P → ℤ) →+ ℤ := {
+    toFun := fun r => ∑ p, w b r p
+    map_zero' := by
+      apply Finset.sum_eq_zero
+      intro p _
+      by_cases h : T b p <;> simp [w, h]
+    map_add' := by
+      intro x y
+      rw [← Finset.sum_add_distrib]
+      apply Finset.sum_congr rfl
+      intro p _
+      by_cases h : T b p <;> simp [w, h] }
+  have hv (M : FinRepCat P k) (S : Segment P) :
+      (spreadRankInvariant (k := k) Segment.spread).value M S = rankAt (toAmbient M) S.le :=
+    ((spreadRank_additive (k := k) Segment.spread).choose_spec M S).trans (spreadRank_segment _ _)
+  refine ⟨A, ?_, ?_⟩
+  · intro b M N hN e hz
+    have hr (p : P) : w b ((spreadRankInvariant (k := k) Segment.spread).value M) p =
+        rankAt N (hf b (i p)) := by
+      by_cases h : T b p
+      · have hh : i (s b p h).left = f b (i p) := h.choose_spec
+        have he : rankAt N (i.monotone (s b p h).le) = rankAt N (hf b (i p)) :=
+          rankAt_congr_source N (i.monotone (s b p h).le) (hf b (i p)) hh
+        exact (dite_eq_left h).trans ((hv M (s b p h)).trans
+          ((rankAt_iso e (s b p h).le).symm.trans he))
+      · have hn : IsZero (N.obj (f b (i p))) := hz (f b (i p)) h
+        exact (dite_eq_right h).trans (rankAt_source_zero N (hf b (i p)) hn).symm
+    calc
+      A b ((spreadRankInvariant (k := k) Segment.spread).value M) = ∑ p : P, rankAt N (hf b (i p)) :=
+        Finset.sum_congr rfl (fun p _ => hr p)
+      _ = ∑ q ∈ Finset.univ.map i.toEmbedding, rankAt N (hf b q) := by rw [Finset.sum_map]
+      _ = totalIncomingRank N hN (f b) (hf b) := by
+        unfold totalIncomingRank
+        symm
+        apply Finset.sum_subset
+        · intro q hq
+          apply Finset.mem_map.mpr
+          obtain ⟨p, rfl⟩ : q ∈ Set.range i := by
+            by_contra h
+            exact (hN.2.mem_toFinset.mp hq) (hz q h)
+          exact ⟨p, Finset.mem_univ _, rfl⟩
+        · intro q _ hq
+          have hn : IsZero (N.obj q) := by
+            by_contra hn
+            exact hq (hN.2.mem_toFinset.mpr hn)
+          exact rankAt_target_zero N (hf b q) hn
+  · intro b S
+    change (∑ p, w b ((spreadRankInvariant (k := k) Segment.spread).value (segmentBasis k S)) p) = _
+    apply Finset.sum_congr rfl
+    intro p _
+    by_cases h : T b p
+    · rw [show w b ((spreadRankInvariant (k := k) Segment.spread).value (segmentBasis k S)) p =
+          (spreadRankInvariant (k := k) Segment.spread).value (segmentBasis k S) (s b p h) from dite_eq_left h]
+      change (spreadRankInvariant (k := k) Segment.spread).value (spreadBasis k S.spread) (s b p h) = _
+      rw [show (spreadRankInvariant (k := k) Segment.spread).value (spreadBasis k S.spread) (s b p h) =
+          spreadRank (toAmbient (spreadBasis k S.spread)) (s b p h).spread from
+        (spreadRank_additive (k := k) Segment.spread).choose_spec _ _, spread_rank_on_spread]
+      have he : (s b p h).spread.set ⊆ S.spread.set ↔ p ≤ S.right ∧ i S.left ≤ f b (i p) := by
+        have hi : i (s b p h).left = f b (i p) := h.choose_spec
+        constructor
+        · intro hs
+          exact ⟨(hs ⟨(s b p h).le, le_rfl⟩).2, hi ▸ i.monotone (hs ⟨le_rfl, (s b p h).le⟩).1⟩
+        · intro hs a ha
+          have hleft : i S.left ≤ i (s b p h).left := by rw [hi]; exact hs.2
+          exact ⟨(i.le_iff_le.mp hleft).trans ha.1, ha.2.trans hs.1⟩
+      simp only [he]
+    · rw [show w b ((spreadRankInvariant (k := k) Segment.spread).value (segmentBasis k S)) p = 0 from dite_eq_right h]
+      exact (ite_eq_right (fun hs : p ≤ S.right ∧ i S.left ≤ f b (i p) =>
+        h (hc S.left p _ hs.2 (hf b _)))).symm
+
 local instance (n : ℕ) : SmallCategory (IntGrid n) := Preorder.smallCategory (IntGrid n)
+
+private theorem gridInclusion_convex {n : ℕ} (sz : Fin n → ℕ) (a b : FiniteGrid sz) (q : IntGrid n)
+    (ha : gridInclusion sz a ≤ q) (hb : q ≤ gridInclusion sz b) : q ∈ Set.range (gridInclusion sz) := by
+  have hnon (i : Fin n) : 0 ≤ q i := (Int.natCast_nonneg _).trans (ha i)
+  refine ⟨fun i => ⟨(q i).toNat, ?_⟩, ?_⟩
+  · have h := hb i
+    change q i ≤ ((b i).val : ℤ) at h
+    exact lt_of_le_of_lt (Int.toNat_le.mpr h) (b i).isLt
+  · funext i
+    exact Int.toNat_of_nonneg (hnon i)
+
+private theorem cubeStep_le {n : ℕ} (S : Finset (Fin n)) (p : IntGrid n) : p - cubeStep S ≤ p := by
+  intro i
+  change p i - (if i ∈ S then 1 else 0) ≤ p i
+  split <;> omega
+
+private theorem grid_cube_segment {n : ℕ} {sz : Fin n → ℕ} (S : Segment (FiniteGrid sz)) :
+    (∑ t ∈ (Finset.univ : Finset (Fin n)).powerset, (-1 : ℤ) ^ t.card *
+      ∑ p : FiniteGrid sz,
+        if p ≤ S.right ∧ gridInclusion sz S.left ≤ gridInclusion sz p - cubeStep t then 1 else 0) = 1 := by
+  classical
+  simp_rw [Finset.mul_sum]
+  rw [Finset.sum_comm]
+  have he (p : FiniteGrid sz) :
+      (∑ t ∈ (Finset.univ : Finset (Fin n)).powerset, (-1 : ℤ) ^ t.card *
+        (if p ≤ S.right ∧ gridInclusion sz S.left ≤ gridInclusion sz p - cubeStep t then 1 else 0)) =
+        if p = S.left then 1 else 0 := by
+    by_cases hp : S.left ≤ p ∧ p ≤ S.right
+    · let D : Finset (Fin n) := Finset.univ.filter fun j => S.left j < p j
+      have hD (t : Finset (Fin n)) :
+          p ≤ S.right ∧ gridInclusion sz S.left ≤ gridInclusion sz p - cubeStep t ↔ t ∈ D.powerset := by
+        rw [Finset.mem_powerset]
+        constructor
+        · intro h j hj
+          apply Finset.mem_filter.mpr
+          refine ⟨Finset.mem_univ j, ?_⟩
+          have h' := h.2 j
+          change ((S.left j).val : ℤ) ≤ (p j).val - (if j ∈ t then 1 else 0) at h'
+          rw [ite_eq_left hj] at h'
+          exact Fin.lt_def.mpr (by omega)
+        · intro h
+          refine ⟨hp.2, fun j => ?_⟩
+          change ((S.left j).val : ℤ) ≤ (p j).val - (if j ∈ t then 1 else 0)
+          by_cases hj : j ∈ t
+          · have hlt := (Finset.mem_filter.mp (h hj)).2
+            have h' : (S.left j).val < (p j).val := Fin.lt_def.mp hlt
+            rw [ite_eq_left hj]
+            omega
+          · have h' : (S.left j).val ≤ (p j).val := Fin.le_def.mp (hp.1 j)
+            rw [ite_eq_right hj]
+            omega
+      simp_rw [hD, mul_ite, mul_one, mul_zero]
+      rw [← Finset.sum_filter]
+      have hs : ((Finset.univ : Finset (Fin n)).powerset.filter fun t => t ∈ D.powerset) = D.powerset := by
+        ext t
+        simp only [Finset.mem_filter, Finset.mem_powerset, Finset.subset_univ, true_and]
+      rw [hs, Finset.sum_powerset_neg_one_pow_card]
+      have hd : D = ∅ ↔ p = S.left := by
+        constructor
+        · intro h
+          funext j
+          apply le_antisymm _ (hp.1 j)
+          by_contra hj
+          have hm : j ∈ D := Finset.mem_filter.mpr ⟨Finset.mem_univ j, lt_of_not_ge hj⟩
+          rw [h] at hm
+          exact Finset.notMem_empty _ hm
+        · intro h
+          subst p
+          simp [D]
+      by_cases h : p = S.left
+      · rw [ite_eq_left h, ite_eq_left (hd.mpr h)]
+      · rw [ite_eq_right h, ite_eq_right (fun hh => h (hd.mp hh))]
+    · have hn (t : Finset (Fin n)) :
+          ¬ (p ≤ S.right ∧ gridInclusion sz S.left ≤ gridInclusion sz p - cubeStep t) := by
+        intro ht
+        exact hp ⟨(gridInclusion sz).le_iff_le.mp (ht.2.trans (cubeStep_le t _)), ht.1⟩
+      have hn' : p ≠ S.left := fun h => hp ⟨h ▸ le_rfl, h ▸ S.le⟩
+      simp [hn, hn']
+  simp_rw [he]
+  simp
 
 /-- Proposition 4.3, pp. 19–20. The signed-barcode count equals cubical inclusion-exclusion. -/
 theorem proposition4_3 {n : ℕ} (size : Fin n → ℕ) (M : FinRepCat (FiniteGrid size) k)
@@ -720,7 +914,34 @@ theorem proposition4_3 {n : ℕ} (size : Fin n → ℕ) (M : FinRepCat (FiniteGr
     (e : pullbackRep (gridInclusion size).toOrderHom N ≅ toAmbient M)
     (hzero : ∀ p : IntGrid n, p ∉ Set.range (gridInclusion size) → IsZero (N.obj p)) :
     countSignedBarcode M = countInclusionExclusion N hN := by
-  sorry
+  let α := spreadRankInvariant (k := k) (Segment.spread (P := FiniteGrid size))
+  obtain ⟨A, hA, hs⟩ := incoming_rank_functionals (k := k) (gridInclusion size)
+    (fun t p => p - cubeStep t) cubeStep_le (gridInclusion_convex size)
+  let E : AdditiveInvariant (FinRepCat (FiniteGrid size) k) ℤ := {
+    value := fun X => ∑ t ∈ (Finset.univ : Finset (Fin n)).powerset, (-1 : ℤ) ^ t.card * A t (α.value X)
+    iso := fun e => by rw [α.iso e]
+    add := fun X Y => by simp only [α.add, map_add, mul_add, Finset.sum_add_distrib] }
+  have hE : E.value M = countInclusionExclusion N hN := by
+    unfold countInclusionExclusion
+    change (∑ t ∈ (Finset.univ : Finset (Fin n)).powerset, (-1 : ℤ) ^ t.card * A t (α.value M)) = _
+    exact Finset.sum_congr rfl fun t _ => congrArg (fun x => (-1 : ℤ) ^ t.card * x) (hA t M N hN e hzero)
+  have hb := proposition3_13 (k := k) _ (segment_spread_injective (P := FiniteGrid size))
+  obtain ⟨F, _, hF⟩ := proposition3_10 α (segmentBasis k) hb (fun _ => 1)
+  obtain ⟨D, hD, hf, hw⟩ := signed_barcode_spec (P := FiniteGrid size) (k := k)
+  have hEF : E = F := hF E ⟨fun _ _ h => by dsimp [E]; rw [h], fun S => by
+    change (∑ t ∈ (Finset.univ : Finset (Fin n)).powerset,
+      (-1 : ℤ) ^ t.card * A t (α.value (segmentBasis k S))) = 1
+    refine Eq.trans ?_ (grid_cube_segment S)
+    apply Finset.sum_congr rfl
+    intro t _
+    apply congrArg (fun x : ℤ => (-1 : ℤ) ^ t.card * x)
+    refine (hs t S).trans ?_
+    apply Finset.sum_congr rfl
+    intro p _
+    by_cases h : p ≤ S.right ∧ gridInclusion size S.left ≤ gridInclusion size p - cubeStep t
+    · simp only [ite_eq_left h]
+    · simp only [ite_eq_right h]⟩
+  rw [← congrFun hD, hF D ⟨hf, hw⟩, ← hEF, hE]
 
 def orderEuler [Finite P] (S : Set P) : ℤ :=
   letI := Fintype.ofFinite P
@@ -881,6 +1102,118 @@ theorem corollary4_7 {Q A I : Type} [Lattice Q] [Finite Q] [AddCommGroup A]
     exact (congrFun hN _).trans (theorem4_4 (S i))
   rw [← he, ← corollary3_11 α N _ h hF, hN]
 
+private theorem ambient_window_spread (W : GridWindow) (I : Spread W.grades) :
+    ∃ J : Spread Grade2, J.set.Finite ∧
+      (∀ p : Grade2, p ∈ J.set → p ∈ W.grades) ∧
+      Nonempty (pullbackRep (⟨Subtype.val, fun _ _ h => h⟩ : W.grades →o Grade2) (J.module k) ≅
+        toAmbient (spreadBasis k I)) := by
+  classical
+  let A : Set Grade2 := Subtype.val '' I.set
+  have hin (p : W.grades) : p.val ∈ A ↔ p ∈ I.set := by
+    constructor
+    · rintro ⟨q, hq, he⟩
+      exact (Subtype.ext he : q = p) ▸ hq
+    · exact fun h => ⟨p, h, rfl⟩
+  have hW : A ⊆ W.grades := fun _ ⟨p, _, hp⟩ => hp ▸ p.property
+  let J : Spread Grade2 := {
+    set := A
+    convex := by
+      intro a p b ha hb hap hpb
+      let p' : W.grades := ⟨p, (hW ha).1.trans hap, hpb.trans (hW hb).2⟩
+      exact (hin p').mpr (I.convex ((hin ⟨a, hW ha⟩).mp ha) ((hin ⟨b, hW hb⟩).mp hb) hap hpb)
+    connected := by
+      obtain ⟨p, hp⟩ := I.connected.1
+      refine ⟨⟨p.val, p, hp, rfl⟩, ?_⟩
+      intro a b
+      let a' : I.set := ⟨⟨a.val, hW a.property⟩, (hin ⟨a.val, hW a.property⟩).mp a.property⟩
+      let b' : I.set := ⟨⟨b.val, hW b.property⟩, (hin ⟨b.val, hW b.property⟩).mp b.property⟩
+      let g (p : I.set) : A := ⟨p.val.val, p.val, p.property, rfl⟩
+      have hLift {x y : I.set}
+          (h : Relation.ReflTransGen (fun x y : I.set => x.val ≤ y.val ∨ y.val ≤ x.val) x y) :
+          Relation.ReflTransGen (fun u v : A => u.val ≤ v.val ∨ v.val ≤ u.val) (g x) (g y) := by
+        induction h with
+        | refl => exact .refl
+        | tail _ h ih => exact ih.tail h
+      exact hLift (I.connected.2 a' b') }
+  have he (p : W.grades) : J.value k p.val = I.value k p := by
+    unfold ConvexSupport.value
+    by_cases h : p ∈ I.set
+    · rw [ite_eq_left (show p.val ∈ J.set from (hin p).mpr h), ite_eq_left h]
+    · rw [ite_eq_right (show p.val ∉ J.set from fun h' => h ((hin p).mp h')), ite_eq_right h]
+  have hc {U V : Submodule k k} (e : U = V) (v : U) : ((LinearEquiv.ofEq U V e v : V) : k) = (v : k) := by
+    cases e
+    rfl
+  refine ⟨J, (Set.toFinite I.set).image Subtype.val, hW, ⟨NatIso.ofComponents
+    (fun p => (LinearEquiv.ofEq _ _ (he p)).toModuleIso) ?_⟩⟩
+  intro a b f
+  apply ModuleCat.hom_ext
+  apply LinearMap.ext
+  intro v
+  change ↥(J.value k a.val) at v
+  apply Subtype.ext
+  let ff : a.val ⟶ b.val := homOfLE (leOfHom f)
+  change (((LinearEquiv.ofEq _ _ (he b) ((J.toConvexSupport.map ff).hom v)) : I.value k b) : k) =
+    ((I.toConvexSupport.map f).hom ((LinearEquiv.ofEq _ _ (he a)) v) : k)
+  rw [hc (he b)]
+  have hl := J.toConvexSupport.map_coe ff v
+  have hr := I.toConvexSupport.map_coe f (LinearEquiv.ofEq _ _ (he a) v)
+  rw [hl, hr, hc (he a)]
+  by_cases h : b ∈ I.set
+  · rw [ite_eq_left ((hin b).mpr h), ite_eq_left h]
+  · rw [ite_eq_right (fun hh => h ((hin b).mp hh)), ite_eq_right h]
+
+set_option maxHeartbeats 600000 in
+private theorem window_count_spec (W : GridWindow) :
+    ∃ E : AdditiveInvariant (WindowRep W k) ℤ,
+      (∀ M, E.value M = count2 (zeroExtension W M) (zeroExtension_finite W M)) ∧
+      (spreadRankInvariant (k := k) (Segment.spread (P := W.grades))).Finer E ∧
+      ∀ I : Spread W.grades, E.value (spreadBasis k I) = 1 := by
+  let i : W.grades ↪o Grade2 := OrderEmbedding.ofMapLEIff Subtype.val (by
+    intro a b
+    rfl)
+  let D := {d : Grade2 // 0 ≤ d}
+  let d0 : D := ⟨0, le_rfl⟩
+  let dx : D := ⟨xGrade, xGrade_nonneg⟩
+  let dy : D := ⟨yGrade, yGrade_nonneg⟩
+  let dxy : D := ⟨xyGrade, xyGrade_nonneg⟩
+  let f (d : D) (p : Grade2) : Grade2 := p - d.val
+  have hf (d : D) (p : Grade2) : f d p ≤ p := sub_le_self _ d.property
+  have hc (a b : W.grades) (q : Grade2) (ha : i a ≤ q) (hb : q ≤ i b) : q ∈ Set.range i :=
+    ⟨⟨q, a.property.1.trans ha, hb.trans b.property.2⟩, rfl⟩
+  let := Fintype.ofFinite W.grades
+  obtain ⟨A, hA, _⟩ := incoming_rank_functionals (k := k) i f hf hc
+  let α := spreadRankInvariant (k := k) (Segment.spread (P := W.grades))
+  let a : (Segment W.grades → ℤ) →+ ℤ := A d0 - A dx - A dy + A dxy
+  let E : AdditiveInvariant (WindowRep W k) ℤ := {
+    value := a ∘ α.value
+    iso := fun e => congrArg a (α.iso e)
+    add := fun X Y => by simp only [Function.comp_apply, α.add, map_add] }
+  have hcount (M : WindowRep W k) (N : Rep2 k) (hN : FiniteRep N)
+      (e : pullbackRep i.toOrderHom N ≅ toAmbient M)
+      (hz : ∀ p, p ∉ W.grades → IsZero (N.obj p)) : E.value M = count2 N hN := by
+    have hz' (p : Grade2) (hp : p ∉ Set.range i) : IsZero (N.obj p) :=
+      hz p (fun hp' => hp ⟨⟨p, hp'⟩, rfl⟩)
+    change A d0 (α.value M) - A dx (α.value M) - A dy (α.value M) + A dxy (α.value M) = _
+    rw [hA d0 M N hN e hz', hA dx M N hN e hz', hA dy M N hN e hz', hA dxy M N hN e hz']
+    have h0 : totalIncomingRank N hN (f d0) (hf d0) = totalDimension N hN := by
+      unfold totalIncomingRank totalDimension
+      apply Finset.sum_congr rfl
+      intro p _
+      have he : f d0 p = p := sub_zero p
+      have hr := rankAt_congr_source N (hf d0 p) (le_rfl : p ≤ p) he
+      have hi : homOfLE (le_rfl : p ≤ p) =
+          @CategoryStruct.id Grade2 (Preorder.smallCategory Grade2).toCategoryStruct p := Subsingleton.elim _ _
+      rw [hr, rankAt, hi, N.map_id, ModuleCat.hom_id, LinearMap.range_id, finrank_top]
+    rw [h0]
+    rfl
+  refine ⟨E, fun M => ?_, fun X Y h => congrArg a h, fun I => ?_⟩
+  · obtain ⟨e, hz⟩ := (zeroExtension_exists W M).choose_spec.1
+    exact hcount M (zeroExtension W M) (zeroExtension_finite W M) e hz
+  · obtain ⟨J, hJ, hW, ⟨e⟩⟩ := ambient_window_spread (k := k) W I
+    obtain ⟨hN, hN'⟩ := corollary4_6 (k := k) J hJ
+    exact (hcount (spreadBasis k I) (J.module k) hN e fun p hp =>
+      (convex_zero_iff _ _).mpr fun hj => hp (hW p hj)).trans hN'
+
 /-- Corollary 4.8, p. 21. On a two-dimensional grid the weights of all spread basis objects are one. -/
 theorem corollary4_8 {A I : Type} [AddCommGroup A] (W : GridWindow)
     (α : AdditiveInvariant (WindowRep W k) A) (S : I → Spread W.grades)
@@ -888,7 +1221,12 @@ theorem corollary4_8 {A I : Type} [AddCommGroup A] (W : GridWindow)
     (hf : ∀ X Y, α.value X = α.value Y →
       count2 (zeroExtension W X) (zeroExtension_finite W X) = count2 (zeroExtension W Y) (zeroExtension_finite W Y)) :
     basisCount α (fun i => spreadBasis k (S i)) h = fun M => count2 (zeroExtension W M) (zeroExtension_finite W M) := by
-  sorry
+  obtain ⟨E, he, _, hw⟩ := window_count_spec (k := k) W
+  have hf' : α.Finer E := fun X Y hXY => (he X).trans ((hf X Y hXY).trans (he Y).symm)
+  have hh : E.value ∘ (fun i => spreadBasis k (S i)) = fun _ : I => 1 := funext fun i => hw (S i)
+  unfold basisCount
+  rw [← hh, ← corollary3_11 α E _ h hf']
+  exact funext he
 
 /-- Theorem A, pp. 5 and 21. All listed counts agree, for each of the three compression modes. -/
 theorem theoremA (W : GridWindow) (M : WindowRep W k) :
