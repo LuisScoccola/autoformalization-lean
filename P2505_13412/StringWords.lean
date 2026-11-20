@@ -402,6 +402,89 @@ private theorem atomic_rep_nonzero (A : AtomicRep Q k) : ¬ A.rep.IsZero := by
   | string W _ => exact path_rep_nonzero W
   | band W _ B hB => exact cycle_rep_nonzero W B hB
 
+private theorem pfd_relation_chain_realize {V : ℕ → Type}
+    [∀ n, AddCommGroup (V n)] [∀ n, Module k (V n)]
+    (hV : ∀ n, Module.Finite k (V n))
+    (R : ∀ n, Submodule k (V n × V (n + 1))) (x : V 0)
+    (h : ∀ N, ∃ u : (∀ n, V n), u 0 = x ∧ ∀ n < N, (u n, u (n + 1)) ∈ R n) :
+    ∃ u : (∀ n, V n), u 0 = x ∧ ∀ n, (u n, u (n + 1)) ∈ R n := by
+  classical
+  let pair : ∀ n, (∀ i, V i) →ₗ[k] (V n × V (n + 1)) :=
+    fun n => (LinearMap.proj n).prod (LinearMap.proj (n + 1))
+  let C : ℕ → ℕ → Submodule k (∀ i, V i) := fun n N =>
+    ⨅ (i : ℕ) (_ : n ≤ i) (_ : i < N), (R i).comap (pair i)
+  have hC {n N} {u : ∀ i, V i} : u ∈ C n N ↔
+      ∀ i, n ≤ i → i < N → (u i, u (i + 1)) ∈ R i := by
+    simp [C, pair]
+  let S : ∀ n, ℕ → Submodule k (V n) := fun n N => (C n N).map (LinearMap.proj n)
+  have hS {n N} {v : V n} : v ∈ S n N ↔ ∃ u : (∀ i, V i), u ∈ C n N ∧ u n = v := by
+    rfl
+  have antiS (n : ℕ) : Antitone (S n) := by
+    intro N L hNL v hv
+    obtain ⟨u, hu, rfl⟩ := hS.mp hv
+    exact hS.mpr ⟨u, hC.mpr fun i hi hiN => hC.mp hu i hi (hiN.trans_le hNL), rfl⟩
+  have stable (n : ℕ) : ∃ N, ∀ L, N ≤ L → S n N = S n L := by
+    let inst := hV n
+    exact IsArtinian.monotone_stabilizes (R := k) (M := V n) ⟨S n, antiS n⟩
+  let T : ℕ → Type := fun n => {v : V n // ∀ N, v ∈ S n N}
+  have nextExists (n : ℕ) (v : T n) : ∃ w : T (n + 1), (v.1, w.1) ∈ R n := by
+    obtain ⟨N, hN⟩ := stable (n + 1)
+    let L := max N (n + 1)
+    have hNL : N ≤ L := le_max_left _ _
+    have hnL : n < L := (Nat.lt_succ_self n).trans_le (le_max_right _ _)
+    obtain ⟨u, hu, huv⟩ := hS.mp (v.2 L)
+    have hmem : u (n + 1) ∈ S (n + 1) L := by
+      exact hS.mpr ⟨u, hC.mpr fun i hi hiL => hC.mp hu i (by omega) hiL, rfl⟩
+    refine ⟨⟨u (n + 1), fun M => ?_⟩, ?_⟩
+    · by_cases hNM : N ≤ M
+      · rw [← hN M hNM, hN L hNL]
+        exact hmem
+      · exact antiS (n + 1) (by omega : M ≤ L) hmem
+    · rw [← huv]
+      exact hC.mp hu n le_rfl hnL
+  let start : T 0 := ⟨x, fun N => by
+    obtain ⟨u, hu, huR⟩ := h N
+    exact hS.mpr ⟨u, hC.mpr fun i _ hiN => huR i hiN, hu⟩⟩
+  let traj : ∀ n, T n := fun n => Nat.rec start (fun n v => (nextExists n v).choose) n
+  exact ⟨fun n => (traj n).1, rfl, fun n => (nextExists n (traj n)).choose_spec⟩
+
+private theorem pfd_letter_chain_realize (M : Q.Rep k) (hM : M.PFD)
+    (v : ℕ → Q.Vertex) (a : ℕ → Letter Q)
+    (hs : ∀ n, (a n).start = v n) (ht : ∀ n, (a n).finish = v (n + 1))
+    (x : M.obj (v 0)) :
+    let f : ∀ n, (a n).forward = true → M.obj (v n) →ₗ[k] M.obj (v (n + 1)) := fun n h =>
+      let s : Q.source (a n).arrow = v n := by simpa [Letter.start, h] using hs n
+      let t : Q.target (a n).arrow = v (n + 1) := by simpa [Letter.finish, h] using ht n
+      (eqToHom (congrArg M.obj s.symm) ≫ M.map (a n).arrow ≫ eqToHom (congrArg M.obj t)).hom
+    let g : ∀ n, (a n).forward = false → M.obj (v (n + 1)) →ₗ[k] M.obj (v n) := fun n h =>
+      let s : Q.source (a n).arrow = v (n + 1) := by simpa [Letter.finish, h] using ht n
+      let t : Q.target (a n).arrow = v n := by simpa [Letter.start, h] using hs n
+      (eqToHom (congrArg M.obj s.symm) ≫ M.map (a n).arrow ≫ eqToHom (congrArg M.obj t)).hom
+    let E : ∀ n, M.obj (v n) → M.obj (v (n + 1)) → Prop := fun n y z =>
+      (∀ h, f n h y = z) ∧ (∀ h, g n h z = y)
+    (∀ N, ∃ u : (∀ n, M.obj (v n)), u 0 = x ∧ ∀ n < N, E n (u n) (u (n + 1))) →
+      ∃ u : (∀ n, M.obj (v n)), u 0 = x ∧ ∀ n, E n (u n) (u (n + 1)) := by
+  classical
+  intro f g E h
+  let R : ∀ n, Submodule k (M.obj (v n) × M.obj (v (n + 1))) := fun n =>
+    if hf : (a n).forward = true then (f n hf).graph else
+      (g n (Bool.eq_false_of_not_eq_true hf)).graph.comap (LinearEquiv.prodComm k _ _).toLinearMap
+  have hR (n : ℕ) (y : M.obj (v n)) (z : M.obj (v (n + 1))) : (y, z) ∈ R n ↔ E n y z := by
+    change (y, z) ∈ R n ↔ (∀ hf, f n hf y = z) ∧ ∀ hf, g n hf z = y
+    by_cases hf : (a n).forward = true
+    · rw [show R n = (f n hf).graph from dite_eq_left hf, LinearMap.mem_graph_iff]
+      refine ⟨fun e => ⟨fun _ => e.symm, fun hg => ?_⟩, fun e => (e.1 hf).symm⟩
+      cases hf.symm.trans hg
+    · let hb := Bool.eq_false_of_not_eq_true hf
+      rw [show R n = (g n hb).graph.comap (LinearEquiv.prodComm k _ _).toLinearMap from dite_eq_right hf]
+      change y = g n hb z ↔ _
+      exact ⟨fun e => ⟨fun hh => (hf hh).elim, fun _ => e.symm⟩, fun e => (e.2 hb).symm⟩
+  obtain ⟨u, hu, huR⟩ := pfd_relation_chain_realize (fun n => hM (v n)) R x (by
+    intro N
+    obtain ⟨u, hu, huE⟩ := h N
+    exact ⟨u, hu, fun n hn => (hR n _ _).mpr (huE n hn)⟩)
+  exact ⟨u, hu, fun n => (hR n _ _).mp (huR n)⟩
+
 /-- Crawley-Boevey, arXiv:1308.6410v2, Theorems 1.1 and 1.2. Pointwise finite representations are finitely controlled. -/
 theorem string_classification (hQ : Q.IsString) (M : Q.Rep k) (hM : M.PFD) :
     ∃ (I : Type) (D : I → AtomicRep Q k), Nonempty (Iso M (sum fun i => (D i).rep)) := by
