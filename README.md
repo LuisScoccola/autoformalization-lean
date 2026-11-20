@@ -13,7 +13,7 @@ Lean formalizations of papers by Luis Scoccola.
 | [P2112_11901](P2112_11901/README.md) | Steve Oudot, Luis Scoccola, *On the stability of multigraded Betti numbers and Hilbert functions* ([arXiv:2112.11901](https://arxiv.org/abs/2112.11901), 2021) | 9,672 | 394/398 | 2 | 7/7 | 9 (3 open) | `Classical.choice`, `Quot.sound`, `propext` |
 | [P2208_00300](P2208_00300/README.md) | Magnus Bakke Botnan, Steffen Oppermann, Steve Oudot, Luis Scoccola, *On the bottleneck stability of rank decompositions of multi-parameter persistence modules* ([arXiv:2208.00300](https://arxiv.org/abs/2208.00300v3), 2022) | 24,296 | 841/841 | 0 | 10/10 | 10 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
 | [P2211_15306](P2211_15306/README.md) | Ulrich Bauer, Luis Scoccola, *Multi-Parameter Persistence Modules are Generically Indecomposable* ([arXiv:2211.15306](https://arxiv.org/abs/2211.15306v3), 2022) | 9,707 | 318/318 | 0 | 6/6 | 2 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
-| [P2506_01828](P2506_01828/README.md) | Benjamin Blanchette, Justin Desrochers, Eric J. Hanson, Luis Scoccola, *Stabilization of the Spread-Global Dimension* ([arXiv:2506.01828](https://arxiv.org/abs/2506.01828v2), 2025) | 984 | 0/95 | 95 | 0/7 | 5 (5 open) | `Classical.choice`, `Quot.sound`, `propext` |
+| [P2506_01828](P2506_01828/README.md) | Benjamin Blanchette, Justin Desrochers, Eric J. Hanson, Luis Scoccola, *Stabilization of the Spread-Global Dimension* ([arXiv:2506.01828](https://arxiv.org/abs/2506.01828v2), 2025) | 8,675 | 320/324 | 1 | 6/7 | 5 (1 open) | `Classical.choice`, `Quot.sound`, `propext` |
 
 <!-- END GENERATED: projects -->
 

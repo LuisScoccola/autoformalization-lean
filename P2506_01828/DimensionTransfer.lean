@@ -138,6 +138,517 @@ theorem mem_radicalSquareSpace [Linear k C] (G : C) {X Y : C} (f : X ⟶ Y) :
     exact ⟨Z, hZ, a • g, h, (mem_radicalSpace (k := k) _).mp (Submodule.smul_mem _ a
       ((mem_radicalSpace (k := k) _).mpr hg)), hh, by simp⟩
 
+private theorem radical_sum [Linear k C] {X Y : C} {J : Type*} (s : Finset J)
+    (f : J → (X ⟶ Y)) (hf : ∀ j ∈ s, InRadical (f j)) : InRadical (∑ j ∈ s, f j) := by
+  apply (mem_radicalSpace (k := k) _).mp
+  exact Submodule.sum_mem _ (fun j hj => (mem_radicalSpace (k := k) _).mpr (hf j hj))
+
+private noncomputable def radical_sum.sigmaProjection {J : Type} [Finite J]
+    (F : J → C) (j : J) : (∐ F) ⟶ F j :=
+  Sigma.desc (fun l => if e : l = j then eqToHom (congrArg F e) else 0)
+
+private theorem sigma_ι_projection {J : Type} [Finite J] (F : J → C) (j : J) :
+    Sigma.ι F j ≫ radical_sum.sigmaProjection F j = 𝟙 (F j) := by
+  delta radical_sum.sigmaProjection
+  simp
+
+private theorem sigma_ι_projection_ne {J : Type} [Finite J] {F : J → C} {j l : J}
+    (h : j ≠ l) : Sigma.ι F j ≫ radical_sum.sigmaProjection F l = 0 := by
+  delta radical_sum.sigmaProjection
+  simp [h]
+
+private theorem sigma_total {J : Type} [Finite J] [Fintype J] (F : J → C) :
+    ∑ j, radical_sum.sigmaProjection F j ≫ Sigma.ι F j = 𝟙 (∐ F) := by
+  apply Sigma.hom_ext
+  intro j
+  rw [Preadditive.comp_sum, Finset.sum_eq_single j]
+  · simp [← Category.assoc, sigma_ι_projection]
+  · intro l _ h
+    simp [← Category.assoc, sigma_ι_projection_ne h.symm]
+  · simp
+
+private theorem radical_sigma_desc [Linear k C] {J : Type} [Finite J]
+    {F : J → C} {Y : C} (f : (∐ F) ⟶ Y) (hf : ∀ j, InRadical (Sigma.ι F j ≫ f)) :
+    InRadical f := by
+  letI := Fintype.ofFinite J
+  rw [← Category.id_comp f, ← sigma_total F, Preadditive.sum_comp]
+  refine radical_sum (k := k) _ _ ?_
+  intro j _
+  simpa only [Category.assoc] using radical_comp_left (radical_sum.sigmaProjection F j) (hf j)
+
+private theorem radical_sigma_lift [Linear k C] {J : Type} [Finite J]
+    {F : J → C} {X : C} (f : X ⟶ ∐ F) (hf : ∀ j, InRadical (f ≫ radical_sum.sigmaProjection F j)) :
+    InRadical f := by
+  letI := Fintype.ofFinite J
+  rw [← Category.comp_id f, ← sigma_total F, Preadditive.comp_sum]
+  refine radical_sum (k := k) _ _ ?_
+  intro j _
+  simpa only [Category.assoc] using radical_comp_right (hf j) (Sigma.ι F j)
+
+private theorem sigma_addGenerator [Linear k C] (A : FiniteAdditiveClass k C) {m : ℕ}
+    (a : Fin m → A.Index) : A.objects (∐ fun j => A.indecomposable (a j)) := by
+  letI := A.finite
+  let F : Fin m → C := fun j => A.indecomposable (a j)
+  let D : Fin m → C := fun _ => A.generator
+  refine ⟨m, Sigma.desc (fun j => Sigma.ι A.indecomposable (a j) ≫ Sigma.ι D j),
+    Sigma.desc (fun j => radical_sum.sigmaProjection A.indecomposable (a j) ≫ Sigma.ι F j), ?_⟩
+  apply Sigma.hom_ext
+  intro j
+  simp [F, D, reassoc_of% (sigma_ι_projection A.indecomposable (a j))]
+
+private theorem radical_of_killed_by_minimal {M Y X : C} {r : M ⟶ Y}
+    (hr : RightMinimal r) {t : X ⟶ M} (ht : t ≫ r = 0) : InRadical t := by
+  intro u
+  apply radical_swap
+  apply hr
+  simp [Preadditive.sub_comp, Category.assoc, ht]
+
+private theorem comp_minimal_mem_square [Linear k C] (G : C) {M Y X : C} {r : M ⟶ Y}
+    (hr : MinimalRadicalApproximation (AddGenerator G) r) (t : X ⟶ M) :
+    t ≫ r ∈ radicalSquareSpace (k := k) (AddGenerator G) X Y ↔ InRadical t := by
+  rw [mem_radicalSquareSpace]
+  constructor
+  · rintro ⟨Z, hZ, u, v, hu, hv, he⟩
+    obtain ⟨w, hw⟩ := hr.1.2.2.2 Z hZ v hv
+    have hkill : (t - u ≫ w) ≫ r = 0 := by
+      simp [Preadditive.sub_comp, Category.assoc, hw, he]
+    apply (mem_radicalSpace (k := k) _).mp
+    simpa only [sub_add_cancel] using (radicalSpace (k := k) X M).add_mem
+      ((mem_radicalSpace (k := k) _).mpr (radical_of_killed_by_minimal hr.2 hkill))
+      ((mem_radicalSpace (k := k) _).mpr (radical_comp_right hu w))
+  · intro ht
+    exact ⟨M, hr.1.1, t, r, ht, hr.1.2.2.1, rfl⟩
+
+private theorem square_le_radical [Linear k C] (G X Y : C) :
+    radicalSquareSpace (k := k) (AddGenerator G) X Y ≤ radicalSpace (k := k) X Y := by
+  intro f hf
+  obtain ⟨Z, _, u, v, hu, _, rfl⟩ := (mem_radicalSquareSpace (k := k) G f).mp hf
+  exact (mem_radicalSpace (k := k) _).mpr (radical_comp_right hu v)
+  where
+  radicalTopMap [Linear k C] (G X : C) {M Y : C} (r : M ⟶ Y) (hr : InRadical r) :
+      (X ⟶ M) →ₗ[k] ((radicalSpace (k := k) X Y) ⧸
+        (radicalSquareSpace (k := k) (AddGenerator G) X Y).comap (radicalSpace (k := k) X Y).subtype) :=
+    ((radicalSquareSpace (k := k) (AddGenerator G) X Y).comap
+      (radicalSpace (k := k) X Y).subtype).mkQ.comp
+      ((Linear.rightComp k X r).codRestrict _ (fun t =>
+        (mem_radicalSpace (k := k) _).mpr (radical_comp_left t hr)))
+
+private theorem radicalTopMap_eq_zero [Linear k C] (G X : C) {M Y : C} (r : M ⟶ Y)
+    (hr : InRadical r) (t : X ⟶ M) :
+    square_le_radical.radicalTopMap (k := k) G X r hr t = 0 ↔
+      t ≫ r ∈ radicalSquareSpace (k := k) (AddGenerator G) X Y := by
+  unfold square_le_radical.radicalTopMap
+  rw [LinearMap.comp_apply, ← LinearMap.mem_ker, Submodule.ker_mkQ]
+  rfl
+
+private theorem radicalTop_finrank [Linear k C] (G X Y : C) [Module.Finite k (X ⟶ Y)] :
+    Module.finrank k ((radicalSpace (k := k) X Y) ⧸ (radicalSquareSpace (k := k)
+      (AddGenerator G) X Y).comap (radicalSpace (k := k) X Y).subtype) =
+      Module.finrank k (radicalSpace (k := k) X Y) -
+        Module.finrank k (radicalSquareSpace (k := k) (AddGenerator G) X Y) := by
+  let V := radicalSpace (k := k) X Y
+  let W := radicalSquareSpace (k := k) (AddGenerator G) X Y
+  let Q := W.comap V.subtype
+  have hdim : Module.finrank k Q = Module.finrank k W := by
+    have h := Q.equivMapOfInjective V.subtype V.injective_subtype
+    rw [LinearEquiv.finrank_eq h, Submodule.map_comap_subtype, inf_eq_right.mpr (square_le_radical G X Y)]
+  have hq := Submodule.finrank_quotient_add_finrank Q
+  change Module.finrank k (V ⧸ Q) = Module.finrank k V - Module.finrank k W
+  omega
+
+private theorem finrank_quot_of_surjective {V W : Type*}
+    [AddCommGroup V] [AddCommGroup W] [Module k V] [Module k W]
+    (F : V →ₗ[k] W) (hF : Function.Surjective F) :
+    Module.finrank k (V ⧸ LinearMap.ker F) = Module.finrank k W :=
+  LinearEquiv.finrank_eq (F.quotKerEquivOfSurjective hF)
+
+private theorem coord_radical [Linear k C] (A : FiniteAdditiveClass k C) {h j : A.Index}
+    (hne : h ≠ j) (f : A.indecomposable h ⟶ A.indecomposable j) : InRadical f := by
+  letI := A.localEnd h
+  letI := A.localEnd j
+  apply (radical_iff_not_isIso f).2
+  intro hi
+  exact hne (A.distinct _ _ ⟨asIso f⟩)
+
+private theorem summand_top_finrank [Linear k C] (A : FiniteAdditiveClass k C) {m : ℕ}
+    (a : Fin m → A.Index) (h : A.Index) :
+    let X := A.indecomposable h
+    let F : Fin m → C := fun j => A.indecomposable (a j)
+    Module.finrank k ((X ⟶ ∐ F) ⧸ radicalSpace (k := k) X (∐ F)) =
+      Nat.card {j : Fin m // a j = h} * (Module.finrank k (X ⟶ X) -
+        Module.finrank k (radicalSpace (k := k) X X)) := by
+  classical
+  dsimp only
+  let X := A.indecomposable h
+  let F : Fin m → C := fun j => A.indecomposable (a j)
+  let J := {j : Fin m // a j = h}
+  let V := radicalSpace (k := k) X X
+  let d (j : J) : (∐ F) ⟶ X := radical_sum.sigmaProjection F j ≫ eqToHom (congrArg A.indecomposable j.2)
+  let T : (X ⟶ ∐ F) →ₗ[k] (J → (X ⟶ X) ⧸ V) :=
+    LinearMap.pi (fun j => V.mkQ.comp (Linear.rightComp k X (d j)))
+  have hk : LinearMap.ker T = radicalSpace (k := k) X (∐ F) := by
+    ext u
+    rw [LinearMap.mem_ker, mem_radicalSpace]
+    have hz (j : J) : T u j = 0 ↔ InRadical (u ≫ d j) := by
+      change V.mkQ (u ≫ d j) = 0 ↔ _
+      rw [← LinearMap.mem_ker, Submodule.ker_mkQ, mem_radicalSpace]
+    constructor
+    · intro hu
+      apply radical_sigma_lift (k := k)
+      intro j
+      by_cases hj : a j = h
+      · have e := (hz ⟨j, hj⟩).mp (congrFun hu ⟨j, hj⟩)
+        have e' := radical_comp_right e (eqToHom (congrArg A.indecomposable hj.symm))
+        simpa [d] using e'
+      · exact coord_radical A (Ne.symm hj) _
+    · intro hu
+      funext j
+      exact (hz j).mpr (radical_comp_right hu (d j))
+  have hs : Function.Surjective T := by
+    intro y
+    choose w hw using fun j => V.mkQ_surjective (y j)
+    let u (j : J) : X ⟶ ∐ F :=
+      w j ≫ eqToHom (congrArg A.indecomposable j.2.symm) ≫ Sigma.ι F j
+    refine ⟨∑ j : J, u j, ?_⟩
+    funext j
+    change V.mkQ ((∑ l : J, u l) ≫ d j) = y j
+    rw [Preadditive.sum_comp, Finset.sum_eq_single j]
+    · simpa [u, d, reassoc_of% (sigma_ι_projection F j.val)] using hw j
+    · intro l _ hl
+      have hn : l.val ≠ j.val := fun e => hl (Subtype.ext e)
+      simp [u, d, reassoc_of% (sigma_ι_projection_ne (F := F) hn)]
+    · simp
+  letI := A.finiteHom X (∐ F)
+  letI := A.finiteHom X X
+  have hdim := finrank_quot_of_surjective T hs
+  rw [hk, Module.finrank_pi_fintype k, Finset.sum_const, Finset.card_univ, nsmul_eq_mul] at hdim
+  have hV := Submodule.finrank_quotient_add_finrank V
+  have he : Module.finrank k ((X ⟶ X) ⧸ V) =
+      Module.finrank k (X ⟶ X) - Module.finrank k V := by omega
+  rw [he, ← Nat.card_eq_fintype_card] at hdim
+  exact hdim
+
+private theorem lift_mod_radical [Linear k C] (A : FiniteAdditiveClass k C) {M S : C}
+    (l : S ⟶ M) (hM : A.objects M)
+    (hl : ∀ j (u : A.indecomposable j ⟶ M), ∃ t : A.indecomposable j ⟶ S,
+      InRadical (t ≫ l - u)) : ∃ q : M ⟶ S, q ≫ l = 𝟙 M := by
+  letI := A.finite
+  obtain ⟨n, i, p, hip⟩ := hM
+  let D : Fin n → C := fun _ => A.generator
+  have hg (j : Fin n) : ∃ z : A.generator ⟶ S, InRadical (z ≫ l - Sigma.ι D j ≫ p) := by
+    choose t ht using fun b => hl b (Sigma.ι A.indecomposable b ≫ Sigma.ι D j ≫ p)
+    refine ⟨Sigma.desc t, radical_sigma_desc (k := k) _ (fun b => ?_)⟩
+    simpa [Preadditive.comp_sub, Category.assoc] using ht b
+  choose z hz using hg
+  have hz' : InRadical ((Sigma.desc z : (∐ D) ⟶ S) ≫ l - p) := by
+    apply radical_sigma_desc (k := k)
+    intro j
+    simpa [Preadditive.comp_sub, Category.assoc] using hz j
+  let e := (i ≫ Sigma.desc z) ≫ l
+  have he : InRadical (e - 𝟙 M) := by
+    simpa [e, Preadditive.comp_sub, ← Category.assoc, hip] using radical_comp_left i hz'
+  have hn : InRadical (𝟙 M - e) := by
+    apply (mem_radicalSpace (k := k) _).mp
+    rw [← neg_sub]
+    exact (radicalSpace (k := k) M M).neg_mem ((mem_radicalSpace (k := k) _).mpr he)
+  have : IsIso e := by simpa using hn (𝟙 M)
+  exact ⟨inv e ≫ i ≫ Sigma.desc z, by simpa only [e, Category.assoc] using IsIso.inv_hom_id e⟩
+
+private theorem local_source_section {X Y : C} [IsLocalRing (End X)] (f : X ⟶ Y)
+    (hf : ¬ InRadical f) : ∃ p : Y ⟶ X, f ≫ p = 𝟙 X := by
+  unfold InRadical at hf
+  push Not at hf
+  obtain ⟨v, hv⟩ := hf
+  have hu : IsUnit (End.of (f ≫ v)) := by
+    rcases IsLocalRing.isUnit_or_isUnit_one_sub_self (End.of (f ≫ v)) with h | h
+    · exact h
+    · exact (hv ((isUnit_iff_isIso _).mp h)).elim
+  have : IsIso (f ≫ v) := (isUnit_iff_isIso _).mp hu
+  exact ⟨v ≫ inv (f ≫ v), by rw [← Category.assoc, IsIso.hom_inv_id]⟩
+
+private theorem minimal_top_surj [Linear k C] (A : FiniteAdditiveClass k C) {M Y : C}
+    {r : M ⟶ Y} (hr : MinimalRadicalApproximation A.objects r) (h : A.Index)
+    (hX : A.objects (A.indecomposable h)) :
+    Function.Surjective (square_le_radical.radicalTopMap (k := k) A.generator (A.indecomposable h) r hr.1.2.2.1) := by
+  intro x
+  obtain ⟨⟨v, hv⟩, rfl⟩ := Submodule.mkQ_surjective _ x
+  obtain ⟨u, hu⟩ := hr.1.2.2.2 _ hX v ((mem_radicalSpace (k := k) _).mp hv)
+  refine ⟨u, ?_⟩
+  delta square_le_radical.radicalTopMap
+  dsimp only [LinearMap.comp_apply]
+  congr 1
+  exact Subtype.ext hu
+
+private theorem radicalTop_finrank_eq [Linear k C] (A : FiniteAdditiveClass k C) {M Y : C}
+    {r : M ⟶ Y} (hr : MinimalRadicalApproximation A.objects r) (h : A.Index)
+    (hX : A.objects (A.indecomposable h)) :
+    let X := A.indecomposable h
+    Module.finrank k ((X ⟶ M) ⧸ radicalSpace (k := k) X M) =
+      Module.finrank k (radicalSpace (k := k) X Y) -
+        Module.finrank k (radicalSquareSpace (k := k) A.objects X Y) := by
+  let X := A.indecomposable h
+  letI := A.finiteHom X Y
+  let T := square_le_radical.radicalTopMap (k := k) A.generator X r hr.1.2.2.1
+  have he : LinearMap.ker T = radicalSpace (k := k) X M := by
+    ext t
+    exact (radicalTopMap_eq_zero _ _ _ _ _).trans
+      ((comp_minimal_mem_square A.generator hr t).trans (mem_radicalSpace t).symm)
+  have hd := finrank_quot_of_surjective T (minimal_top_surj A hr h hX)
+  rw [he, radicalTop_finrank] at hd
+  exact hd
+
+private theorem singleton_addGenerator [Linear k C] (A : FiniteAdditiveClass k C) (h : A.Index) :
+    A.objects (A.indecomposable h) := by
+  letI := A.finite
+  let D : Fin 1 → C := fun _ => A.generator
+  exact ⟨1, Sigma.ι A.indecomposable h ≫ Sigma.ι D 0,
+    Sigma.desc (fun _ => radical_sum.sigmaProjection A.indecomposable h), by
+      simp [D, sigma_ι_projection]⟩
+
+private theorem composition_radical_span [Linear k C] (A : FiniteAdditiveClass k C)
+    {m : ℕ} (a : Fin m → A.Index) {X Y : C}
+    (f : ∀ j, A.indecomposable (a j) ⟶ Y) :
+    Submodule.span k {g | ∃ (j : Fin m) (u : X ⟶ A.indecomposable (a j)), u ≫ f j = g} ≤
+      LinearMap.range (Linear.rightComp k X (Sigma.desc f)) := by
+  apply Submodule.span_le.mpr
+  rintro g ⟨j, u, rfl⟩
+  refine ⟨u ≫ Sigma.ι (fun l => A.indecomposable (a l)) j, ?_⟩
+  change (u ≫ _) ≫ Sigma.desc f = _
+  simp [Category.assoc]
+
+private theorem radicalTop_surj_of_span [Linear k C] (A : FiniteAdditiveClass k C)
+    {m : ℕ} (a : Fin m → A.Index) {X Y : C}
+    (f : ∀ j, A.indecomposable (a j) ⟶ Y) (hr : InRadical (Sigma.desc f))
+    (hb : radicalSpace (k := k) X Y = radicalSquareSpace (k := k) A.objects X Y ⊔
+        Submodule.span k {g | ∃ (j : Fin m) (u : X ⟶ A.indecomposable (a j)), u ≫ f j = g}) :
+    Function.Surjective (square_le_radical.radicalTopMap (k := k) A.generator X (Sigma.desc f) hr) := by
+  intro z
+  obtain ⟨⟨v, hv⟩, rfl⟩ := Submodule.mkQ_surjective _ z
+  rw [hb] at hv
+  obtain ⟨s, hs, w, hw, he⟩ := Submodule.mem_sup.mp hv
+  obtain ⟨u, hu⟩ := composition_radical_span A a f hw
+  refine ⟨u, ?_⟩
+  have huv : u ≫ Sigma.desc f = w := hu
+  let W := (radicalSquareSpace (k := k) A.objects X Y).comap (radicalSpace (k := k) X Y).subtype
+  change W.mkQ _ = W.mkQ _
+  rw [← sub_eq_zero, ← map_sub, ← LinearMap.mem_ker, Submodule.ker_mkQ]
+  change u ≫ Sigma.desc f - v ∈ radicalSquareSpace (k := k) A.objects X Y
+  rw [huv, ← he, add_comm s w, sub_add_eq_sub_sub, sub_self, zero_sub]
+  exact Submodule.neg_mem _ hs
+
+private theorem radicalTop_ker_of_dimensions [Linear k C] (A : FiniteAdditiveClass k C)
+    {m : ℕ} (a : Fin m → A.Index) (h : A.Index) {Y : C}
+    (f : ∀ j, A.indecomposable (a j) ⟶ Y) (hr : InRadical (Sigma.desc f))
+    (hs : Function.Surjective (square_le_radical.radicalTopMap (k := k) A.generator (A.indecomposable h) (Sigma.desc f) hr))
+    (hc : let X := A.indecomposable h
+      Nat.card {j : Fin m // a j = h} *
+        (Module.finrank k (X ⟶ X) - Module.finrank k (radicalSpace (k := k) X X)) =
+        Module.finrank k (radicalSpace (k := k) X Y) -
+          Module.finrank k (radicalSquareSpace (k := k) A.objects X Y)) :
+    LinearMap.ker (square_le_radical.radicalTopMap (k := k) A.generator (A.indecomposable h) (Sigma.desc f) hr) =
+      radicalSpace (k := k) (A.indecomposable h) (∐ fun j => A.indecomposable (a j)) := by
+  let X := A.indecomposable h
+  let S := ∐ fun j => A.indecomposable (a j)
+  let T := square_le_radical.radicalTopMap (k := k) A.generator X (Sigma.desc f) hr
+  let V := radicalSpace (k := k) X S
+  letI := A.finiteHom X S
+  letI := A.finiteHom X Y
+  have hle : V ≤ LinearMap.ker T := by
+    intro t ht
+    apply (radicalTopMap_eq_zero _ _ _ _ _).mpr
+    exact (mem_radicalSquareSpace (k := k) A.generator _).mpr
+      ⟨S, sigma_addGenerator A a, t, Sigma.desc f, (mem_radicalSpace (k := k) _).mp ht, hr, rfl⟩
+  have h1 := finrank_quot_of_surjective T hs
+  rw [radicalTop_finrank] at h1
+  have h2 : Module.finrank k ((X ⟶ S) ⧸ V) =
+      Module.finrank k (radicalSpace (k := k) X Y) -
+        Module.finrank k (radicalSquareSpace (k := k) A.objects X Y) :=
+    (summand_top_finrank A a h).trans hc
+  have h3 := Submodule.finrank_quotient_add_finrank V
+  have h4 := Submodule.finrank_quotient_add_finrank (LinearMap.ker T)
+  change Module.finrank k ((X ⟶ S) ⧸ LinearMap.ker T) =
+    Module.finrank k (radicalSpace (k := k) X Y) -
+      Module.finrank k (radicalSquareSpace (k := k) A.objects X Y) at h1
+  rw [h2] at h3
+  rw [h1] at h4
+  exact (Submodule.eq_of_le_of_finrank_eq hle (Nat.add_left_cancel (h3.trans h4.symm))).symm
+
+private theorem minimal_of_radicalTop [Linear k C] (A : FiniteAdditiveClass k C)
+    {m : ℕ} (a : Fin m → A.Index) (i : A.Index)
+    (f : ∀ j, A.indecomposable (a j) ⟶ A.indecomposable i)
+    (hr : InRadical (Sigma.desc f))
+    (hs : ∀ h, Function.Surjective (square_le_radical.radicalTopMap (k := k) A.generator (A.indecomposable h) (Sigma.desc f) hr))
+    (hk : ∀ h, LinearMap.ker (square_le_radical.radicalTopMap (k := k) A.generator (A.indecomposable h) (Sigma.desc f) hr) =
+      radicalSpace (k := k) (A.indecomposable h) (∐ fun j => A.indecomposable (a j))) :
+    MinimalRadicalApproximation A.objects (Sigma.desc f) := by
+  let Y := A.indecomposable i
+  let F : Fin m → C := fun j => A.indecomposable (a j)
+  let S := ∐ F
+  let s : S ⟶ Y := Sigma.desc f
+  have hS : A.objects S := sigma_addGenerator A a
+  have hY : A.objects Y := singleton_addGenerator A i
+  obtain ⟨M, r, hmin⟩ := exists_minimal_radical_approximation A.generator Y A.finiteHom hY
+  obtain ⟨l, hl⟩ := hmin.1.2.2.2 S hS s hr
+  have hLift (h : A.Index) (u : A.indecomposable h ⟶ M) :
+      ∃ t : A.indecomposable h ⟶ S, InRadical (t ≫ l - u) := by
+    obtain ⟨t, ht⟩ := hs h (square_le_radical.radicalTopMap (k := k) A.generator (A.indecomposable h) r hmin.1.2.2.1 u)
+    refine ⟨t, (comp_minimal_mem_square (k := k) A.generator hmin _).mp ?_⟩
+    rw [Preadditive.sub_comp, Category.assoc, hl]
+    let W := (radicalSquareSpace (k := k) A.objects (A.indecomposable h) Y).comap
+      (radicalSpace (k := k) (A.indecomposable h) Y).subtype
+    change W.mkQ _ = W.mkQ _ at ht
+    rw [← sub_eq_zero, ← map_sub, ← LinearMap.mem_ker, Submodule.ker_mkQ] at ht
+    exact ht
+  obtain ⟨q, hq⟩ := lift_mod_radical A l hmin.1.1 hLift
+  constructor
+  · refine ⟨hS, hY, hr, fun Z hZ g hg => ?_⟩
+    obtain ⟨u, hu⟩ := hmin.1.2.2.2 Z hZ g hg
+    refine ⟨u ≫ q, ?_⟩
+    change (u ≫ q) ≫ s = g
+    rw [Category.assoc, ← hl, ← Category.assoc q, hq, Category.id_comp, hu]
+  · intro E hE
+    change E ≫ s = s at hE
+    have he : InRadical (𝟙 S - E) := by
+      apply radical_sigma_desc (k := k)
+      intro j
+      refine (mem_radicalSpace (k := k) _).mp ?_
+      rw [← hk (a j), LinearMap.mem_ker, radicalTopMap_eq_zero]
+      change (Sigma.ι F j ≫ (𝟙 S - E)) ≫ s ∈ radicalSquareSpace (k := k) A.objects _ _
+      rw [Category.assoc, Preadditive.sub_comp, Category.id_comp, hE, sub_self, Limits.comp_zero]
+      exact Submodule.zero_mem _
+    simpa using he (𝟙 S)
+
+private theorem radicalTop_finrank_iso [Linear k C] {X M S : C} (e : S ≅ M) :
+    Module.finrank k ((X ⟶ S) ⧸ radicalSpace (k := k) X S) =
+      Module.finrank k ((X ⟶ M) ⧸ radicalSpace (k := k) X M) := by
+  let L : (X ⟶ S) ≃ₗ[k] (X ⟶ M) :=
+    { Linear.rightComp k X e.hom with
+      invFun := fun u => u ≫ e.inv
+      left_inv := fun u => by simp [Linear.rightComp, Category.assoc]
+      right_inv := fun u => by simp [Linear.rightComp, Category.assoc] }
+  have hL : (radicalSpace (k := k) X S).map L.toLinearMap = radicalSpace (k := k) X M := by
+    ext u
+    rw [Submodule.mem_map, mem_radicalSpace]
+    constructor
+    · rintro ⟨v, hv, rfl⟩
+      exact radical_comp_right ((mem_radicalSpace (k := k) _).mp hv) e.hom
+    · intro hu
+      exact ⟨u ≫ e.inv, (mem_radicalSpace (k := k) _).mpr (radical_comp_right hu e.inv), by
+        change (u ≫ e.inv) ≫ e.hom = u
+        simp⟩
+  exact LinearEquiv.finrank_eq (Submodule.Quotient.equiv _ _ L hL)
+
+private theorem retract_addGenerator {G X M : C} (i : X ⟶ M) (p : M ⟶ X)
+    (hi : i ≫ p = 𝟙 X) (hM : AddGenerator G M) : AddGenerator G X := by
+  obtain ⟨n, u, v, huv⟩ := hM
+  exact ⟨n, i ≫ u, v ≫ p, by rw [Category.assoc, ← Category.assoc u, huv, Category.id_comp, hi]⟩
+
+private theorem radical_id_isZero {X : C} (h : InRadical (𝟙 X)) : IsZero X := by
+  have : IsIso (0 : X ⟶ X) := by simpa using h (𝟙 X)
+  exact (IsZero.iff_id_eq_zero X).mpr (by
+    simpa only [Limits.zero_comp] using (IsIso.hom_inv_id (0 : X ⟶ X)).symm)
+
+private theorem split_kernel {X Z : C} (i : X ⟶ Z) (p : Z ⟶ X) (hi : i ≫ p = 𝟙 X) :
+    ∃ q : Z ⟶ kernel p, kernel.ι p ≫ q = 𝟙 (kernel p) ∧
+      Nonempty ((X ⊞ kernel p) ≅ Z) := by
+  let q : Z ⟶ kernel p := kernel.lift p (𝟙 Z - p ≫ i) (by
+    simp [Preadditive.sub_comp, Category.assoc, hi])
+  have hq : q ≫ kernel.ι p = 𝟙 Z - p ≫ i := kernel.lift_ι _ _ _
+  have hK : kernel.ι p ≫ q = 𝟙 (kernel p) := by
+    apply (cancel_mono (kernel.ι p)).mp
+    rw [Category.assoc, hq, Preadditive.comp_sub]
+    simp [← Category.assoc]
+  have hI : i ≫ q = 0 := by
+    apply (cancel_mono (kernel.ι p)).mp
+    rw [Category.assoc, hq, Preadditive.comp_sub]
+    simp [← Category.assoc, hi]
+  refine ⟨q, hK, ⟨⟨biprod.desc i (kernel.ι p), biprod.lift p q, ?_, ?_⟩⟩⟩
+  · apply biprod.hom_ext' <;> apply biprod.hom_ext <;> simp [hi, hK, hI]
+  · rw [biprod.lift_desc, hq, add_sub_cancel]
+
+private noncomputable def split_kernel.biprod_sigma_cons [Linear k C] (A : FiniteAdditiveClass k C)
+    {n : ℕ} (h : A.Index) (a : Fin n → A.Index) :
+    (A.indecomposable h ⊞ (∐ fun j => A.indecomposable (a j))) ≅
+      (∐ fun j => A.indecomposable (Fin.cons (α := fun _ => A.Index) h a j)) := by
+  let F : Fin n → C := fun j => A.indecomposable (a j)
+  let W : Fin (n + 1) → C := fun j => A.indecomposable (Fin.cons (α := fun _ => A.Index) h a j)
+  let g : A.indecomposable h ⟶ ∐ W := eqToHom (by simp [W]) ≫ Sigma.ι W 0
+  let t (j : Fin n) : F j ⟶ ∐ W := eqToHom (by simp [F, W]) ≫ Sigma.ι W j.succ
+  let v : (∐ W) ⟶ A.indecomposable h ⊞ (∐ F) := Sigma.desc (Fin.cases
+    (eqToHom (by simp [W]) ≫ biprod.inl)
+    (fun j => eqToHom (by simp [F, W]) ≫ Sigma.ι F j ≫ biprod.inr))
+  have hg : g ≫ v = biprod.inl := by simp [g, v]
+  have ht (j : Fin n) : t j ≫ v = Sigma.ι F j ≫ biprod.inr := by simp [t, v]
+  have hd : Sigma.desc t ≫ v = biprod.inr := by
+    apply Sigma.hom_ext
+    intro j
+    simpa using ht j
+  refine ⟨biprod.desc g (Sigma.desc t), v, ?_, ?_⟩
+  · apply biprod.hom_ext'
+    · simpa only [biprod.inl_desc_assoc, Category.comp_id] using hg
+    · simpa only [biprod.inr_desc_assoc, Category.comp_id] using hd
+  · apply Sigma.hom_ext
+    intro j
+    change Sigma.ι W j ≫ (v ≫ biprod.desc g (Sigma.desc t)) = Sigma.ι W j ≫ 𝟙 (∐ W)
+    refine Fin.cases ?_ (fun j => ?_) j
+    · simp [v, g]
+    · simp [v, t]
+
+private theorem addGenerator_decomposition [Linear k C] (A : FiniteAdditiveClass k C) {M : C}
+    (hM : A.objects M) : ∃ (m : ℕ) (a : Fin m → A.Index),
+      Nonempty ((∐ fun j => A.indecomposable (a j)) ≅ M) := by
+  let G := A.generator
+  have aux (n : ℕ) (Z : C) (hZ : A.objects Z) (hn : Module.finrank k (G ⟶ Z) = n) :
+      ∃ (m : ℕ) (a : Fin m → A.Index), Nonempty ((∐ fun j => A.indecomposable (a j)) ≅ Z) := by
+    induction n using Nat.strong_induction_on generalizing Z with
+    | ind n ih =>
+      by_cases hz : IsZero Z
+      · let a : Fin 0 → A.Index := Fin.elim0
+        let F : Fin 0 → C := fun j => A.indecomposable (a j)
+        have hF : IsZero (∐ F) := (IsZero.iff_id_eq_zero _).mpr (by
+          apply Sigma.hom_ext
+          intro j
+          exact Fin.elim0 j)
+        exact ⟨0, a, ⟨hF.iso hz⟩⟩
+      · letI := A.finite
+        have hex : ∃ (h : A.Index) (i : A.indecomposable h ⟶ Z), ¬ InRadical i := by
+          by_contra! h
+          obtain ⟨m, i, p, hi⟩ := hZ
+          let D : Fin m → C := fun _ => G
+          have hp : InRadical p := radical_sigma_desc (k := k) p (fun j =>
+            radical_sigma_desc (k := k) (Sigma.ι D j ≫ p) (fun l => h l _))
+          exact hz (radical_id_isZero (hi ▸ radical_comp_left i hp))
+        obtain ⟨h, i, hi⟩ := hex
+        let X := A.indecomposable h
+        letI := A.localEnd h
+        obtain ⟨p, hp⟩ := local_source_section i hi
+        obtain ⟨q, hq, ⟨e⟩⟩ := split_kernel i p hp
+        let K := kernel p
+        have hK : A.objects K := retract_addGenerator (kernel.ι p) q hq hZ
+        letI := A.finiteHom G K
+        letI := A.finiteHom G Z
+        let L : (G ⟶ K) →ₗ[k] (G ⟶ Z) := Linear.rightComp k G (kernel.ι p)
+        have hL : Function.Injective L := fun a b hab => (cancel_mono (kernel.ι p)).mp hab
+        have ht : LinearMap.range L ≠ ⊤ := by
+          intro htop
+          let v : G ⟶ X := radical_sum.sigmaProjection A.indecomposable h
+          obtain ⟨w, hw⟩ := LinearMap.range_eq_top.mp htop (v ≫ i)
+          have he := congrArg (fun t : G ⟶ Z => t ≫ p) hw
+          have hv : v = 0 := by
+            change (w ≫ kernel.ι p) ≫ p = (v ≫ i) ≫ p at he
+            simpa [Category.assoc, hp] using he.symm
+          have hm := sigma_ι_projection A.indecomposable h
+          change Sigma.ι A.indecomposable h ≫ v = 𝟙 X at hm
+          rw [hv, Limits.comp_zero] at hm
+          exact one_ne_zero (congrArg End.of hm.symm : (1 : End X) = 0)
+        have hlt : Module.finrank k (G ⟶ K) < n := by
+          rw [← hn, ← LinearMap.finrank_range_of_inj hL]
+          exact Submodule.finrank_lt ht
+        obtain ⟨m, a, ⟨ea⟩⟩ := ih _ hlt K hK rfl
+        exact ⟨m + 1, Fin.cons (α := fun _ => A.Index) h a, ⟨(split_kernel.biprod_sigma_cons A h a).symm ≪≫
+          biprod.mapIso (Iso.refl X) ea ≪≫ e⟩⟩
+  exact aux _ M hM rfl
+
 /-- Proposition 4.10. Radical lifts of bases over the source residue division rings give a minimal approximation. Ground-field dimensions express the basis cardinalities. -/
 theorem proposition4_10_of_basis [Linear k C] (A : FiniteAdditiveClass k C) (i : A.Index)
     (m : ℕ) (a : Fin m → A.Index) (f : ∀ j, A.indecomposable (a j) ⟶ A.indecomposable i)
@@ -155,7 +666,14 @@ theorem proposition4_10_of_basis [Linear k C] (A : FiniteAdditiveClass k C) (i :
           Module.finrank k (radicalSpace (k := k) X Y) -
             Module.finrank k (radicalSquareSpace (k := k) A.objects X Y)) :
     MinimalRadicalApproximation A.objects (Sigma.desc f) := by
-  sorry
+  have hr : InRadical (Sigma.desc f) := by
+    refine radical_sigma_desc (k := k) (F := fun l => A.indecomposable (a l)) _ ?_
+    intro j
+    rw [Sigma.ι_desc]
+    exact hf j
+  have hs (h : A.Index) := radicalTop_surj_of_span A a f hr (hb h)
+  exact minimal_of_radicalTop A a i f hr hs
+    (fun h => radicalTop_ker_of_dimensions A a h f hr (hs h) (hc h))
 
 /-- Proposition 4.10. The multiplicity of each source summand is the radical quotient dimension over its residue division ring. The equality expresses this by multiplying dimensions over the ground field. -/
 theorem proposition4_10 [Linear k C] (A : FiniteAdditiveClass k C) (R : RadicalFamily A)
@@ -169,7 +687,10 @@ theorem proposition4_10 [Linear k C] (A : FiniteAdditiveClass k C) (R : RadicalF
           (Module.finrank k (X ⟶ X) - Module.finrank k (radicalSpace (k := k) X X)) =
             Module.finrank k (radicalSpace (k := k) X Y) -
               Module.finrank k (radicalSquareSpace (k := k) A.objects X Y) := by
-  sorry
+  obtain ⟨m, a, ⟨e⟩⟩ := addGenerator_decomposition A (R.minimal i).1.1
+  refine ⟨m, a, ⟨e⟩, fun h => ?_⟩
+  exact (summand_top_finrank A a h).symm.trans ((radicalTop_finrank_iso e).trans
+    (radicalTop_finrank_eq A (R.minimal i) h (singleton_addGenerator A h)))
 
 abbrev containsInjectives (A : ObjectProperty C) : Prop := ∀ X, Injective X → A X
 
