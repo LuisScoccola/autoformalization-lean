@@ -116,19 +116,406 @@ theorem lemma5_1 (M : PMod UnitSquare k) (hM : PFD M) :
     ∃! m : SquareKind → ℕ, Nonempty (M ≅ squareSum k m) := by
   sorry
 
+private theorem squareKind_finite : Finite SquareKind := by
+  let code : SquareKind → Fin 11 := fun J => match J with
+    | .a => 0 | .b => 1 | .c => 2 | .d => 3 | .e => 4 | .f => 5
+    | .g => 6 | .h => 7 | .i => 8 | .j => 9 | .k => 10
+  apply Finite.of_injective code
+  intro J K
+  cases J <;> cases K <;> decide
+
+private theorem rank_of_coordinates {I X Y : Type} [Fintype I]
+    [AddCommGroup X] [Module k X] [AddCommGroup Y] [Module k Y]
+    {A B : I → Type} [∀ i, AddCommGroup (A i)] [∀ i, Module k (A i)]
+    [∀ i, AddCommGroup (B i)] [∀ i, Module k (B i)] [∀ i, Module.Finite k (B i)]
+    (u : X ≃ₗ[k] ∀ i, A i) (v : Y ≃ₗ[k] ∀ i, B i)
+    (f : X →ₗ[k] Y) (g : ∀ i, A i →ₗ[k] B i)
+    (h : ∀ (x : X) (i : I), v (f x) i = g i (u x i)) :
+    Module.finrank k f.range = ∑ i, Module.finrank k (g i).range := by
+  let E : f.range ≃ₗ[k] (∀ i, (g i).range) :=
+    { toFun := fun y i => ⟨v y.val i, by
+        obtain ⟨x, hx⟩ := y.property
+        exact ⟨u x i, (h x i).symm.trans (congrArg (fun z => v z i) hx)⟩⟩
+      invFun := fun z => ⟨v.symm (fun i => (z i).val), by
+        choose a ha using fun i => (z i).property
+        refine ⟨u.symm a, v.injective ?_⟩
+        funext i
+        rw [h, u.apply_symm_apply, v.apply_symm_apply]
+        exact ha i⟩
+      left_inv := fun y => Subtype.ext (v.symm_apply_apply y.val)
+      right_inv := fun z => funext fun i => Subtype.ext (congrFun (v.apply_symm_apply _) i)
+      map_add' := fun x y => funext fun i => Subtype.ext (congrFun (v.map_add x.val y.val) i)
+      map_smul' := fun a y => funext fun i => Subtype.ext (congrFun (v.map_smul a y.val) i) }
+  exact E.finrank_eq.trans (Module.finrank_pi_fintype k)
+
+private theorem coproduct_coordinates {P I : Type} [PartialOrder P] [Finite I]
+    (F : I → PMod P k) :
+    ∃ c : ∀ p, ((∐ F).obj p) ≃ₗ[k] ((i : I) → (F i).obj p),
+      ∀ ⦃p q⦄ (r : p ⟶ q) (z : (∐ F).obj p) (i : I),
+        c q (((∐ F).map r).hom z) i = ((F i).map r).hom (c p z i) := by
+  let A (p : P) (i : I) := (F i).obj p
+  let C (p : P) : (∐ F).obj p ≅ ModuleCat.of k ((i : I) → A p i) :=
+    sigmaObjIso F p ≪≫ (biproduct.isoCoproduct (A p)).symm ≪≫ ModuleCat.biproductIsoPi (A p)
+  let ρ (i : I) : ∐ F ⟶ F i :=
+    Sigma.desc fun j => if h : j = i then eqToHom (congrArg F h) else 0
+  have hπ (p : P) (i : I) :
+      (ModuleCat.biproductIsoPi (A p)).hom ≫ ModuleCat.ofHom (LinearMap.proj i) = biproduct.π (A p) i := by
+    erw [← ModuleCat.biproductIsoPi_inv_comp_π (A p) i]
+    exact Iso.hom_inv_id_assoc (ModuleCat.biproductIsoPi (A p)) _
+  have hc (p : P) (i : I) : (C p).hom ≫ ModuleCat.ofHom (LinearMap.proj i) = (ρ i).app p := by
+    apply (cancel_epi (sigmaObjIso F p).inv).mp
+    apply Sigma.hom_ext
+    intro j
+    change Sigma.ι (A p) j ≫ (sigmaObjIso F p).inv ≫
+        ((sigmaObjIso F p).hom ≫ (biproduct.isoCoproduct (A p)).inv ≫
+          (ModuleCat.biproductIsoPi (A p)).hom) ≫ ModuleCat.ofHom (LinearMap.proj i) =
+      Sigma.ι (A p) j ≫ (sigmaObjIso F p).inv ≫ (ρ i).app p
+    simp only [Category.assoc, hπ, Iso.inv_hom_id_assoc,
+      biproduct.isoCoproduct_inv, Sigma.ι_comp_desc_assoc]
+    erw [← Category.assoc (Sigma.ι (A p) j) (sigmaObjIso F p).inv,
+      ι_comp_sigmaObjIso_inv, ← NatTrans.comp_app]
+    by_cases h : j = i
+    · subst j
+      rw [biproduct.ι_π_self]
+      change 𝟙 (A p i) = (Sigma.ι F i ≫ ρ i).app p
+      dsimp only [ρ]
+      rw [Sigma.ι_comp_desc]
+      simp only [dite_eq_left rfl, eqToHom_refl]
+      rfl
+    · rw [biproduct.ι_π_ne _ h]
+      change 0 = (Sigma.ι F j ≫ ρ i).app p
+      dsimp only [ρ]
+      rw [Sigma.ι_comp_desc]
+      rw [dite_eq_right h]
+      rfl
+  refine ⟨fun p => (C p).toLinearEquiv, ?_⟩
+  intro p q r z i
+  have happ (p : P) (w : (∐ F).obj p) : (C p).toLinearEquiv w i = ((ρ i).app p).hom w :=
+    LinearMap.congr_fun (congrArg ModuleCat.Hom.hom (hc p i)) w
+  rw [happ, happ]
+  exact naturality_apply (ρ i) r z
+
+private theorem square_submodule_finrank {V : Type} [AddCommGroup V] [Module k V]
+    {A B : Submodule k V} (h : A = B) : Module.finrank k A = Module.finrank k B :=
+  congrArg (fun S : Submodule k V => Module.finrank k S) h
+
+private theorem square_support_finrank (J : SquareKind) (q : UnitSquare) :
+    Module.finrank k ((J.rep k).obj q) = if q ∈ J.vertices then 1 else 0 := by
+  let U : ConvexSupport UnitSquare := ⟨↑J.vertices, fun {_ _ _} => J.convex _ _ _⟩
+  change Module.finrank k (U.value k q) = _
+  by_cases h : q ∈ J.vertices
+  · rw [square_submodule_finrank (show U.value k q = ⊤ from ite_eq_left (show q ∈ U.set from h)),
+      finrank_top, Module.finrank_self, ite_eq_left h]
+  · rw [square_submodule_finrank (show U.value k q = ⊥ from ite_eq_right (show q ∉ U.set from h)),
+      finrank_bot, ite_eq_right h]
+
+private theorem square_support_range (J : SquareKind) {p q : UnitSquare} (r : p ⟶ q) :
+    (((J.rep k).map r).hom).range = if p ∈ J.vertices ∧ q ∈ J.vertices then ⊤ else ⊥ := by
+  let U : ConvexSupport UnitSquare := ⟨↑J.vertices, fun {_ _ _} => J.convex _ _ _⟩
+  change ((U.map r).hom).range = _
+  by_cases hp : p ∈ J.vertices <;> by_cases hq : q ∈ J.vertices
+  · rw [ite_eq_left ⟨hp, hq⟩]
+    apply LinearMap.range_eq_top.mpr
+    intro y
+    refine ⟨⟨y.val, by simp [U, ConvexSupport.value, hp]⟩, ?_⟩
+    apply Subtype.ext
+    rw [U.map_coe]
+    exact ite_eq_left hq
+  · rw [ite_eq_right (fun h => hq h.2)]
+    apply LinearMap.range_eq_bot.mpr
+    ext x
+    rw [U.map_coe]
+    exact ite_eq_right hq
+  · rw [ite_eq_right (fun h => hp h.1)]
+    apply LinearMap.range_eq_bot.mpr
+    ext x
+    rw [U.map_coe, ite_eq_left (show q ∈ U.set from hq)]
+    exact U.value_coe_eq_zero hp x
+  · rw [ite_eq_right (fun h => hq h.2)]
+    apply LinearMap.range_eq_bot.mpr
+    ext x
+    rw [U.map_coe]
+    exact ite_eq_right hq
+
+private theorem square_support_arrow_rank (J : SquareKind) {p q : UnitSquare} (r : p ⟶ q) :
+    Module.finrank k ((J.rep k).map r).hom.range =
+      if p ∈ J.vertices ∧ q ∈ J.vertices then 1 else 0 := by
+  by_cases h : p ∈ J.vertices ∧ q ∈ J.vertices
+  · rw [square_submodule_finrank ((square_support_range J r).trans (ite_eq_left h)),
+      finrank_top, square_support_finrank, ite_eq_left h.2, ite_eq_left h]
+  · rw [square_submodule_finrank ((square_support_range J r).trans (ite_eq_right h)), finrank_bot,
+      ite_eq_right h]
+
+private theorem square_support_in_rank (J : SquareKind) {p q t : UnitSquare}
+    (r : p ⟶ t) (s : q ⟶ t) :
+    Module.finrank k (((J.rep k).map r).hom.coprod ((J.rep k).map s).hom).range =
+      if (p ∈ J.vertices ∨ q ∈ J.vertices) ∧ t ∈ J.vertices then 1 else 0 := by
+  let P := (p ∈ J.vertices ∨ q ∈ J.vertices) ∧ t ∈ J.vertices
+  have he : (((J.rep k).map r).hom.coprod ((J.rep k).map s).hom).range = if P then ⊤ else ⊥ := by
+    rw [LinearMap.range_coprod, square_support_range, square_support_range]
+    by_cases hp : p ∈ J.vertices <;> by_cases hq : q ∈ J.vertices <;>
+      by_cases ht : t ∈ J.vertices <;> simp [P, hp, hq, ht]
+  change _ = if P then 1 else 0
+  by_cases h : P
+  · rw [square_submodule_finrank (he.trans (ite_eq_left h)), finrank_top, square_support_finrank,
+      ite_eq_left h.2, ite_eq_left h]
+  · rw [square_submodule_finrank (he.trans (ite_eq_right h)), finrank_bot, ite_eq_right h]
+
+private theorem square_support_out_rank (J : SquareKind) {p q t : UnitSquare}
+    (r : p ⟶ q) (s : p ⟶ t) :
+    Module.finrank k (((J.rep k).map r).hom.prod (-((J.rep k).map s).hom)).range =
+      if p ∈ J.vertices ∧ (q ∈ J.vertices ∨ t ∈ J.vertices) then 1 else 0 := by
+  let f := ((J.rep k).map r).hom
+  let g := ((J.rep k).map s).hom
+  let : Module.Finite k ((J.rep k).obj p) :=
+    inferInstanceAs (Module.Finite k ↥((⟨↑J.vertices, fun {_ _ _} => J.convex _ _ _⟩ :
+      ConvexSupport UnitSquare).value k p))
+  have hr := square_support_arrow_rank (k := k) J r
+  have hs := square_support_arrow_rank (k := k) J s
+  change Module.finrank k (f.prod (-g)).range = _
+  by_cases h : p ∈ J.vertices ∧ (q ∈ J.vertices ∨ t ∈ J.vertices)
+  · rw [ite_eq_left h]
+    have hp := square_support_finrank (k := k) J p
+    rw [ite_eq_left h.1] at hp
+    have hk : (f.prod (-g)).ker = ⊥ := by
+      have hf : f.ker = ⊥ ∨ g.ker = ⊥ := by
+        rcases h.2 with hq | ht
+        · left
+          apply (Submodule.finrank_eq_zero.mp _)
+          have hd := LinearMap.finrank_range_add_finrank_ker f
+          rw [hp, show Module.finrank k f.range = 1 from hr.trans (ite_eq_left ⟨h.1, hq⟩)] at hd
+          omega
+        · right
+          apply (Submodule.finrank_eq_zero.mp _)
+          have hd := LinearMap.finrank_range_add_finrank_ker g
+          rw [hp, show Module.finrank k g.range = 1 from hs.trans (ite_eq_left ⟨h.1, ht⟩)] at hd
+          omega
+      rw [LinearMap.ker_prod, LinearMap.ker_neg]
+      rcases hf with hf | hg
+      · rw [hf, bot_inf_eq]
+      · rw [hg, inf_bot_eq]
+    have hd := LinearMap.finrank_range_add_finrank_ker (f.prod (-g))
+    rw [hk, finrank_bot, Nat.add_zero, hp] at hd
+    exact hd
+  · have hf : f = 0 := LinearMap.range_eq_bot.mp ((square_support_range J r).trans
+      (ite_eq_right fun h' => h ⟨h'.1, Or.inl h'.2⟩))
+    have hg : g = 0 := LinearMap.range_eq_bot.mp ((square_support_range J s).trans
+      (ite_eq_right fun h' => h ⟨h'.1, Or.inr h'.2⟩))
+    have hz : f.prod (-g) = 0 := by
+      rw [hf, hg]
+      ext z <;> simp
+    rw [square_submodule_finrank (LinearMap.range_eq_bot.mpr hz), finrank_bot, ite_eq_right h]
+
+private theorem square_multiplicity_sum (_F : Fintype SquareKind) (m f : SquareKind → ℕ) :
+    (∑ j : Σ J : SquareKind, Fin (m J), f j.1) =
+      m .a * f .a + m .b * f .b + m .c * f .c + m .d * f .d + m .e * f .e + m .f * f .f +
+        m .g * f .g + m .h * f .h + m .i * f .i + m .j * f .j + m .k * f .k := by
+  have he : (Finset.univ : Finset SquareKind) = {.a, .b, .c, .d, .e, .f, .g, .h, .i, .j, .k} := by
+    ext J
+    cases J <;> simp
+  rw [Fintype.sum_sigma, he]
+  simp [Finset.sum_insert, add_assoc]
+
+private theorem square_ranks_of_iso (Q : PMod UnitSquare k) (m : SquareKind → ℕ)
+    (e : Q ≅ squareSum k m)
+    (u : ((0, 0) : UnitSquare) ⟶ (0, 1)) (v : ((0, 0) : UnitSquare) ⟶ (1, 0))
+    (x : ((0, 1) : UnitSquare) ⟶ (1, 1)) (y : ((1, 0) : UnitSquare) ⟶ (1, 1))
+    (d : ((0, 0) : UnitSquare) ⟶ (1, 1)) :
+    Module.finrank k ((Q.map x).hom.range) = m .g + m .j + m .k ∧
+    Module.finrank k ((Q.map y).hom.range) = m .h + m .j + m .k ∧
+    Module.finrank k ((Q.map d).hom.range) = m .k ∧
+    Module.finrank k (((Q.map x).hom.coprod (Q.map y).hom).range) = m .g + m .h + m .j + m .k ∧
+    Module.finrank k (((Q.map u).hom.prod (-(Q.map v).hom)).range) = m .e + m .f + m .i + m .k ∧
+    Module.finrank k (Q.obj (0, 0)) = m .a + m .e + m .f + m .i + m .k ∧
+    Module.finrank k (Q.obj (0, 1)) = m .c + m .e + m .g + m .i + m .j + m .k ∧
+    Module.finrank k (Q.obj (1, 0)) = m .b + m .f + m .h + m .i + m .j + m .k ∧
+    Module.finrank k (Q.obj (1, 1)) = m .d + m .g + m .h + m .j + m .k := by
+  let : Finite SquareKind := squareKind_finite
+  let : Fintype SquareKind := Fintype.ofFinite SquareKind
+  let I := Σ J : SquareKind, Fin (m J)
+  let F : I → PMod UnitSquare k := fun j => j.1.rep k
+  let A (q : UnitSquare) (i : I) := (F i).obj q
+  have (q : UnitSquare) (i : I) : Module.Finite k (A q i) :=
+    inferInstanceAs (Module.Finite k ↥((⟨↑i.1.vertices, fun {_ _ _} => i.1.convex _ _ _⟩ :
+      ConvexSupport UnitSquare).value k q))
+  obtain ⟨E, hE⟩ := coproduct_coordinates F
+  let C (q : UnitSquare) : Q.obj q ≃ₗ[k] ((i : I) → A q i) :=
+    (e.app q).toLinearEquiv.trans (E q)
+  have hC {q r : UnitSquare} (s : q ⟶ r) (z : Q.obj q) (i : I) :
+      C r ((Q.map s).hom z) i = ((F i).map s).hom (C q z i) := by
+    change E r ((e.hom.app r).hom ((Q.map s).hom z)) i = _
+    erw [naturality_apply e.hom s z, hE]
+    rfl
+  have hf (q : UnitSquare) : Module.finrank k (Q.obj q) =
+      ∑ i : I, if q ∈ i.1.vertices then 1 else 0 := by
+    rw [(C q).finrank_eq, Module.finrank_pi_fintype]
+    exact Finset.sum_congr rfl fun i _ => square_support_finrank i.1 q
+  have hr {q r : UnitSquare} (s : q ⟶ r) : Module.finrank k ((Q.map s).hom.range) =
+      ∑ i : I, if q ∈ i.1.vertices ∧ r ∈ i.1.vertices then 1 else 0 := by
+    rw [rank_of_coordinates (C q) (C r) (Q.map s).hom (fun i => ((F i).map s).hom) (hC s)]
+    exact Finset.sum_congr rfl fun i _ => square_support_arrow_rank i.1 s
+  let C₂ (q r : UnitSquare) : (Q.obj q × Q.obj r) ≃ₗ[k] ((i : I) → A q i × A r i) :=
+    { toFun := fun z i => (C q z.1 i, C r z.2 i)
+      invFun := fun z => ((C q).symm (fun i => (z i).1), (C r).symm (fun i => (z i).2))
+      left_inv := fun z => Prod.ext ((C q).symm_apply_apply z.1) ((C r).symm_apply_apply z.2)
+      right_inv := fun z => funext fun i => Prod.ext (congrFun ((C q).apply_symm_apply _) i)
+        (congrFun ((C r).apply_symm_apply _) i)
+      map_add' := fun a b => funext fun i => Prod.ext (congrFun ((C q).map_add a.1 b.1) i)
+        (congrFun ((C r).map_add a.2 b.2) i)
+      map_smul' := fun c a => funext fun i => Prod.ext (congrFun ((C q).map_smul c a.1) i)
+        (congrFun ((C r).map_smul c a.2) i) }
+  have hin {q r t : UnitSquare} (s : q ⟶ t) (w : r ⟶ t) :
+      Module.finrank k (((Q.map s).hom.coprod (Q.map w).hom).range) =
+      ∑ i : I, if (q ∈ i.1.vertices ∨ r ∈ i.1.vertices) ∧ t ∈ i.1.vertices then 1 else 0 := by
+    rw [rank_of_coordinates (C₂ q r) (C t) ((Q.map s).hom.coprod (Q.map w).hom)
+      (fun i => ((F i).map s).hom.coprod ((F i).map w).hom)]
+    · exact Finset.sum_congr rfl fun i _ => square_support_in_rank i.1 s w
+    · intro z i
+      change C t ((Q.map s).hom z.1 + (Q.map w).hom z.2) i =
+        ((F i).map s).hom (C q z.1 i) + ((F i).map w).hom (C r z.2 i)
+      rw [map_add]
+      change C t ((Q.map s).hom z.1) i + C t ((Q.map w).hom z.2) i = _
+      rw [hC, hC]
+  have hout {q r t : UnitSquare} (s : q ⟶ r) (w : q ⟶ t) :
+      Module.finrank k (((Q.map s).hom.prod (-(Q.map w).hom)).range) =
+      ∑ i : I, if q ∈ i.1.vertices ∧ (r ∈ i.1.vertices ∨ t ∈ i.1.vertices) then 1 else 0 := by
+    rw [rank_of_coordinates (C q) (C₂ r t) ((Q.map s).hom.prod (-(Q.map w).hom))
+      (fun i => ((F i).map s).hom.prod (-((F i).map w).hom))]
+    · exact Finset.sum_congr rfl fun i _ => square_support_out_rank i.1 s w
+    · intro z i
+      change (C r ((Q.map s).hom z) i, C t (-((Q.map w).hom z)) i) =
+        (((F i).map s).hom (C q z i), -(((F i).map w).hom (C q z i)))
+      rw [map_neg]
+      change (C r ((Q.map s).hom z) i, -(C t ((Q.map w).hom z) i)) = _
+      rw [hC, hC]
+  let hm := square_multiplicity_sum inferInstance m
+  rw [hr, hr, hr, hin, hout, hf, hf, hf, hf]
+  erw [hm (fun J => if (0, 1) ∈ J.vertices ∧ (1, 1) ∈ J.vertices then 1 else 0),
+    hm (fun J => if (1, 0) ∈ J.vertices ∧ (1, 1) ∈ J.vertices then 1 else 0),
+    hm (fun J => if (0, 0) ∈ J.vertices ∧ (1, 1) ∈ J.vertices then 1 else 0),
+    hm (fun J => if ((0, 1) ∈ J.vertices ∨ (1, 0) ∈ J.vertices) ∧ (1, 1) ∈ J.vertices then 1 else 0),
+    hm (fun J => if (0, 0) ∈ J.vertices ∧ ((0, 1) ∈ J.vertices ∨ (1, 0) ∈ J.vertices) then 1 else 0),
+    hm (fun J => if (0, 0) ∈ J.vertices then 1 else 0),
+    hm (fun J => if (0, 1) ∈ J.vertices then 1 else 0),
+    hm (fun J => if (1, 0) ∈ J.vertices then 1 else 0),
+    hm (fun J => if (1, 1) ∈ J.vertices then 1 else 0)]
+  simp [SquareKind.vertices]
+
+private theorem local_square_ranks (M : Rep2 k) (p : Grade2) (m : SquareKind → ℕ)
+    (e : (localSquare p).monotone.functor ⋙ M ≅ squareSum k m)
+    {a b c t : Grade2} (ha : localSquare p (0, 0) = a) (hb : localSquare p (0, 1) = b)
+    (hc : localSquare p (1, 0) = c) (ht : localSquare p (1, 1) = t)
+    (u : a ⟶ b) (v : a ⟶ c) (x : b ⟶ t) (y : c ⟶ t) (d : a ⟶ t) :
+    Module.finrank k ((M.map x).hom.range) = m .g + m .j + m .k ∧
+    Module.finrank k ((M.map y).hom.range) = m .h + m .j + m .k ∧
+    Module.finrank k ((M.map d).hom.range) = m .k ∧
+    Module.finrank k (((M.map x).hom.coprod (M.map y).hom).range) = m .g + m .h + m .j + m .k ∧
+    Module.finrank k (((M.map u).hom.prod (-(M.map v).hom)).range) = m .e + m .f + m .i + m .k ∧
+    Module.finrank k (M.obj a) = m .a + m .e + m .f + m .i + m .k ∧
+    Module.finrank k (M.obj b) = m .c + m .e + m .g + m .i + m .j + m .k ∧
+    Module.finrank k (M.obj c) = m .b + m .f + m .h + m .i + m .j + m .k ∧
+    Module.finrank k (M.obj t) = m .d + m .g + m .h + m .j + m .k := by
+  subst a b c t
+  let U : ((0, 0) : UnitSquare) ⟶ (0, 1) := homOfLE (by decide)
+  let V : ((0, 0) : UnitSquare) ⟶ (1, 0) := homOfLE (by decide)
+  let X : ((0, 1) : UnitSquare) ⟶ (1, 1) := homOfLE (by decide)
+  let Y : ((1, 0) : UnitSquare) ⟶ (1, 1) := homOfLE (by decide)
+  let D : ((0, 0) : UnitSquare) ⟶ (1, 1) := homOfLE (by decide)
+  let L := (localSquare p).monotone.functor
+  rw [show u = L.map U from Subsingleton.elim _ _, show v = L.map V from Subsingleton.elim _ _,
+    show x = L.map X from Subsingleton.elim _ _, show y = L.map Y from Subsingleton.elim _ _,
+    show d = L.map D from Subsingleton.elim _ _]
+  exact square_ranks_of_iso (L ⋙ M) m e U V X Y D
+
+private theorem koszul_square_ranks (M : Rep2 k) (p : Grade2) (m : SquareKind → ℕ)
+    (e : (localSquare p).monotone.functor ⋙ M ≅ squareSum k m) :
+    Module.finrank k ((xMap M).app p).hom.range = m .g + m .j + m .k ∧
+    Module.finrank k ((yMap M).app p).hom.range = m .h + m .j + m .k ∧
+    Module.finrank k ((xyMap M).app p).hom.range = m .k ∧
+    Module.finrank k (koszulD1 M p).range = m .g + m .h + m .j + m .k ∧
+    Module.finrank k (koszulD2 M p).range = m .e + m .f + m .i + m .k ∧
+    Module.finrank k (southwestFiber M p) = m .a + m .e + m .f + m .i + m .k ∧
+    Module.finrank k (northwestFiber M p) = m .c + m .e + m .g + m .i + m .j + m .k ∧
+    Module.finrank k (southeastFiber M p) = m .b + m .f + m .h + m .i + m .j + m .k ∧
+    Module.finrank k (M.obj p) = m .d + m .g + m .h + m .j + m .k := by
+  have h₀ : localSquare p (0, 0) = southwest p := by
+    apply Prod.ext
+    · change p.1 - 1 + 0 = p.1 - 1
+      omega
+    · change p.2 - 1 + 0 = p.2 - 1
+      omega
+  have h₁ : localSquare p (0, 1) = northwest p := by
+    apply Prod.ext
+    · change p.1 - 1 + 0 = p.1 - 1
+      omega
+    · change p.2 - 1 + 1 = p.2 - 0
+      omega
+  have h₂ : localSquare p (1, 0) = southeast p := by
+    apply Prod.ext
+    · change p.1 - 1 + 1 = p.1 - 0
+      omega
+    · change p.2 - 1 + 0 = p.2 - 1
+      omega
+  have h₃ : localSquare p (1, 1) = p := by
+    apply Prod.ext
+    · change p.1 - 1 + 1 = p.1
+      omega
+    · change p.2 - 1 + 1 = p.2
+      omega
+  exact local_square_ranks M p m e h₀ h₁ h₂ h₃
+    (homOfLE (southwest_le_northwest p)) (homOfLE (southwest_le_southeast p))
+    (homOfLE (sub_le_self p xGrade_nonneg)) (homOfLE (sub_le_self p yGrade_nonneg))
+    (homOfLE (sub_le_self p xyGrade_nonneg))
+
 /-- Lemma 5.2, pp. 23–24. Koszul multiplicities are sums of the indicated local square types. -/
 theorem lemma5_2 (M : Rep2 k) (hM : PFD M) (p : Grade2) (m : SquareKind → ℕ)
     (e : (localSquare p).monotone.functor ⋙ M ≅ squareSum k m) :
     koszulBetti M 0 p = m .d ∧ koszulBetti M 1 p = m .i + m .j + m .b + m .c ∧
       koszulBetti M 2 p = m .a := by
-  sorry
+  have hfinite (q : Grade2) : Module.Finite k (M.obj q) := hM q
+  have hne : Module.Finite k (M.obj p) := hfinite p
+  have hnw : Module.Finite k (northwestFiber M p) := hfinite (northwest p)
+  have hse : Module.Finite k (southeastFiber M p) := hfinite (southeast p)
+  have hsw : Module.Finite k (southwestFiber M p) := hfinite (southwest p)
+  obtain ⟨_, _, _, h₁, h₂, ha, hb, hc, ht⟩ := koszul_square_ranks M p m e
+  have q₀ := (koszulD1 M p).range.finrank_quotient_add_finrank
+  have q₁ := (koszulH1 M p).finrank_quotient_add_finrank
+  have k₁ := (koszulD1 M p).finrank_range_add_finrank_ker
+  have k₂ := (koszulD2 M p).finrank_range_add_finrank_ker
+  have hh : Module.finrank k (koszulH1 M p) = Module.finrank k (koszulD2 M p).range := by
+    let K := (koszulD1 M p).ker
+    have hle : (koszulD2 M p).range ≤ K := LinearMap.range_le_ker_iff.mpr (koszulD1_comp_D2 M p)
+    have hm : (koszulH1 M p).map K.subtype = (koszulD2 M p).range :=
+      Submodule.map_comap_eq_of_le (by rw [Submodule.range_subtype]; exact hle)
+    exact (Submodule.equivMapOfInjective K.subtype Subtype.val_injective (koszulH1 M p)).finrank_eq.trans
+      (square_submodule_finrank hm)
+  rw [h₁, ht] at q₀
+  rw [hh, h₂] at q₁
+  rw [h₁, Module.finrank_prod, hb, hc] at k₁
+  rw [h₂, ha] at k₂
+  dsimp only [koszulBetti]
+  exact ⟨by omega, by omega, by omega⟩
 
 /-- Lemma 5.2, p. 24. **Gap (error).** The equalizer counts more than type j. Use the intersection of the incoming images modulo the diagonal image. -/
 theorem square_j_multiplicity (M : Rep2 k) (hM : PFD M) (p : Grade2) (m : SquareKind → ℕ)
     (e : (localSquare p).monotone.functor ⋙ M ≅ squareSum k m) :
     m .j = Module.finrank k (((xMap M).app p).hom.range ⊓ ((yMap M).app p).hom.range : Submodule k (M.obj p)) -
       Module.finrank k (((xyMap M).app p).hom.range) := by
-  sorry
+  have hne : Module.Finite k (M.obj p) := hM p
+  obtain ⟨hx, hy, hd, h₁, _, _, _, _, _⟩ := koszul_square_ranks M p m e
+  let X := ((xMap M).app p).hom
+  let Y := ((yMap M).app p).hom
+  have hs : Module.finrank k (X.range ⊔ Y.range : Submodule k (M.obj p)) =
+      m .g + m .h + m .j + m .k :=
+    (square_submodule_finrank (LinearMap.range_coprod X Y).symm).trans h₁
+  have h := Submodule.finrank_sup_add_finrank_inf_eq X.range Y.range
+  rw [hs] at h
+  change m .j = Module.finrank k (X.range ⊓ Y.range : Submodule k (M.obj p)) - _
+  change Module.finrank k X.range = _ at hx
+  change Module.finrank k Y.range = _ at hy
+  rw [hx, hy] at h
+  rw [hd]
+  omega
 
 /-- Definition 3, pp. 5–6. Map the shifted vertical kernel into the shifted horizontal cokernel. -/
 def topLeftMap (M : Rep2 k) : deathY M ⟶ shiftBack yGrade (birthX M) :=
