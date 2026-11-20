@@ -26,12 +26,27 @@ def closedXY (M : Rep2 k) : Rep2 k := closedDeath M xyGrade xyGrade_nonneg
 
 /-- Construction 6.2, p. 26. Closed death lives at the source grade of the outgoing map. -/
 theorem closedDeath_ephemeral (M : Rep2 k) : Ephemeral (closedXY M) := by
-  sorry
+  let δ := outgoing M xyGrade xyGrade_nonneg
+  have step (q r : Grade2) (hr : r = q + xyGrade) (f : q ⟶ r) :
+      (kernel δ).map f = 0 := by
+    subst r
+    apply (cancel_mono ((kernel.ι δ).app (q + xyGrade))).1
+    rw [(kernel.ι δ).naturality, zero_comp]
+    have hf : M.map f = δ.app q := congrArg M.map (Subsingleton.elim _ _)
+    rw [hf]
+    exact NatTrans.congr_app (kernel.condition δ) q
+  apply NatTrans.ext
+  funext p
+  change (kernel δ).map (homOfLE (sub_le_self p xyGrade_nonneg)) = 0
+  exact step (p - xyGrade) p (sub_add_cancel p xyGrade).symm _
 
 /-- Construction 6.2, p. 26. Each closed death fiber is a subspace. -/
 theorem closedDeath_pfd (M : Rep2 k) (hM : PFD M) (d : Grade2) (hd : 0 ≤ d) :
     PFD (closedDeath M d hd) := by
-  sorry
+  intro p
+  have := hM p
+  exact Module.Finite.of_injective ((kernel.ι (outgoing M d hd)).app p).hom
+    ((ModuleCat.mono_iff_injective _).mp inferInstance)
 
 /-- Definition 6.1, p. 26. The diagonal maps go from closed coordinate deaths to coordinate births. -/
 structure Boundary (k : Type) [Field k] where
@@ -101,6 +116,35 @@ structure BoundaryIso (A B : Boundary k) extends BoundaryMap A B where
 /-- Construction 6.2, p. 26. An isomorphism of PFD representations induces a boundary isomorphism. -/
 theorem boundaryIso {M N : Rep2 k} (hM : PFD M) (hN : PFD N) (e : M ≅ N) :
     Nonempty (BoundaryIso (boundary M hM) (boundary N hN)) := by
-  sorry
+  let b : birthXY M ≅ birthXY N :=
+    cokernel.mapIso (xyMap M) (xyMap N) (Functor.isoWhiskerLeft _ e) e
+      (incoming_natural e.hom xyGrade xyGrade_nonneg)
+  let d : closedXY M ≅ closedXY N :=
+    kernel.mapIso (outgoing M xyGrade xyGrade_nonneg) (outgoing N xyGrade xyGrade_nonneg) e
+      (Functor.isoWhiskerLeft _ e) (outgoing_natural e.hom xyGrade xyGrade_nonneg)
+  have hb : cokernel.π (xyMap M) ≫ b.hom = e.hom ≫ cokernel.π (xyMap N) :=
+    cokernel.π_desc _ _ _
+  have hd : d.hom ≫ kernel.ι (outgoing N xyGrade xyGrade_nonneg) =
+      kernel.ι (outgoing M xyGrade xyGrade_nonneg) ≫ e.hom := kernel.lift_ι _ _ _
+  have commute (u v : Grade2) (hu : 0 ≤ u) (hv : 0 ≤ v) :
+      (kernel.ι (outgoing (closedXY M) u hu) ≫ kernel.ι (outgoing M xyGrade xyGrade_nonneg) ≫
+        cokernel.π (xyMap M) ≫ cokernel.π (incoming (birthXY M) v hv)) ≫ birthMap b.hom v hv =
+      closedDeathMap d.hom u hu ≫ kernel.ι (outgoing (closedXY N) u hu) ≫
+        kernel.ι (outgoing N xyGrade xyGrade_nonneg) ≫ cokernel.π (xyMap N) ≫
+        cokernel.π (incoming (birthXY N) v hv) := by
+    have hπ : cokernel.π (incoming (birthXY M) v hv) ≫ birthMap b.hom v hv =
+        b.hom ≫ cokernel.π (incoming (birthXY N) v hv) := cokernel.π_desc _ _ _
+    have hι : closedDeathMap d.hom u hu ≫ kernel.ι (outgoing (closedXY N) u hu) =
+        kernel.ι (outgoing (closedXY M) u hu) ≫ d.hom := kernel.lift_ι _ _ _
+    exact (CommSq.horiz_comp (CommSq.mk hι.symm)
+      (CommSq.horiz_comp (CommSq.mk hd.symm)
+        (CommSq.horiz_comp (CommSq.mk hb) (CommSq.mk hπ)))).w
+  exact ⟨{
+    birth := b.hom
+    death := d.hom
+    birthIso := b.isIso_hom
+    deathIso := d.isIso_hom
+    upperLeft := commute yGrade xGrade yGrade_nonneg xGrade_nonneg
+    lowerRight := commute xGrade yGrade xGrade_nonneg yGrade_nonneg }⟩
 
 end P2505_13412
