@@ -40,12 +40,103 @@ def radicalSquareSpace [Linear k C] (A : ObjectProperty C) (X Y : C) : Submodule
 /-- Definition 2.13. Radical maps form a linear subspace of each Hom space. -/
 theorem mem_radicalSpace [Linear k C] {X Y : C} (f : X ⟶ Y) :
     f ∈ radicalSpace (k := k) X Y ↔ InRadical f := by
-  sorry
+  refine ⟨fun hf => (mem_projectivizedRadical f).mp ?_, fun hf => ?_⟩
+  swap
+  · exact Submodule.subset_span (show f ∈ {g | InRadical g} from hf)
+  change f ∈ Submodule.span k {g | InRadical g} at hf
+  induction hf using Submodule.span_induction with
+  | mem g hg => exact (mem_projectivizedRadical g).mpr hg
+  | zero => exact (projectivizedRadical X Y).zero_mem
+  | add g h _ _ hg hh => exact (projectivizedRadical X Y).add_mem hg hh
+  | smul r g _ hg =>
+    let a : (End X)ᵐᵒᵖ := MulOpposite.op (End.of (r • 𝟙 X))
+    have ha : a • (show (projectivize X).obj Y from g) = (r • g : X ⟶ Y) := by
+      change (r • 𝟙 X) ≫ g = r • g
+      simp
+    exact ha ▸ (projectivizedRadical X Y).smul_mem a hg
+
+private theorem radical_swap {X Y : C} (f : X ⟶ Y) (g : Y ⟶ X)
+    (h : IsIso (𝟙 Y - g ≫ f)) : IsIso (𝟙 X - f ≫ g) := by
+  let u := inv (𝟙 Y - g ≫ f)
+  have hu : u - g ≫ f ≫ u = 𝟙 Y := by
+    simpa only [u, Preadditive.sub_comp, Category.id_comp, Category.assoc] using
+      IsIso.hom_inv_id (𝟙 Y - g ≫ f)
+  have hv : u - u ≫ g ≫ f = 𝟙 Y := by
+    simpa only [u, Preadditive.comp_sub, Category.comp_id] using IsIso.inv_hom_id (𝟙 Y - g ≫ f)
+  refine ⟨𝟙 X + f ≫ u ≫ g, ?_, ?_⟩
+  · have e := congrArg (fun t : Y ⟶ Y => f ≫ t ≫ g) hu
+    simp [Preadditive.comp_sub, Preadditive.sub_comp, Category.assoc] at e
+    simp only [Preadditive.comp_add, Preadditive.sub_comp, Category.id_comp,
+      Category.comp_id, Category.assoc]
+    rw [e, sub_add_cancel]
+  · have e := congrArg (fun t : Y ⟶ Y => f ≫ t ≫ g) hv
+    simp [Preadditive.comp_sub, Preadditive.sub_comp, Category.assoc] at e
+    simp only [Preadditive.add_comp, Preadditive.comp_sub, Category.id_comp,
+      Category.comp_id, Category.assoc]
+    rw [sub_add_eq_sub_sub, sub_right_comm, add_sub_assoc, e, add_sub_cancel_right]
+
+private theorem radical_comp_right {X Y Z : C} {f : X ⟶ Y} (hf : InRadical f) (g : Y ⟶ Z) :
+    InRadical (f ≫ g) := by
+  intro h
+  simpa only [Category.assoc] using hf (g ≫ h)
+
+private theorem radical_comp_left {X Y Z : C} (f : X ⟶ Y) {g : Y ⟶ Z} (hg : InRadical g) :
+    InRadical (f ≫ g) := by
+  intro h
+  apply radical_swap
+  simpa only [Category.assoc] using radical_swap (h ≫ f) g (hg (h ≫ f))
+
+private theorem addGenerator_biprod (G : C) {X Y : C} (hX : AddGenerator G X) (hY : AddGenerator G Y) :
+    AddGenerator G (X ⊞ Y) := by
+  obtain ⟨m, i, p, hi⟩ := hX
+  obtain ⟨n, j, q, hj⟩ := hY
+  let U : Fin m → C := fun _ => G
+  let V : Fin n → C := fun _ => G
+  let W : Fin (m + n) → C := fun _ => G
+  let l : (∐ U) ⟶ ∐ W := Sigma.desc (fun a => Sigma.ι W (Fin.castAdd n a))
+  let r : (∐ V) ⟶ ∐ W := Sigma.desc (fun a => Sigma.ι W (Fin.natAdd m a))
+  let d : (∐ W) ⟶ X ⊞ Y := Sigma.desc (Fin.addCases
+    (fun a => Sigma.ι U a ≫ p ≫ biprod.inl) (fun a => Sigma.ι V a ≫ q ≫ biprod.inr))
+  have hl : l ≫ d = p ≫ biprod.inl := by
+    apply Sigma.hom_ext
+    intro a
+    simp [l, d]
+  have hr : r ≫ d = q ≫ biprod.inr := by
+    apply Sigma.hom_ext
+    intro a
+    simp [r, d]
+  refine ⟨m + n, biprod.desc (i ≫ l) (j ≫ r), d, ?_⟩
+  apply biprod.hom_ext' <;> simp [hl, hr, reassoc_of% hi, reassoc_of% hj]
 
 /-- Lemma 2.15. In the additive closure, a sum of radical factorizations factors through one object. -/
 theorem mem_radicalSquareSpace [Linear k C] (G : C) {X Y : C} (f : X ⟶ Y) :
     f ∈ radicalSquareSpace (k := k) (AddGenerator G) X Y ↔ InRadicalSquared (AddGenerator G) f := by
-  sorry
+  refine ⟨?_, fun hf => Submodule.subset_span (show f ∈ {g | InRadicalSquared (AddGenerator G) g} from hf)⟩
+  intro hf
+  change f ∈ Submodule.span k {g | InRadicalSquared (AddGenerator G) g} at hf
+  induction hf using Submodule.span_induction with
+  | mem g hg => exact hg
+  | zero =>
+    obtain ⟨Z, hZ⟩ := (inferInstance : HasZeroObject C).zero
+    refine ⟨Z, ⟨0, 0, 0, hZ.eq_of_src _ _⟩, 0, 0, ?_, ?_, by simp⟩
+    all_goals intro u; simp only [Limits.zero_comp, sub_zero]; infer_instance
+  | add f₁ f₂ _ _ hf₁ hf₂ =>
+    obtain ⟨Z₁, hZ₁, g₁, h₁, hg₁, hh₁, rfl⟩ := hf₁
+    obtain ⟨Z₂, hZ₂, g₂, h₂, hg₂, hh₂, rfl⟩ := hf₂
+    refine ⟨Z₁ ⊞ Z₂, addGenerator_biprod G hZ₁ hZ₂, biprod.lift g₁ g₂, biprod.desc h₁ h₂,
+      ?_, ?_, biprod.lift_desc⟩
+    · rw [biprod.lift_eq]
+      exact (mem_radicalSpace (k := k) _).mp (Submodule.add_mem _
+        ((mem_radicalSpace (k := k) _).mpr (radical_comp_right hg₁ _))
+        ((mem_radicalSpace (k := k) _).mpr (radical_comp_right hg₂ _)))
+    · rw [biprod.desc_eq]
+      exact (mem_radicalSpace (k := k) _).mp (Submodule.add_mem _
+        ((mem_radicalSpace (k := k) _).mpr (radical_comp_left _ hh₁))
+        ((mem_radicalSpace (k := k) _).mpr (radical_comp_left _ hh₂)))
+  | smul a f _ hf =>
+    obtain ⟨Z, hZ, g, h, hg, hh, rfl⟩ := hf
+    exact ⟨Z, hZ, a • g, h, (mem_radicalSpace (k := k) _).mp (Submodule.smul_mem _ a
+      ((mem_radicalSpace (k := k) _).mpr hg)), hh, by simp⟩
 
 /-- Proposition 4.10. Radical lifts of bases over the source residue division rings give a minimal approximation. Ground-field dimensions express the basis cardinalities. -/
 theorem proposition4_10_of_basis [Linear k C] (A : FiniteAdditiveClass k C) (i : A.Index)
@@ -82,28 +173,332 @@ theorem proposition4_10 [Linear k C] (A : FiniteAdditiveClass k C) (R : RadicalF
 
 abbrev containsInjectives (A : ObjectProperty C) : Prop := ∀ X, Injective X → A X
 
+private theorem ordinaryGlobalDim_le_iff {E : Type*} [Category E] [Abelian E] (d : ℕ) :
+    ordinaryGlobalDim E ≤ d ↔ ∀ X : E, HasProjectiveDimensionLE X d := by
+  constructor
+  · intro h X
+    have hlt : ordinaryGlobalDim E < ((d + 1 : ℕ) : ℕ∞) :=
+      h.trans_lt (by exact_mod_cast Nat.lt_succ_self d)
+    obtain ⟨j, hj⟩ := iInf_lt_iff.mp hlt
+    obtain ⟨hjX, hj⟩ := iInf_lt_iff.mp hj
+    have := hjX X
+    have hjd : j ≤ d := Nat.le_of_lt_succ (by exact_mod_cast hj)
+    exact hasProjectiveDimensionLT_of_ge X (j + 1) (d + 1) (by omega)
+  · intro h
+    exact iInf_le_of_le d (iInf_le _ h)
+
+private theorem enat_le_of_nat_bounds {a b : ℕ∞} (h : ∀ d : ℕ, b ≤ d → a ≤ d) : a ≤ b := by
+  rcases eq_or_ne b ⊤ with rfl | hb
+  · exact le_top
+  · obtain ⟨d, rfl⟩ := ENat.ne_top_iff_exists.mp hb
+    exact h d le_rfl
+
+private theorem generatorDim_lower [Linear k C] (A : FiniteAdditiveClass k C) :
+    approximationGlobalDim A.objects ≤ generatorGlobalDim A.generator := by
+  apply enat_le_of_nat_bounds
+  intro d hd
+  apply iSup_le
+  intro X
+  exact (proposition2_18_dimension A.generator X (A.finiteHom A.generator) d).mpr
+    ((ordinaryGlobalDim_le_iff d).mp hd _)
+
+private theorem addGenerator_indecomposable [Linear k C] (A : FiniteAdditiveClass k C)
+    (i : A.Index) : A.objects (A.indecomposable i) := by
+  classical
+  letI := A.finite
+  let D : Fin 1 → C := fun _ => A.generator
+  let p : A.generator ⟶ A.indecomposable i := Sigma.desc (fun j =>
+    if e : j = i then eqToHom (congrArg A.indecomposable e) else 0)
+  refine ⟨1, Sigma.ι A.indecomposable i ≫ Sigma.ι D 0, Sigma.desc (fun _ => p), ?_⟩
+  simp [D, p]
+
+private theorem image_short_exact {E : Type*} [Category E] [Abelian E] {X Y : E} (f : X ⟶ Y) :
+    (ShortComplex.mk (kernel.ι f) (Limits.factorThruImage f)
+      (comp_factorThruImage_eq_zero (kernel.condition f))).ShortExact ∧
+    (ShortComplex.mk (Limits.image.ι f) (cokernel.π f)
+      (image_ι_comp_eq_zero (cokernel.condition f))).ShortExact := by
+  refine ⟨⟨ShortComplex.exact_of_g_is_cokernel _ (ShortComplex.exact_kernel f).isColimitImage⟩,
+    ⟨ShortComplex.exact_of_f_is_kernel _ (ShortComplex.exact_cokernel f).isLimitImage'⟩⟩
+
+private theorem radical_local_target {X Y : C} [IsLocalRing (End Y)] (f : X ⟶ Y) :
+    InRadical f ↔ ¬ ∃ g : Y ⟶ X, g ≫ f = 𝟙 Y := by
+  constructor
+  · intro hf ⟨g, hg⟩
+    have : IsIso (0 : Y ⟶ Y) := by simpa [hg] using radical_swap g f (hf g)
+    have he : (𝟙 Y : Y ⟶ Y) = 0 := by
+      simpa only [Limits.zero_comp] using (IsIso.hom_inv_id (0 : Y ⟶ Y)).symm
+    exact one_ne_zero (congrArg End.of he : (1 : End Y) = 0)
+  · intro hf g
+    apply radical_swap f g
+    have hu : IsUnit (1 - End.of (g ≫ f)) := by
+      apply (IsLocalRing.isUnit_or_isUnit_one_sub_self (End.of (g ≫ f))).resolve_left
+      intro h
+      have : IsIso (g ≫ f) := (isUnit_iff_isIso (End.of (g ≫ f))).mp h
+      exact hf ⟨inv (g ≫ f) ≫ g, by rw [Category.assoc, IsIso.inv_hom_id]⟩
+    exact (isUnit_iff_isIso _).mp hu
+
+private theorem finite_length_pd {R : Type} [Ring R] (n : ℕ)
+    (hs : ∀ S : ModuleCat.{0} R, IsSimpleModule R S → HasProjectiveDimensionLE S n)
+    (M : ModuleCat.{0} R) [IsArtinian R M] [IsNoetherian R M] : HasProjectiveDimensionLE M n := by
+  classical
+  have hp (P : Submodule R M) : HasProjectiveDimensionLE (ModuleCat.of R P) n := by
+    refine wellFounded_lt.induction (C := fun U : Submodule R M =>
+      HasProjectiveDimensionLE (ModuleCat.of R U) n) P ?_
+    intro P ih
+    · by_cases hP : P = ⊥
+      · subst P
+        have hz : IsZero (ModuleCat.of R (⊥ : Submodule R M)) :=
+          ModuleCat.isZero_iff_subsingleton.mpr inferInstance
+        have := hz.hasProjectiveDimensionLT_zero
+        exact hasProjectiveDimensionLT_of_ge _ 0 _ (Nat.zero_le _)
+      · obtain ⟨J, hJ, _⟩ := (eq_top_or_exists_le_coatom (⊥ : Submodule R P)).resolve_left
+          (by
+            intro he
+            apply hP
+            refine bot_unique fun x hx => ?_
+            have hz : (⟨x, hx⟩ : P) ∈ (⊥ : Submodule R P) := by rw [he]; exact Submodule.mem_top
+            exact (Submodule.mem_bot R).mpr (congrArg Subtype.val ((Submodule.mem_bot R).mp hz)))
+        have hlt : J.map P.subtype < P := calc
+          _ < (⊤ : Submodule R P).map P.subtype :=
+            (Submodule.map_lt_map_iff_of_injective P.subtype_injective).mpr hJ.lt_top
+          _ = P := by rw [Submodule.map_top, Submodule.range_subtype]
+        let t := P.subtype.comp J.subtype
+        have hr : t.range = J.map P.subtype := by simp [t, LinearMap.range_comp]
+        let e := (LinearEquiv.ofInjective t (P.subtype_injective.comp J.subtype_injective)).trans
+          (LinearEquiv.ofEq _ _ hr)
+        have := ih _ hlt
+        have hJpd := hasProjectiveDimensionLT_of_iso e.symm.toModuleIso (n + 1)
+        have hQ := hs (ModuleCat.of R (P ⧸ J)) (isSimpleModule_iff_isCoatom.mpr hJ)
+        have hex := LinearMap.exact_subtype_mkQ J
+        let S := ModuleCat.shortComplexOfCompEqZero _ _ hex.linearMap_comp_eq_zero
+        have hS := ModuleCat.shortComplex_shortExact S hex J.subtype_injective J.mkQ_surjective
+        exact hS.hasProjectiveDimensionLT_X₂ (n + 1) hJpd hQ
+  have := hp ⊤
+  exact hasProjectiveDimensionLT_of_iso (Submodule.topEquiv : (⊤ : Submodule R M) ≃ₗ[R] M).toModuleIso (n + 1)
+
+private theorem fin_algebra_pd (k R : Type) [Field k] [Ring R] [Algebra k R] [Module.Finite k R]
+    (n : ℕ) (hs : ∀ S : ModuleCat.{0} R, IsSimpleModule R S → HasProjectiveDimensionLE S n)
+    (M : ModuleCat.{0} R) : HasProjectiveDimensionLE M n := by
+  apply HasProjectiveDimensionLT.mk
+  intro a ha N e
+  have hN : HasInjectiveDimensionLE N n := ModuleCat.hasInjectiveDimensionLE_of_quotients N n (by
+    intro I
+    let Q := ModuleCat.of R (R ⧸ I)
+    have : IsArtinian R Q := isArtinian_of_tower k (by
+      change IsArtinian k (R ⧸ I)
+      let e : R →ₗ[k] R ⧸ I := I.mkQ.restrictScalars k
+      have := Module.Finite.of_surjective e I.mkQ_surjective
+      infer_instance)
+    have : IsNoetherian R Q := isNoetherian_of_tower k (by
+      change IsNoetherian k (R ⧸ I)
+      let e : R →ₗ[k] R ⧸ I := I.mkQ.restrictScalars k
+      have := Module.Finite.of_surjective e I.mkQ_surjective
+      infer_instance)
+    have := finite_length_pd n hs Q
+    have := hasProjectiveDimensionLT_of_iso (Shrink.linearEquiv R (R ⧸ I)).symm.toModuleIso (n + 1)
+    exact HasProjectiveDimensionLT.subsingleton _ (n + 1) _ le_rfl N)
+  exact e.eq_zero_of_hasInjectiveDimensionLT (n + 1) ha
+
+private theorem relativeSimple_classification [Linear k C] (A : FiniteAdditiveClass k C)
+    (M : ModuleCat.{0} (End A.generator)ᵐᵒᵖ) [IsSimpleModule (End A.generator)ᵐᵒᵖ M] :
+    ∃ i : A.Index, Nonempty (relativeSimple A.generator (A.indecomposable i) ≅ M) := by
+  classical
+  let R := (End A.generator)ᵐᵒᵖ
+  let H := projectivize A.generator
+  letI := A.finite
+  letI := Fintype.ofFinite A.Index
+  let ι (i : A.Index) := Sigma.ι A.indecomposable i
+  let p (i : A.Index) : A.generator ⟶ A.indecomposable i := Sigma.desc (fun j =>
+    if e : j = i then eqToHom (congrArg A.indecomposable e) else 0)
+  have hp (i : A.Index) : ι i ≫ p i = 𝟙 _ := by simp [ι, p]
+  have hsum : ∑ i, p i ≫ ι i = 𝟙 A.generator := by
+    apply Sigma.hom_ext
+    intro i
+    rw [Preadditive.comp_sum, Finset.sum_eq_single i]
+    · simp only [← Category.assoc, show Sigma.ι A.indecomposable i = ι i from rfl,
+        hp, Category.id_comp, Category.comp_id]
+    · intro j _ hj
+      simp [p, Ne.symm hj]
+    · simp
+  have := IsSimpleModule.nontrivial R M
+  obtain ⟨x, hx⟩ := exists_ne (0 : M)
+  let L : H.obj A.generator ≃ₗ[R] R := {
+    toFun := fun a => MulOpposite.op (End.of a)
+    invFun := fun a => a.unop.asHom
+    left_inv := fun _ => rfl
+    right_inv := fun _ => rfl
+    map_add' := fun _ _ => rfl
+    map_smul' := fun _ _ => rfl }
+  let q : H.obj A.generator →ₗ[R] M := (LinearMap.toSpanSingleton R M x).comp L.toLinearMap
+  have hq : q (𝟙 A.generator) = x := one_smul R x
+  obtain ⟨i, hi⟩ : ∃ i : A.Index, q (p i ≫ ι i) ≠ 0 := by
+    by_contra! he
+    let t (i : A.Index) : H.obj A.generator := p i ≫ ι i
+    let u : H.obj A.generator := 𝟙 A.generator
+    have ht : (∑ i, t i) = u := hsum
+    have hqt (i : A.Index) : q (t i) = 0 := he i
+    exact hx (hq.symm.trans ((congrArg q ht.symm).trans (by rw [map_sum]; simp [hqt])))
+  let Q := H.obj (A.indecomposable i)
+  let u : Q →ₗ[R] M := q.comp (H.map (ι i)).hom
+  have hu : u (p i) ≠ 0 := hi
+  have hu' : Function.Surjective u := by
+    intro m
+    obtain ⟨r, hr⟩ := IsSimpleModule.toSpanSingleton_surjective R hu m
+    refine ⟨r • (show Q from p i), ?_⟩
+    rw [map_smul]
+    exact hr
+  let J := projectivizedRadical A.generator (A.indecomposable i)
+  have hJ : J ≠ ⊤ := by
+    intro hj
+    have hm : (show Q from p i) ∈ J := by rw [hj]; exact Submodule.mem_top
+    have hv := (mem_projectivizedRadical (p i)).mp hm
+    letI := A.localEnd i
+    exact (radical_local_target (p i)).mp hv ⟨ι i, hp i⟩
+  have hle : u.ker ≤ J := by
+    intro v hv
+    by_contra hn
+    have hnr := fun h => hn ((mem_projectivizedRadical (show A.generator ⟶ _ from v)).mpr h)
+    letI := A.localEnd i
+    obtain ⟨w, hw⟩ := not_not.mp (hnr ∘ (radical_local_target _).mpr)
+    let r : R := MulOpposite.op (End.of (p i ≫ w))
+    have he : r • v = p i := by
+      change (p i ≫ w) ≫ (show A.generator ⟶ A.indecomposable i from v) = p i
+      rw [Category.assoc, hw, Category.comp_id]
+    exact hu (by rw [← he, map_smul, LinearMap.mem_ker.mp hv, smul_zero])
+  have hcoat : IsCoatom u.ker := isSimpleModule_iff_isCoatom.mp
+    ((u.quotKerEquivOfSurjective hu').isSimpleModule_iff.mpr inferInstance)
+  have he : u.ker = J := by
+    by_contra hn
+    exact hJ (hcoat.2 _ (lt_of_le_of_ne hle hn))
+  exact ⟨i, ⟨((Submodule.quotEquivOfEq _ _ he.symm).trans
+    (u.quotKerEquivOfSurjective hu')).toModuleIso⟩⟩
+
 /-- Lemma 4.3. The global dimension of the endomorphism algebra is bounded by the radical kernels. -/
 theorem lemma4_3 [Linear k C] (A : FiniteAdditiveClass k C) (R : RadicalFamily A) :
     generatorGlobalDim A.generator ≤ (⨆ i, approximationDim A.objects (kernel (R.map i))) + 2 := by
-  sorry
+  let b : ℕ∞ := ⨆ i, approximationDim A.objects (kernel (R.map i))
+  by_cases hb : b = ⊤
+  · change _ ≤ b + 2
+    simp [hb]
+  obtain ⟨d, hd⟩ := ENat.ne_top_iff_exists.mp hb
+  change _ ≤ b + 2
+  rw [← hd, show (d : ℕ∞) + 2 = ((d + 2 : ℕ) : ℕ∞) by norm_cast]
+  let S := (End A.generator)ᵐᵒᵖ
+  let H := projectivize A.generator
+  have : Module.Finite k (A.generator ⟶ A.generator) := A.finiteHom _ _
+  have : Module.Finite k (End A.generator) := Module.Finite.equiv End.linearEquiv.symm
+  have : Module.Finite k S := Module.Finite.equiv (MulOpposite.opLinearEquiv k)
+  apply (ordinaryGlobalDim_le_iff (d + 2)).mpr
+  apply fin_algebra_pd k S (d + 2)
+  intro M hM
+  letI := hM
+  obtain ⟨i, ⟨e⟩⟩ := relativeSimple_classification A M
+  let f := H.map (R.map i)
+  have h₀ : HasProjectiveDimensionLE (H.obj (kernel (R.map i))) d :=
+    (proposition2_18_dimension A.generator _ (A.finiteHom A.generator) d).mp
+      ((le_iSup (fun i => approximationDim A.objects (kernel (R.map i))) i).trans_eq hd.symm)
+  have h₁ : HasProjectiveDimensionLE (kernel f) d :=
+    hasProjectiveDimensionLT_of_iso (PreservesKernel.iso H (R.map i)) (d + 1)
+  have hU := ((proposition2_18_projective A.generator).1 _ (R.minimal i).1.1).1
+  have hV := ((proposition2_18_projective A.generator).1 _ (R.minimal i).1.2.1).1
+  have h₂ := ((image_short_exact f).1.hasProjectiveDimensionLT_X₃_iff d hU).mpr h₁
+  have h₃ := ((image_short_exact f).2.hasProjectiveDimensionLT_X₃_iff (d + 1) hV).mpr h₂
+  have hRange := (lemma4_2 A.generator (R.minimal i).1.1 (R.minimal i).1.2.1 (R.map i)).mp
+    (R.minimal i).1
+  let e' := ModuleCat.cokernelIsoRangeQuotient f ≪≫
+    (Submodule.quotEquivOfEq _ _ hRange).toModuleIso
+  exact hasProjectiveDimensionLT_of_iso (e' ≪≫ e) (d + 2 + 1)
 
 /-- Proposition 4.4, first part. The two global dimensions differ by at most two. -/
 theorem proposition4_4_bounds [Linear k C] (A : FiniteAdditiveClass k C) :
     approximationGlobalDim A.objects ≤ generatorGlobalDim A.generator ∧
       generatorGlobalDim A.generator ≤ approximationGlobalDim A.objects + 2 := by
-  sorry
+  classical
+  have h (i : A.Index) := exists_minimal_radical_approximation A.generator (A.indecomposable i)
+    A.finiteHom (addGenerator_indecomposable A i)
+  choose X f hf using h
+  let R : RadicalFamily A := ⟨X, f, hf⟩
+  exact ⟨generatorDim_lower A, (lemma4_3 A R).trans (add_le_add
+    (iSup_le fun i => le_iSup (approximationDim A.objects) (kernel (R.map i))) le_rfl)⟩
 
 /-- Proposition 4.4, second part. **Gap (error).** The unqualified equality fails at dimension zero. Use the natural-number threshold after two shifts. -/
 theorem proposition4_4 [Linear k C] [EnoughInjectives C]
     (A : FiniteAdditiveClass k C) (hA : containsInjectives A.objects) (d : ℕ) :
     approximationGlobalDim A.objects ≤ d ↔ generatorGlobalDim A.generator ≤ (d : ℕ∞) + 2 := by
-  sorry
+  constructor
+  · intro h
+    exact (proposition4_4_bounds A).2.trans (add_le_add h le_rfl)
+  · intro h
+    have h' : generatorGlobalDim A.generator ≤ ((d + 2 : ℕ) : ℕ∞) := by
+      exact_mod_cast h
+    have hall : ∀ T : ModuleCat.{0} (End A.generator)ᵐᵒᵖ, HasProjectiveDimensionLE T (d + 2) :=
+      (ordinaryGlobalDim_le_iff (d + 2)).mp h'
+    apply iSup_le
+    intro X
+    let H := projectivize A.generator
+    let f := Injective.ι X
+    let g := Injective.ι (cokernel f)
+    let c := cokernel.π f ≫ g
+    let e : X ≅ kernel c :=
+      (IsLimit.conePointUniqueUpToIso (Abelian.monoIsKernelOfCokernel _ (cokernelIsCokernel f))
+        (kernelIsKernel (cokernel.π f))) ≪≫ (kernelCompMono (cokernel.π f) g).symm
+    have h0 : Projective (H.obj (Injective.under X)) :=
+      ((proposition2_18_projective A.generator).1 _ (hA _ inferInstance)).1
+    have h1 : Projective (H.obj (Injective.under (cokernel f))) :=
+      ((proposition2_18_projective A.generator).1 _ (hA _ inferInstance)).1
+    let c' : H.obj (Injective.under X) ⟶ H.obj (Injective.under (cokernel f)) := H.map c
+    have hImage : HasProjectiveDimensionLE (Limits.image c') (d + 1) :=
+      ((image_short_exact c').2.hasProjectiveDimensionLT_X₃_iff (d + 1) h1).mp (hall _)
+    have : HasProjectiveDimensionLE (kernel c') d :=
+      ((image_short_exact c').1.hasProjectiveDimensionLT_X₃_iff d h0).mp hImage
+    exact (proposition2_18_dimension A.generator X (A.finiteHom A.generator) d).mpr
+      (hasProjectiveDimensionLT_of_iso (H.mapIso e ≪≫ PreservesKernel.iso H c).symm (d + 1))
 
 /-- Proposition 4.4 counterexample. The field as its own module has global dimension zero, not two. -/
 theorem proposition4_4_counterexample :
     let G := FGModuleCat.of ℚ ℚ
     generatorGlobalDim G = 0 ∧ approximationGlobalDim (AddGenerator G) = 0 := by
-  sorry
+  let G := FGModuleCat.of ℚ ℚ
+  change generatorGlobalDim G = 0 ∧ approximationGlobalDim (AddGenerator G) = 0
+  have hf (X : FGModuleCat ℚ) : Module.Finite ℚ (G ⟶ X) := by
+    let e : (G ⟶ X) ≃ₗ[ℚ] X := {
+      toFun := fun f => f.hom.hom 1
+      invFun := fun x => ⟨ModuleCat.ofHom (LinearMap.toSpanSingleton ℚ X x)⟩
+      left_inv := fun f => by
+        apply FGModuleCat.hom_ext
+        apply LinearMap.ext_ring
+        exact one_smul _ _
+      right_inv := fun _ => one_smul _ _
+      map_add' := fun _ _ => rfl
+      map_smul' := fun _ _ => rfl }
+    exact Module.Finite.equiv e.symm
+  let e : End G ≃+* ℚ := {
+    toFun := fun f => f.asHom.hom.hom 1
+    invFun := fun x => End.of (FGModuleCat.ofHom (LinearMap.toSpanSingleton ℚ ℚ x))
+    left_inv := fun f => by
+      apply End.ext
+      apply FGModuleCat.hom_ext
+      apply LinearMap.ext_ring
+      exact one_smul _ _
+    right_inv := fun _ => one_mul _
+    map_add' := fun _ _ => rfl
+    map_mul' := fun f g => by
+      change f.asHom.hom.hom (g.asHom.hom.hom 1) = f.asHom.hom.hom 1 * g.asHom.hom.hom 1
+      have h := f.asHom.hom.hom.map_smul (g.asHom.hom.hom 1) (1 : ℚ)
+      rw [show (g.asHom.hom.hom 1) • (1 : ℚ) = g.asHom.hom.hom 1 from mul_one _] at h
+      exact h.trans (mul_comm _ _) }
+  let S := (End G)ᵐᵒᵖ
+  letI : Nontrivial S := ⟨⟨e.op.symm 0, e.op.symm 1, fun h => zero_ne_one (e.op.symm.injective h)⟩⟩
+  letI : DivisionRing S := DivisionRing.ofIsUnitOrEqZero (fun a => by
+    by_cases ha : a = 0
+    · exact Or.inr ha
+    · have h : IsUnit (e.op a) := isUnit_iff_ne_zero.mpr (fun h => ha (e.op.injective (h.trans e.op.map_zero.symm)))
+      exact Or.inl ((isUnit_map_iff e.op a).mp h))
+  have h (X : ModuleCat.{0} S) : HasProjectiveDimensionLE X 0 := by
+    letI : Projective X := ModuleCat.projective_of_free (Module.Free.chooseBasis S X)
+    infer_instance
+  refine ⟨le_antisymm ((ordinaryGlobalDim_le_iff 0).mpr h) (by simp), le_antisymm ?_ (by simp)⟩
+  exact iSup_le fun X => (proposition2_18_dimension G X hf 0).mpr (h _)
 
 structure ApproximationTransfer (A : ObjectProperty D) (B : ObjectProperty C) where
   functor : D ⥤ C
@@ -118,13 +513,129 @@ structure ApproximationTransfer (A : ObjectProperty D) (B : ObjectProperty C) wh
 theorem lemma4_7 {A : ObjectProperty D} {B : ObjectProperty C}
     (F : ApproximationTransfer A B) {X Y : D} (hX : A X) (hY : A Y) (f : X ⟶ Y)
     (hf : MinimalRadicalApproximation B (F.functor.map f)) : MinimalRadicalApproximation A f := by
-  sorry
+  letI := F.additive
+  have hm := lemma2_16 F.functor F.fullFaithful f
+  refine ⟨⟨hX, hY, hm.2.mp hf.1.2.2.1, ?_⟩, hm.1.mp hf.2⟩
+  intro Z hZ g hg
+  obtain ⟨u, hu⟩ := hf.1.2.2.2 _ (F.objects _ hZ) (F.functor.map g)
+    ((lemma2_16 F.functor F.fullFaithful g).2.mpr hg)
+  obtain ⟨v, rfl⟩ := F.fullFaithful.map_surjective u
+  exact ⟨v, F.fullFaithful.map_injective (by simpa only [Functor.map_comp] using hu)⟩
+
+private theorem minimal_retract_at_stage {E : Type*} [Category E] [Abelian E]
+    {A : ObjectProperty E} {X Y : E} (R : ApproximationResolution A X)
+    (S : ApproximationResolution A Y) (hR : ∀ i, RightMinimal (R.map i))
+    (h : Retract X Y) (j : ℕ) : Nonempty (Retract (R.term j) (S.term j)) := by
+  have step (j : ℕ) (r : Retract (R.syzygy j) (S.syzygy j)) :
+      Nonempty (Retract (R.term j) (S.term j)) ∧
+        Nonempty (Retract (R.syzygy (j + 1)) (S.syzygy (j + 1))) := by
+    obtain ⟨i, hi⟩ := (S.approximation j).2 _ (R.approximation j).1 (R.map j ≫ r.i)
+    obtain ⟨p, hp⟩ := (R.approximation j).2 _ (S.approximation j).1 (S.map j ≫ r.r)
+    have hip : (i ≫ p) ≫ R.map j = R.map j := by
+      rw [Category.assoc, hp, ← Category.assoc, hi, Category.assoc, r.retract, Category.comp_id]
+    have := hR j _ hip
+    let p' := p ≫ inv (i ≫ p)
+    have hpi : i ≫ p' = 𝟙 _ := by simp [p', ← Category.assoc]
+    have hinv : inv (i ≫ p) ≫ R.map j = R.map j := by
+      rw [← cancel_epi (i ≫ p), IsIso.hom_inv_id_assoc, hip]
+    have hp' : R.map j ≫ r.i = i ≫ S.map j := hi.symm
+    have hq' : S.map j ≫ r.r = p' ≫ R.map j := by simp [p', hinv, hp]
+    let u := kernel.map (R.map j) (S.map j) i r.i hp'
+    let v := kernel.map (S.map j) (R.map j) p' r.r hq'
+    have huv : u ≫ v = 𝟙 _ := by
+      apply (cancel_mono (kernel.ι (R.map j))).mp
+      simp only [u, v, Category.assoc, kernel.lift_ι, kernel.lift_ι_assoc, Category.id_comp]
+      rw [hpi, Category.comp_id]
+    refine ⟨⟨⟨i, p', hpi⟩⟩, ⟨⟨(R.next j).hom ≫ u ≫ (S.next j).inv,
+      (S.next j).hom ≫ v ≫ (R.next j).inv, ?_⟩⟩⟩
+    simp only [Category.assoc, Iso.inv_hom_id_assoc]
+    rw [← Category.assoc u, huv, Category.id_comp, Iso.hom_inv_id]
+  have hsyz (j : ℕ) : Nonempty (Retract (R.syzygy j) (S.syzygy j)) := by
+    induction j with
+    | zero =>
+      exact ⟨⟨R.start.hom ≫ h.i ≫ S.start.inv, S.start.hom ≫ h.r ≫ R.start.inv, by simp⟩⟩
+    | succ j ih => exact (step j ih.some).2
+  exact (step j (hsyz j).some).1
+
+private theorem approximationDim_iso {E : Type*} [Category E] [Abelian E]
+    {A : ObjectProperty E} {X Y : E} (e : X ≅ Y) : approximationDim A X = approximationDim A Y := by
+  have h {U V : E} (e' : U ≅ V) : approximationDim A V ≤ approximationDim A U := by
+    apply le_iInf
+    intro d
+    apply le_iInf
+    rintro ⟨R, hR⟩
+    exact iInf_le_of_le d (iInf_le _ ⟨{ R with start := R.start ≪≫ e' }, hR⟩)
+  exact le_antisymm (h e.symm) (h e)
 
 /-- Lemma 4.8. Exact transfer of approximations preserves their dimensions. -/
 theorem lemma4_8 [Linear k D] (A : FiniteAdditiveClass k D) {B : ObjectProperty C}
     (F : ApproximationTransfer A.objects B) (X : D) :
     approximationDim A.objects X = approximationDim B (F.functor.obj X) := by
-  sorry
+  classical
+  let H := F.functor
+  letI : H.Additive := F.additive
+  letI : PreservesFiniteLimits H := F.exactLeft
+  have hker {U V : D} (g : U ⟶ V) : H.obj (kernel g) ≅ kernel (H.map g) :=
+    PreservesKernel.iso H g
+  have h (Y : D) := corollary2_19 A.generator Y A.finiteHom
+  choose T f hf using h
+  let Y : ℕ → D := Nat.rec X (fun _ Z => kernel (f Z))
+  let R : ApproximationResolution A.objects X :=
+    ⟨fun j => T (Y j), Y, Iso.refl _, fun j => f (Y j), fun _ => Iso.refl _,
+      fun j => (hf (Y j)).1⟩
+  let S : ApproximationResolution B (H.obj X) :=
+    ⟨fun j => H.obj (R.term j), fun j => H.obj (R.syzygy j), H.mapIso R.start,
+      fun j => H.map (R.map j), fun j => H.mapIso (R.next j) ≪≫ hker (R.map j),
+      fun j => F.approximations _ (R.approximation j)⟩
+  have hS (j : ℕ) : RightMinimal (S.map j) :=
+    (lemma2_16 H F.fullFaithful (R.map j)).1.mpr (hf (Y j)).2
+  apply le_antisymm
+  · apply le_iInf
+    intro d
+    apply le_iInf
+    rintro ⟨U, hU⟩
+    refine iInf_le_of_le d (iInf_le _ ⟨R, fun j hj => ?_⟩)
+    obtain ⟨r⟩ := minimal_retract_at_stage S U hS (Iso.refl _).retract j
+    have hz : IsZero (S.term j) := (IsZero.iff_id_eq_zero _).mpr (by
+      rw [← r.retract, (hU j hj).eq_of_tgt r.i 0, Limits.zero_comp])
+    apply (IsZero.iff_id_eq_zero _).mpr
+    apply F.fullFaithful.map_injective
+    change H.map (𝟙 (R.term j)) = H.map 0
+    rw [H.map_id, H.map_zero]
+    exact (IsZero.iff_id_eq_zero _).mp hz
+  · apply le_iInf
+    intro d
+    apply le_iInf
+    rintro ⟨U, hU⟩
+    let V : ApproximationResolution B (H.obj X) :=
+      ⟨fun j => H.obj (U.term j), fun j => H.obj (U.syzygy j), H.mapIso U.start,
+        fun j => H.map (U.map j), fun j => H.mapIso (U.next j) ≪≫ hker (U.map j),
+        fun j => F.approximations _ (U.approximation j)⟩
+    exact iInf_le_of_le d (iInf_le _ ⟨V, fun j hj => H.map_isZero (hU j hj)⟩)
+
+private theorem transfer_kernel_bound [Linear k D] [Linear k C]
+    (A : FiniteAdditiveClass k D) (B : FiniteAdditiveClass k C) {U V : C} (r : U ⟶ V)
+    (F : ApproximationTransfer A.objects B.objects) {X Y : D}
+    (eX : F.functor.obj X ≅ U) (eY : F.functor.obj Y ≅ V) :
+    approximationDim B.objects (kernel r) ≤ approximationGlobalDim A.objects := by
+  let H := F.functor
+  letI : H.Additive := F.additive
+  letI : PreservesFiniteLimits H := F.exactLeft
+  obtain ⟨f, hf⟩ := F.fullFaithful.map_surjective (eX.hom ≫ r ≫ eY.inv)
+  let e := PreservesKernel.iso H f ≪≫ kernel.mapIso (H.map f) r eX eY (by simp [H, hf])
+  rw [← approximationDim_iso e, ← lemma4_8 A F]
+  exact le_iSup (approximationDim A.objects) (kernel f)
+
+private theorem transfer_generator_bound [Linear k D] [Linear k C]
+    (A : FiniteAdditiveClass k D) (B : FiniteAdditiveClass k C) (R : RadicalFamily B)
+    {I : Type} (F : I → ApproximationTransfer A.objects B.objects)
+    (hcover : ∀ i, ∃ (j : I) (X Y : D), A.objects X ∧ A.objects Y ∧
+      Nonempty ((F j).functor.obj X ≅ R.source i) ∧
+      Nonempty ((F j).functor.obj Y ≅ B.indecomposable i)) :
+    generatorGlobalDim B.generator ≤ approximationGlobalDim A.objects + 2 := by
+  refine (lemma4_3 B R).trans (add_le_add (iSup_le fun i => ?_) le_rfl)
+  obtain ⟨j, X, Y, _, _, ⟨eX⟩, ⟨eY⟩⟩ := hcover i
+  exact transfer_kernel_bound A B (R.map i) (F j) eX eY
 
 /-- Proposition 4.6. Each target radical map has source and target in one common essential image. -/
 theorem proposition4_6 [Linear k D] [Linear k C]
@@ -134,7 +645,7 @@ theorem proposition4_6 [Linear k D] [Linear k C]
       Nonempty ((F j).functor.obj X ≅ R.source i) ∧
       Nonempty ((F j).functor.obj Y ≅ B.indecomposable i)) :
     approximationGlobalDim B.objects ≤ approximationGlobalDim A.objects + 2 := by
-  sorry
+  exact (generatorDim_lower B).trans (transfer_generator_bound A B R F hcover)
 
 /-- Proposition 4.6, injective case. Injectives on the target side suffice for equality. -/
 theorem proposition4_6_injective [Linear k D] [Linear k C] [EnoughInjectives C]
@@ -144,6 +655,15 @@ theorem proposition4_6_injective [Linear k D] [Linear k C] [EnoughInjectives C]
       Nonempty ((F j).functor.obj X ≅ R.source i) ∧
       Nonempty ((F j).functor.obj Y ≅ B.indecomposable i))
     (hB : containsInjectives B.objects) : approximationGlobalDim B.objects = approximationGlobalDim A.objects := by
-  sorry
+  apply le_antisymm
+  · apply enat_le_of_nat_bounds
+    intro d hd
+    exact (proposition4_4 B hB d).mpr ((transfer_generator_bound A B R F hcover).trans
+      (add_le_add hd le_rfl))
+  · let j : I := Classical.choice inferInstance
+    apply iSup_le
+    intro X
+    rw [lemma4_8 A (F j)]
+    exact le_iSup (approximationDim B.objects) _
 
 end P2506_01828
