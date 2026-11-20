@@ -642,35 +642,6 @@ private theorem cycle_trace_move_cuts (W Z : CycleWord boundaryQuiver)
           (by simpa only [List.append_assoc, List.cons_append] using hz)]
       simpa only [List.append_assoc, List.cons_append] using scan_move_cut a b (l ++ q) (r ++ p) ha hb
 
-/-- Lemma 6.13, p. 30. **Gap (error).** The repaired construction retains run lengths and has an inverse up to rotation. -/
-theorem lemma6_13 :
-    (∀ C : ClosedGradeCurve, ∃ W : CycleWord boundaryQuiver,
-      W.Primitive ∧ (∀ i, Preferred (W.letter i)) ∧ ListRotates C.grades (cycleGradeTrace W)) ∧
-    (∀ W : CycleWord boundaryQuiver, W.Primitive → (∀ i, Preferred (W.letter i)) →
-      ∃ C : ClosedGradeCurve, ListRotates C.grades (cycleGradeTrace W)) ∧
-    (∀ W Z : CycleWord boundaryQuiver, W.Primitive → Z.Primitive →
-      (∀ i, Preferred (W.letter i)) → (∀ i, Preferred (Z.letter i)) →
-      (W.Rotate Z ↔ ListRotates (cycleGradeTrace W) (cycleGradeTrace Z))) := by
-  sorry
-
-def curveCycle (C : ClosedGradeCurve) : CycleWord boundaryQuiver := (lemma6_13.1 C).choose
-
-theorem curveCycle_primitive (C : ClosedGradeCurve) : (curveCycle C).Primitive :=
-  (lemma6_13.1 C).choose_spec.1
-
-theorem curveCycle_preferred (C : ClosedGradeCurve) (i : Fin (curveCycle C).length) :
-    Preferred ((curveCycle C).letter i) := (lemma6_13.1 C).choose_spec.2.1 i
-
-structure BoundaryComponent (k : Type) [Field k] where
-  curve : ClosedGradeCurve
-  coefficients : LaurentSpace k
-  indecomposable : coefficients.Indecomposable
-
-def BoundaryComponent.rep (C : BoundaryComponent k) : boundaryQuiver.Rep k :=
-  (curveCycle C.curve).rep C.coefficients
-
-def BoundaryComponent.Equivalent (C D : BoundaryComponent k) : Prop :=
-  C.curve.Rotate D.curve ∧ C.coefficients.Similar D.coefficients
 
 private theorem listRotates_rotate {α : Type} {a b : List α} (ha : 0 < a.length) :
     ListRotates a b ↔ ∃ s, b = a.rotate s := by
@@ -696,6 +667,975 @@ private theorem listRotates_trans {α : Type} {a b c : List α} (h : ListRotates
   rw [← List.rotate_eq_drop_append_take hs.le] at hab
   rw [← List.rotate_eq_drop_append_take ht.le] at hbc
   exact (listRotates_rotate (Nat.zero_lt_of_lt hs)).mpr ⟨s + t, by rw [hbc, hab, List.rotate_rotate]⟩
+
+
+private abbrev scanTrace (l : List (Letter boundaryQuiver)) (flag : Bool := false) : List Grade2 :=
+  (l.foldl scanBoundaryPeriod ([], flag)).1.reverse
+
+private theorem scanTrace_cons (a : Letter boundaryQuiver) (l : List (Letter boundaryQuiver))
+    (flag : Bool) :
+    scanTrace (a :: l) flag =
+      (scanBoundaryPeriod ([], flag) a).1.reverse ++
+        scanTrace l (scanBoundaryPeriod ([], flag) a).2 := by
+  unfold scanTrace
+  rw [List.foldl_cons]
+  generalize scanBoundaryPeriod ([], flag) a = state
+  obtain ⟨p, f⟩ := state
+  simpa only [List.nil_append, List.reverse_append] using
+    congrArg (fun s : List Grade2 × Bool => s.1.reverse) (scan_append_acc l [] p f)
+
+private theorem scanTrace_path (l : List (Letter boundaryQuiver)) (p : Grade2) (flag : Bool)
+    (hs : ∀ a, l.head? = some a → a.start.1 = p)
+    (hc : l.IsChain (fun a b => a.finish = b.start))
+    (hp : ∀ a ∈ l, Preferred a) : (p :: scanTrace l flag).IsChain gradeStep := by
+  induction l generalizing p flag with
+  | nil => simp [scanTrace]
+  | cons a l ih =>
+    have e := hs a rfl
+    have ht : ∀ b, l.head? = some b → b.start.1 = a.finish.1 := by
+      cases l with
+      | nil => simp
+      | cons b l => simpa using (congrArg Prod.fst hc.rel).symm
+    have tt (f : Bool) := ih a.finish.1 f ht hc.tail (fun b hb => hp b (List.mem_cons_of_mem _ hb))
+    rw [scanTrace_cons]
+    by_cases hm : a.start.1 = a.finish.1
+    · have ep : a.finish.1 = p := hm.symm.trans e
+      by_cases hw : Switch a <;> cases flag <;>
+        simp only [scanBoundaryPeriod, hm, ne_self_iff_false, ite_false, hw, ↓reduceIte,
+          List.reverse_nil, List.reverse_singleton, List.nil_append, List.singleton_append]
+      all_goals first
+        | exact ep ▸ tt _
+        | exact List.IsChain.cons_cons (by exact Or.inl ep) (tt _)
+    · rw [show scanBoundaryPeriod ([], flag) a = ([a.finish.1], false) by
+        simp [scanBoundaryPeriod, hm]]
+      change (p :: a.finish.1 :: scanTrace l false).IsChain gradeStep
+      apply List.IsChain.cons_cons _ (tt false)
+      rcases preferred_move_data a (hp a (by simp)) hm with h | h | h | h
+      · exact Or.inr (Or.inl (h.2.2.trans (congrArg (· + xGrade) e)))
+      · exact Or.inr (Or.inr (Or.inl (h.2.2.trans (congrArg (· - xGrade) e))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl (h.2.2.trans (congrArg (· + yGrade) e)))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (h.2.2.trans (congrArg (· - yGrade) e)))))
+
+private theorem scanTrace_cut (l : List (Letter boundaryQuiver)) (p : Grade2) (flag : Bool)
+    (hs : ∀ a, l.head? = some a → a.start.1 = p)
+    (hc : l.IsChain (fun a b => a.finish = b.start))
+    (i : ℕ) (hi : i < (scanTrace l flag).length)
+    (hd : (p :: scanTrace l flag)[i]'(Nat.lt_succ_of_lt hi) ≠ (scanTrace l flag)[i]) :
+    ∃ u a v, l = u ++ a :: v ∧ a.start.1 ≠ a.finish.1 ∧ (scanTrace u flag).length = i := by
+  induction l generalizing p flag i with
+  | nil => simp [scanTrace] at hi
+  | cons a l ih =>
+    have e := hs a rfl
+    have ht : ∀ b, l.head? = some b → b.start.1 = a.finish.1 := by
+      cases l with
+      | nil => simp
+      | cons b l => simpa using (congrArg Prod.fst hc.rel).symm
+    let step := scanBoundaryPeriod ([], flag) a
+    have go (h : step.1 = []) (eg : a.finish.1 = p) :
+        ∃ u b v, a :: l = u ++ b :: v ∧ b.start.1 ≠ b.finish.1 ∧ (scanTrace u flag).length = i := by
+      have eq : scanTrace (a :: l) flag = scanTrace l step.2 := by
+        rw [scanTrace_cons]; simp [step, h]
+      have hi' := eq ▸ hi
+      have hd' : (a.finish.1 :: scanTrace l step.2)[i]'(Nat.lt_succ_of_lt hi') ≠ (scanTrace l step.2)[i] := by
+        simpa only [eq, eg] using hd
+      obtain ⟨u, b, v, rfl, hb, hu⟩ := ih _ _ ht hc.tail _ hi' hd'
+      refine ⟨a :: u, b, v, rfl, hb, ?_⟩
+      rw [scanTrace_cons]
+      simpa [step, h] using hu
+    have emit (h : step.1 = [a.finish.1]) (j : ℕ) (hj : i = j + 1) :
+        ∃ u b v, a :: l = u ++ b :: v ∧ b.start.1 ≠ b.finish.1 ∧ (scanTrace u flag).length = i := by
+      have eq : scanTrace (a :: l) flag = a.finish.1 :: scanTrace l step.2 := by
+        rw [scanTrace_cons]; simp [step, h]
+      have hj' : j < (scanTrace l step.2).length := by
+        rw [hj, eq, List.length_cons] at hi
+        exact Nat.lt_of_succ_lt_succ hi
+      have hd' : (a.finish.1 :: scanTrace l step.2)[j]'(Nat.lt_succ_of_lt hj') ≠ (scanTrace l step.2)[j] := by
+        simpa only [eq, hj, List.getElem_cons_succ] using hd
+      obtain ⟨u, b, v, rfl, hb, hu⟩ := ih _ _ ht hc.tail _ hj' hd'
+      refine ⟨a :: u, b, v, rfl, hb, ?_⟩
+      rw [scanTrace_cons]
+      simp [step, h, hu, hj]
+    by_cases hm : a.start.1 = a.finish.1
+    · by_cases h : step.1 = []
+      · exact go h (hm.symm.trans e)
+      have he : step.1 = [a.finish.1] := by
+        dsimp [step] at h ⊢
+        by_cases hw : Switch a <;> cases flag <;> simp_all [scanBoundaryPeriod]
+      cases i with
+      | zero =>
+        have eq : scanTrace (a :: l) flag = a.finish.1 :: scanTrace l step.2 := by
+          rw [scanTrace_cons]; simp [step, he]
+        exact False.elim (hd (by simp [eq, hm.symm.trans e]))
+      | succ j => exact emit he j rfl
+    · cases i with
+      | zero => exact ⟨[], a, l, rfl, hm, rfl⟩
+      | succ j => exact emit (by simp [step, scanBoundaryPeriod, hm]) j rfl
+
+private theorem scanTrace_end (a : Letter boundaryQuiver) (l : List (Letter boundaryQuiver))
+    (hm : a.start.1 ≠ a.finish.1)
+    (hc : ((a :: l) ++ [a]).IsChain (fun u v => u.finish = v.start)) :
+    (scanTrace (a :: l)).getLast? = some a.start.1 := by
+  have hclose := hc.rel_getLast_head_of_append (by simp) (by simp)
+  rw [scanTrace, List.getLast?_reverse, List.foldl_cons]
+  exact (scan_finish_grade a l _ hc.left_of_append (by simp [scanBoundaryPeriod, hm])).trans
+    (congrArg (fun v : BoundaryVertex => some v.1) hclose)
+
+private theorem scanTrace_cut_rotate (a b : Letter boundaryQuiver)
+    (l u v : List (Letter boundaryQuiver)) (e : a :: l = u ++ b :: v)
+    (ha : a.start.1 ≠ a.finish.1) (hb : b.start.1 ≠ b.finish.1) :
+    scanTrace ((b :: v) ++ u) = (scanTrace (a :: l)).rotate (scanTrace u).length := by
+  cases u with
+  | nil => simpa using (congrArg (fun t => scanTrace t) e).symm
+  | cons c u =>
+    have hca : c = a := by simpa using congrArg List.head? e.symm
+    subst c
+    rw [e]
+    unfold scanTrace
+    rw [scan_append_move (a :: u) v b hb, scan_append_move (b :: v) u a ha]
+    exact (List.rotate_append_length_eq _ _).symm
+
+private theorem scanTrace_head (a : Letter boundaryQuiver) (l : List (Letter boundaryQuiver))
+    (ha : a.start.1 ≠ a.finish.1) :
+    (scanTrace (a :: l)).head? = some a.finish.1 := by
+  simp only [scanTrace, scan_move_head a l ha, List.head?_cons]
+
+private theorem scanTrace_pos (a : Letter boundaryQuiver) (l : List (Letter boundaryQuiver))
+    (ha : a.start.1 ≠ a.finish.1) : 0 < (scanTrace (a :: l)).length := by
+  rw [scanTrace, scan_move_head a l ha]
+  simp
+
+private theorem scanTrace_change (a : Letter boundaryQuiver) (l : List (Letter boundaryQuiver))
+    (ha : a.start.1 ≠ a.finish.1)
+    (hc : ((a :: l) ++ [a]).IsChain (fun u v => u.finish = v.start)) :
+    (scanTrace (a :: l)).getLast? ≠ (scanTrace (a :: l)).head? := by
+  simpa only [scanTrace_end a l ha hc, scanTrace_head a l ha, ne_eq, Option.some.injEq] using ha
+
+private theorem scanTrace_not_singleton (a : Letter boundaryQuiver) (l : List (Letter boundaryQuiver))
+    (ha : a.start.1 ≠ a.finish.1)
+    (hc : ((a :: l) ++ [a]).IsChain (fun u v => u.finish = v.start)) :
+    1 < (scanTrace (a :: l)).length := by
+  have h := scanTrace_pos a l ha
+  by_contra hn
+  have he : (scanTrace (a :: l)).length = 1 := by omega
+  obtain ⟨p, hp⟩ := List.length_eq_one_iff.mp he
+  exact scanTrace_change a l ha hc (by simp [hp])
+
+private theorem scanTrace_lift (a : Letter boundaryQuiver) (l : List (Letter boundaryQuiver))
+    (ha : a.start.1 ≠ a.finish.1)
+    (hc : ((a :: l) ++ [a]).IsChain (fun u v => u.finish = v.start))
+    (i : ℕ) (hi : i < (scanTrace (a :: l)).length)
+    (hd : ((scanTrace (a :: l)).rotate i).getLast? ≠ ((scanTrace (a :: l)).rotate i).head?) :
+    ∃ u b v, a :: l = u ++ b :: v ∧ b.start.1 ≠ b.finish.1 ∧ (scanTrace u).length = i ∧
+      scanTrace ((b :: v) ++ u) = (scanTrace (a :: l)).rotate i := by
+  let t := scanTrace (a :: l)
+  have ht : 0 < t.length := scanTrace_pos a l ha
+  change i < t.length at hi
+  have dk : (a.start.1 :: t)[i]'(Nat.lt_succ_of_lt hi) ≠ t[i] := by
+    change (t.rotate i).getLast? ≠ (t.rotate i).head? at hd
+    cases i with
+    | zero =>
+      rw [List.rotate_zero, scanTrace_end a l ha hc, List.head?_eq_getElem?,
+        List.getElem?_eq_getElem hi] at hd
+      exact fun e => hd (congrArg some e)
+    | succ i =>
+      rw [List.getLast?_eq_getElem?, List.head?_rotate hi, List.length_rotate,
+        List.getElem?_rotate (show t.length - 1 < t.length by omega)] at hd
+      have hm : (t.length - 1 + (i + 1)) % t.length = i := by
+        rw [show t.length - 1 + (i + 1) = t.length + i by omega, Nat.add_mod_left,
+          Nat.mod_eq_of_lt (by omega : i < t.length)]
+      rw [hm, List.getElem?_eq_getElem (show i < t.length by omega),
+        List.getElem?_eq_getElem hi] at hd
+      exact fun e => hd (congrArg some e)
+  obtain ⟨u, b, v, e, hb, hk⟩ := scanTrace_cut (a :: l) a.start.1 false
+    (by simp) hc.left_of_append i hi dk
+  exact ⟨u, b, v, e, hb, hk, hk ▸ scanTrace_cut_rotate a b l u v e ha hb⟩
+
+private theorem scanTrace_cyclic (a : Letter boundaryQuiver) (l : List (Letter boundaryQuiver))
+    (ha : a.start.1 ≠ a.finish.1)
+    (hc : ((a :: l) ++ [a]).IsChain (fun u v => u.finish = v.start))
+    (hp : ∀ u ∈ a :: l, Preferred u) (i : ℕ) (hi : i < (scanTrace (a :: l)).length) :
+    gradeStep (scanTrace (a :: l))[i]
+      ((scanTrace (a :: l))[(i + 1) % (scanTrace (a :: l)).length]'(Nat.mod_lt _ (scanTrace_pos a l ha))) := by
+  let t := scanTrace (a :: l)
+  have h := scanTrace_path (a :: l) a.start.1 false (by simp) hc.left_of_append hp
+  change (a.start.1 :: t).IsChain gradeStep at h
+  change i < t.length at hi
+  have hp' : 0 < t.length := scanTrace_pos a l ha
+  change gradeStep t[i] (t[(i + 1) % t.length]'(Nat.mod_lt _ hp'))
+  by_cases hn : i + 1 < t.length
+  · have hh : t.IsChain gradeStep := h.tail
+    simpa only [Nat.mod_eq_of_lt hn] using List.isChain_iff_getElem.mp hh i hn
+  · have he : i + 1 = t.length := by omega
+    have hk : t[i] = a.start.1 := by
+      have hlast := scanTrace_end a l ha hc
+      change t.getLast? = _ at hlast
+      rw [List.getLast?_eq_getElem?, show t.length - 1 = i by omega, List.getElem?_eq_getElem hi] at hlast
+      exact Option.some.inj hlast
+    have hh : gradeStep a.start.1 t[0] :=
+      List.isChain_iff_getElem.mp h 0 (Nat.succ_lt_succ hp')
+    simpa only [he, Nat.mod_self, hk] using hh
+
+
+
+private theorem cycleLetters_pos (W : CycleWord boundaryQuiver) : 0 < (cycleLetters W).length := by
+  simpa [cycleLetters] using W.positive
+
+private theorem cycleLetters_preferred (W : CycleWord boundaryQuiver)
+    (hW : ∀ i, Preferred (W.letter i)) (a : Letter boundaryQuiver) (ha : a ∈ cycleLetters W) :
+    Preferred a := by
+  obtain ⟨i, rfl⟩ := List.mem_ofFn.mp ha
+  exact hW i
+
+private theorem cycleLetters_rotate_iff (W Z : CycleWord boundaryQuiver) :
+    W.Rotate Z ↔ ListRotates (cycleLetters W) (cycleLetters Z) := by
+  rw [← show ListRotates (cycleLetters Z) (cycleLetters W) ↔
+      ListRotates (cycleLetters W) (cycleLetters Z) from ⟨listRotates_symm, listRotates_symm⟩,
+    listRotates_rotate (cycleLetters_pos Z)]
+  constructor
+  · rintro ⟨e, s, h⟩
+    refine ⟨s.val, List.ext_getElem (by simpa [cycleLetters] using e) ?_⟩
+    intro n hn hm
+    have hn' : n < W.length := by simpa [cycleLetters] using hn
+    rw [List.getElem_rotate]
+    simpa only [cycleLetters, List.getElem_ofFn, List.length_ofFn, Fin.add_def, Fin.val_cast]
+      using h ⟨n, hn'⟩
+  · rintro ⟨s, h⟩
+    have e : W.length = Z.length := by simpa [cycleLetters] using congrArg List.length h
+    refine ⟨e, ⟨s % Z.length, Nat.mod_lt _ Z.positive⟩, fun i => ?_⟩
+    have hi : i.val < (cycleLetters W).length := by simp [cycleLetters]
+    have he := List.getElem_of_eq h hi
+    rw [List.getElem_rotate] at he
+    simpa [cycleLetters, Fin.add_def, Nat.add_mod_mod] using he
+
+private theorem cycleLetters_cut_closed (W : CycleWord boundaryQuiver) (s : ℕ)
+    (a : Letter boundaryQuiver) (l : List (Letter boundaryQuiver))
+    (h : (cycleLetters W).rotate s = a :: l) :
+    ((a :: l) ++ [a]).IsChain (fun u v => u.finish = v.start) := by
+  let t := (cycleLetters W).rotate s
+  have hlen : t.length = W.length := by simp [t, cycleLetters]
+  have hget (n : ℕ) (hn : n < t.length) :
+      t[n] = W.letter ⟨(n + s) % W.length, Nat.mod_lt _ W.positive⟩ := by
+    simp [t, List.getElem_rotate, cycleLetters, Nat.add_comm]
+  have hhead : a = W.letter ⟨s % W.length, Nat.mod_lt _ W.positive⟩ := by
+    simpa [t, h] using hget 0 (by rw [hlen]; exact W.positive)
+  have hfollow (n : ℕ) :
+      (W.letter ⟨(n + s) % W.length, Nat.mod_lt _ W.positive⟩).finish =
+        (W.letter ⟨(n + 1 + s) % W.length, Nat.mod_lt _ W.positive⟩).start := by
+    have hh := (W.follows ⟨(n + s) % W.length, Nat.mod_lt _ W.positive⟩).1
+    simpa [CycleWord.next, Fin.add_def, Nat.mod_add_mod, Nat.add_mod_mod,
+      show n + s + 1 = n + 1 + s by omega] using hh
+  change t = a :: l at h
+  rw [← h, List.isChain_append]
+  refine ⟨List.isChain_iff_getElem.mpr ?_, by simp, ?_⟩
+  · intro n hn
+    rw [hget n (by omega), hget (n + 1) hn]
+    exact hfollow n
+  · intro u hu v hv
+    have hn : 0 < t.length := by rw [hlen]; exact W.positive
+    have ht : t.length - 1 < t.length := by omega
+    have hu' : t.getLast? = some u := by simpa [Option.mem_def] using hu
+    have hh : t[t.length - 1] = u := by
+      simpa [List.getLast?_eq_getElem?, List.getElem?_eq_getElem, ht] using hu'
+    have hv' : a = v := by simpa using hv
+    subst v
+    rw [← hh, hget _ ht, hhead]
+    have ee : t.length - 1 + 1 + s = W.length + s := by omega
+    simpa [ee, Nat.add_mod_left] using hfollow (t.length - 1)
+
+private theorem cycleLetters_primitive_rotate (W : CycleWord boundaryQuiver)
+    (hW : W.Primitive) (s j : ℕ) (hj : j < ((cycleLetters W).rotate s).length)
+    (h : ((cycleLetters W).rotate s).rotate j = (cycleLetters W).rotate s) : j = 0 := by
+  rw [List.rotate_rotate, Nat.add_comm s j, ← List.rotate_rotate, List.rotate_eq_rotate] at h
+  have hj' : j < W.length := by simpa [cycleLetters] using hj
+  refine hW ⟨j, hj'⟩ (fun i => ?_)
+  have hi : i.val < ((cycleLetters W).rotate j).length := by simp [cycleLetters]
+  have he := List.getElem_of_eq h hi
+  rw [List.getElem_rotate] at he
+  simpa [cycleLetters, Fin.add_def] using he
+
+private theorem cycleLetters_move_normal (W : CycleWord boundaryQuiver)
+    (hm : ∃ a ∈ cycleLetters W, a.start.1 ≠ a.finish.1) :
+    ∃ s a l, (cycleLetters W).rotate s = a :: l ∧ a.start.1 ≠ a.finish.1 ∧
+      cycleGradeTrace W = scanTrace (a :: l) := by
+  rcases split_at_boundary_move (cycleLetters W) with h | ⟨p, a, r, e, hp, ha⟩
+  · obtain ⟨a, ha, hn⟩ := hm
+    exact (hn (h a ha)).elim
+  · refine ⟨p.length, a, r ++ p, ?_, ha, ?_⟩
+    · rw [e, List.rotate_append_length_eq, List.cons_append]
+    · rw [cycle_trace_at_move W p r a hp ha e, List.cons_append]
+
+private theorem cycleLetters_common_move (W Z : CycleWord boundaryQuiver)
+    (hw : ∀ i, Preferred (W.letter i)) (hz : ∀ i, Preferred (Z.letter i))
+    (hmw : ∃ a ∈ cycleLetters W, a.start.1 ≠ a.finish.1)
+    (hmz : ∃ a ∈ cycleLetters Z, a.start.1 ≠ a.finish.1)
+    (h : ListRotates (cycleGradeTrace W) (cycleGradeTrace Z)) : W.Rotate Z := by
+  obtain ⟨sw, a, l, ew, ha, tw⟩ := cycleLetters_move_normal W hmw
+  obtain ⟨sz, b, r, ez, hb, tz⟩ := cycleLetters_move_normal Z hmz
+  have cw := cycleLetters_cut_closed W sw a l ew
+  have cz := cycleLetters_cut_closed Z sz b r ez
+  obtain ⟨i, hi, ei⟩ := h
+  rw [← List.rotate_eq_drop_append_take hi.le] at ei
+  rw [tw, tz] at ei
+  rw [tw] at hi
+  obtain ⟨u, c, v, e, hc, _, ec⟩ := scanTrace_lift a l ha cw i hi (by
+    rw [← ei]; exact scanTrace_change b r hb cz)
+  have eu : (cycleLetters W).rotate (sw + u.length) = c :: (v ++ u) := by
+    rw [← List.rotate_rotate, ew, e, List.rotate_append_length_eq, List.cons_append]
+  have cu := cycleLetters_cut_closed W (sw + u.length) c (v ++ u) eu
+  have pW : ∀ d ∈ c :: (v ++ u), Preferred d := by
+    intro d hd
+    exact cycleLetters_preferred W hw d (List.mem_rotate.mp (eu.symm ▸ hd))
+  have pZ : ∀ d ∈ b :: r, Preferred d := by
+    intro d hd
+    exact cycleLetters_preferred Z hz d (List.mem_rotate.mp (ez.symm ▸ hd))
+  rw [List.cons_append] at ec
+  have ee := scan_closed_move_chain_unique c b (v ++ u) r hc hb cu cz pW pZ (ec.trans ei.symm)
+  have hW : ListRotates (cycleLetters W) (c :: (v ++ u)) :=
+    (listRotates_rotate (cycleLetters_pos W)).mpr ⟨_, eu.symm⟩
+  have hZ : ListRotates (cycleLetters Z) (b :: r) :=
+    (listRotates_rotate (cycleLetters_pos Z)).mpr ⟨_, ez.symm⟩
+  exact (cycleLetters_rotate_iff W Z).mpr (listRotates_trans hW (listRotates_symm (ee.symm ▸ hZ)))
+
+private theorem cycleLetters_move_curve (W : CycleWord boundaryQuiver)
+    (hp : ∀ i, Preferred (W.letter i)) (hW : W.Primitive)
+    (hm : ∃ a ∈ cycleLetters W, a.start.1 ≠ a.finish.1) :
+    ∃ C : ClosedGradeCurve, C.grades = cycleGradeTrace W := by
+  obtain ⟨s, a, l, e, ha, ht⟩ := cycleLetters_move_normal W hm
+  have hc := cycleLetters_cut_closed W s a l e
+  have hpos := scanTrace_pos a l ha
+  let t := scanTrace (a :: l)
+  have pW : ∀ d ∈ a :: l, Preferred d := by
+    intro d hd
+    exact cycleLetters_preferred W hp d (List.mem_rotate.mp (e.symm ▸ hd))
+  have prim (j : Fin t.length) (hj : ∀ i : Fin t.length, t[(i + j).val] = t[i.val]) : j.val = 0 := by
+    have hjt : t.rotate j.val = t := by
+      refine List.ext_getElem (List.length_rotate _ _) (fun n hn hm => ?_)
+      rw [List.getElem_rotate]
+      exact hj ⟨n, hm⟩
+    obtain ⟨u, b, v, eu, hb, hu, hv⟩ := scanTrace_lift a l ha hc j.val j.isLt (by
+      rw [hjt]; exact scanTrace_change a l ha hc)
+    have he : (cycleLetters W).rotate (s + u.length) = b :: (v ++ u) := by
+      rw [← List.rotate_rotate, e, eu, List.rotate_append_length_eq, List.cons_append]
+    have hd := cycleLetters_cut_closed W (s + u.length) b (v ++ u) he
+    have pZ : ∀ d ∈ b :: (v ++ u), Preferred d := by
+      intro d hd
+      exact cycleLetters_preferred W hp d (List.mem_rotate.mp (he.symm ▸ hd))
+    rw [List.cons_append] at hv
+    have et := scan_closed_move_chain_unique b a (v ++ u) l hb ha hd hc pZ pW (hv.trans hjt)
+    have hr : ((cycleLetters W).rotate s).rotate u.length = (cycleLetters W).rotate s := by
+      rw [List.rotate_rotate, he, et, e]
+    have hs : u.length < ((cycleLetters W).rotate s).length := by
+      rw [e, eu, List.length_append, List.length_cons]; omega
+    have hz := cycleLetters_primitive_rotate W hW s u.length hs hr
+    have hnil : u = [] := List.length_eq_zero_iff.mp hz
+    subst u
+    exact hu.symm
+  let C : ClosedGradeCurve := {
+    length := t.length
+    positive := hpos
+    grade := fun i => t[i.val]
+    adjacent := fun i => by
+      simpa only [Fin.add_def, Nat.add_mod_mod] using scanTrace_cyclic a l ha hc pW i.val i.isLt
+    primitive := prim }
+  exact ⟨C, by rw [ht]; exact List.ofFn_getElem⟩
+
+private theorem boundary_hexagon :
+    ∃ (corner : Fin 6 → BoundaryCorner) (edge : Grade2 → Fin 6 → Letter boundaryQuiver),
+      Function.Surjective corner ∧
+      (∀ p i, Preferred (edge p i) ∧ (edge p i).start = (p, corner i) ∧
+        (edge p i).finish = (p, corner (i + 1))) ∧
+      (∀ p, ((List.ofFn (edge p)).filter Switch).length = 2) ∧
+      (∀ p, Function.Injective (edge p)) := by
+  let corner : Fin 6 → BoundaryCorner := ![.dl, .down, .right, .ur, .up, .left]
+  let edge (p : Grade2) : Fin 6 → Letter boundaryQuiver := ![
+    ⟨(p, .dlDown), true⟩, ⟨(p, .rightDown), false⟩, ⟨(p, .rightUr), true⟩,
+    ⟨(p, .upUr), false⟩, ⟨(p, .upLeft), true⟩, ⟨(p, .dlLeft), false⟩]
+  refine ⟨corner, edge, ?_, ?_, ?_, ?_⟩
+  · intro c
+    cases c
+    · exact ⟨0, rfl⟩
+    · exact ⟨5, rfl⟩
+    · exact ⟨1, rfl⟩
+    · exact ⟨3, rfl⟩
+    · exact ⟨2, rfl⟩
+    · exact ⟨4, rfl⟩
+  · intro p i
+    fin_cases i <;> exact ⟨rfl, rfl, rfl⟩
+  · intro p
+    rfl
+  · intro p i j h
+    have he := congrArg (fun a : Letter boundaryQuiver => a.arrow.2) h
+    fin_cases i <;> fin_cases j <;> first | rfl | exact BoundaryEdge.noConfusion he
+
+
+private theorem stationary_word_model (W : CycleWord boundaryQuiver)
+    (hW : W.Primitive) (hp : ∀ i, Preferred (W.letter i))
+    (hs : ∀ a ∈ cycleLetters W, a.start.1 = a.finish.1)
+    (corner : Fin 6 → BoundaryCorner) (edge : Grade2 → Fin 6 → Letter boundaryQuiver)
+    (hcorn : Function.Surjective corner)
+    (hedge : ∀ p i, Preferred (edge p i) ∧ (edge p i).start = (p, corner i) ∧
+      (edge p i).finish = (p, corner (i + 1)))
+    (hinj : ∀ p, Function.Injective (edge p)) :
+    ∃ (p : Grade2) (s : Fin 6), cycleLetters W = (List.ofFn (edge p)).rotate s.val ∧
+      (W.vertex ⟨0, W.positive⟩).1 = p := by
+  obtain ⟨_, step, hstep, _⟩ := preferred_stationary_table
+  let ix (n : ℕ) : Fin W.length := ⟨n % W.length, Nat.mod_lt _ W.positive⟩
+  let p := (W.letter (ix 0)).start.1
+  obtain ⟨s, hcorner⟩ := hcorn (W.letter (ix 0)).start.2
+  let j (n : ℕ) : Fin 6 := s + ⟨n % 6, Nat.mod_lt _ (by decide)⟩
+  have j0 : j 0 = s := by
+    change s + 0 = s
+    exact add_zero _
+  have js (n : ℕ) : j (n + 1) = j n + 1 := by
+    have hh : (⟨(n + 1) % 6, Nat.mod_lt _ (by decide)⟩ : Fin 6) =
+        (⟨n % 6, Nat.mod_lt _ (by decide)⟩ : Fin 6) + 1 := by
+      apply Fin.ext
+      simp [Fin.add_def, Nat.mod_add_mod]
+    simp only [j, hh, add_assoc]
+  have ixnext (n : ℕ) : W.next (ix n) = ix (n + 1) := by
+    apply Fin.ext
+    simp [ix, CycleWord.next, Fin.add_def, Nat.mod_add_mod, Nat.add_mod_mod]
+  have stat (n : ℕ) := hs (W.letter (ix n)) (List.mem_ofFn.mpr ⟨ix n, rfl⟩)
+  have same (n : ℕ) : W.letter (ix n) = edge p (j n) := by
+    have pick (m : ℕ) (hm : (W.letter (ix m)).start = (p, corner (j m))) :
+        W.letter (ix m) = edge p (j m) := by
+      have he := hedge p (j m)
+      have hst : (edge p (j m)).start.1 = (edge p (j m)).finish.1 := by rw [he.2.1, he.2.2]
+      rw [(hstep _ (hp _) (stat m)).1, (hstep _ he.1 hst).1, hm, he.2.1]
+    induction n with
+    | zero =>
+      apply pick
+      rw [j0, hcorner]
+      rfl
+    | succ n ih =>
+      apply pick
+      have he : (W.letter (ix n)).finish = (W.letter (W.next (ix n))).start :=
+        (W.follows (ix n)).1
+      rw [ixnext, ih, (hedge p (j n)).2.2, ← js] at he
+      exact he.symm
+  have hix : ix W.length = ix 0 := by apply Fin.ext; simp [ix]
+  have hj : j W.length = j 0 := hinj p (by rw [← same W.length, ← same 0, hix])
+  have hmod : W.length % 6 = 0 := by
+    rw [j0] at hj
+    change s + (⟨W.length % 6, _⟩ : Fin 6) = s at hj
+    have h0 : (⟨W.length % 6, _⟩ : Fin 6) = 0 := add_left_cancel (hj.trans (add_zero _).symm)
+    exact congrArg Fin.val h0
+  have dvd : 6 ∣ W.length := Nat.dvd_of_mod_eq_zero hmod
+  have len : W.length = 6 := by
+    suffices W.length ≤ 6 by omega
+    by_contra! h6
+    have shifted (i : Fin W.length) : W.letter (i + ⟨6, h6⟩) = W.letter i := by
+      have he : i + ⟨6, h6⟩ = ix (i.val + 6) := rfl
+      have ei : i = ix i.val := by apply Fin.ext; simp [ix, Nat.mod_eq_of_lt i.isLt]
+      calc
+        W.letter (i + ⟨6, h6⟩) = edge p (j (i.val + 6)) := he.symm ▸ same _
+        _ = edge p (j i.val) := by simp [j, Nat.add_mod]
+        _ = W.letter i := (same i.val).symm.trans (congrArg W.letter ei.symm)
+    exact (by decide : (6 : ℕ) ≠ 0) (hW ⟨6, h6⟩ shifted)
+  refine ⟨p, s, List.ext_getElem (by simp [cycleLetters, len]) ?_, ?_⟩
+  · intro n hn hm
+    rw [List.getElem_rotate]
+    simp only [cycleLetters, List.getElem_ofFn, List.length_ofFn] at hn ⊢
+    have hi : (⟨n, hn⟩ : Fin W.length) = ix n := by
+      apply Fin.ext; simp [ix, Nat.mod_eq_of_lt hn]
+    rw [hi, same]
+    congr 1
+    apply Fin.ext
+    simp [j, Fin.add_def, Nat.add_mod_mod, Nat.add_comm]
+  · exact (congrArg Prod.fst (W.start_eq (ix 0))).symm
+
+private theorem stationary_cycle_trace (W : CycleWord boundaryQuiver)
+    (hs : ∀ a ∈ cycleLetters W, a.start.1 = a.finish.1)
+    (p : Grade2) (v : (W.vertex ⟨0, W.positive⟩).1 = p)
+    (hn : ((cycleLetters W).filter Switch).length = 2) : cycleGradeTrace W = [p] := by
+  have hp (u : Letter boundaryQuiver) (hu : u ∈ cycleLetters W) : decide (u.start.1 = u.finish.1) :=
+    decide_eq_true (hs u hu)
+  have he := List.dropWhile_eq_nil_iff.mpr hp
+  simp [cycleGradeTrace, List.span_eq_takeWhile_dropWhile, he, hn, v]
+
+private theorem stationary_trace_model (W : CycleWord boundaryQuiver)
+    (hW : W.Primitive) (hp : ∀ i, Preferred (W.letter i))
+    (hs : ∀ a ∈ cycleLetters W, a.start.1 = a.finish.1)
+    (corner : Fin 6 → BoundaryCorner) (edge : Grade2 → Fin 6 → Letter boundaryQuiver)
+    (hcorn : Function.Surjective corner)
+    (hedge : ∀ p i, Preferred (edge p i) ∧ (edge p i).start = (p, corner i) ∧
+      (edge p i).finish = (p, corner (i + 1)))
+    (hcount : ∀ p, ((List.ofFn (edge p)).filter Switch).length = 2)
+    (hinj : ∀ p, Function.Injective (edge p)) :
+    ∃ p, ListRotates (List.ofFn (edge p)) (cycleLetters W) ∧ cycleGradeTrace W = [p] := by
+  obtain ⟨p, s, e, hv⟩ := stationary_word_model W hW hp hs corner edge hcorn hedge hinj
+  have count : ((cycleLetters W).filter Switch).length = 2 := by
+    rw [e, ← hcount p]
+    exact ((List.rotate_perm _ _).filter _).length_eq
+  exact ⟨p, (listRotates_rotate (by simp)).mpr ⟨s.val, e⟩, stationary_cycle_trace W hs p hv count⟩
+
+private theorem primitive_stationary_curve (W : CycleWord boundaryQuiver)
+    (hW : W.Primitive) (hp : ∀ i, Preferred (W.letter i))
+    (hs : ∀ a ∈ cycleLetters W, a.start.1 = a.finish.1) :
+    ∃ C : ClosedGradeCurve, C.grades = cycleGradeTrace W := by
+  obtain ⟨corner, edge, hcorn, hedge, hcount, hinj⟩ := boundary_hexagon
+  obtain ⟨p, _, ht⟩ := stationary_trace_model W hW hp hs corner edge hcorn hedge hcount hinj
+  let C : ClosedGradeCurve := {
+    length := 1
+    positive := by decide
+    grade := fun _ => p
+    adjacent := fun _ => Or.inl rfl
+    primitive := fun j _ => by have := j.isLt; omega }
+  exact ⟨C, by rw [ht]; rfl⟩
+
+private theorem lemma6_13_decode (W : CycleWord boundaryQuiver)
+    (hW : W.Primitive) (hp : ∀ i, Preferred (W.letter i)) :
+    ∃ C : ClosedGradeCurve, ListRotates C.grades (cycleGradeTrace W) := by
+  have eq : ∃ C : ClosedGradeCurve, C.grades = cycleGradeTrace W := by
+    by_cases hm : ∃ a ∈ cycleLetters W, a.start.1 ≠ a.finish.1
+    · exact cycleLetters_move_curve W hp hW hm
+    · push Not at hm
+      exact primitive_stationary_curve W hW hp hm
+  obtain ⟨C, hC⟩ := eq
+  exact ⟨C, 0, by simpa [ClosedGradeCurve.grades] using C.positive, by simp [← hC]⟩
+
+private theorem lemma6_13_rotate (W Z : CycleWord boundaryQuiver)
+    (hW : W.Primitive) (hZ : Z.Primitive)
+    (pW : ∀ i, Preferred (W.letter i)) (pZ : ∀ i, Preferred (Z.letter i)) :
+    W.Rotate Z ↔ ListRotates (cycleGradeTrace W) (cycleGradeTrace Z) := by
+  obtain ⟨corner, edge, hc, he, hn, hi⟩ := boundary_hexagon
+  have stationary (U : CycleWord boundaryQuiver) (hU : U.Primitive) (pU : ∀ i, Preferred (U.letter i))
+      (hs : ¬ ∃ a ∈ cycleLetters U, a.start.1 ≠ a.finish.1) := by
+    push Not at hs
+    exact stationary_trace_model U hU pU hs corner edge hc he hn hi
+  have long (U : CycleWord boundaryQuiver) (hm : ∃ a ∈ cycleLetters U, a.start.1 ≠ a.finish.1) :
+      1 < (cycleGradeTrace U).length := by
+    obtain ⟨n, a, l, e, h, ht⟩ := cycleLetters_move_normal U hm
+    rw [ht]
+    exact scanTrace_not_singleton a l h (cycleLetters_cut_closed U n a l e)
+  by_cases hmW : ∃ a ∈ cycleLetters W, a.start.1 ≠ a.finish.1
+  · constructor
+    · intro hr
+      obtain ⟨s, hs, eh⟩ := (cycleLetters_rotate_iff W Z).mp hr
+      exact cycle_trace_move_cuts W Z ((cycleLetters W).take s) ((cycleLetters W).drop s)
+        (List.take_append_drop s _).symm eh hmW
+    · intro h
+      by_cases hmZ : ∃ a ∈ cycleLetters Z, a.start.1 ≠ a.finish.1
+      · exact cycleLetters_common_move W Z pW pZ hmW hmZ h
+      · obtain ⟨p, _, ht⟩ := stationary Z hZ pZ hmZ
+        obtain ⟨s, hs, eh⟩ := h
+        rw [← List.rotate_eq_drop_append_take hs.le] at eh
+        have hh := congrArg List.length eh
+        simp [ht] at hh
+        have := long W hmW
+        omega
+  · by_cases hmZ : ∃ a ∈ cycleLetters Z, a.start.1 ≠ a.finish.1
+    · refine ⟨fun hr => ?_, fun hr => ?_⟩
+      · obtain ⟨s, eh⟩ := (listRotates_rotate (cycleLetters_pos W)).mp ((cycleLetters_rotate_iff W Z).mp hr)
+        obtain ⟨a, ha, hm⟩ := hmZ
+        exact (hmW ⟨a, List.mem_rotate.mp (eh ▸ ha), hm⟩).elim
+      · obtain ⟨p, _, ht⟩ := stationary W hW pW hmW
+        obtain ⟨s, hs, eh⟩ := hr
+        rw [← List.rotate_eq_drop_append_take hs.le] at eh
+        have hh := congrArg List.length eh
+        simp [ht] at hh
+        have := long Z hmZ
+        omega
+    · obtain ⟨p, wp, wt⟩ := stationary W hW pW hmW
+      obtain ⟨q, zq, zt⟩ := stationary Z hZ pZ hmZ
+      constructor
+      · intro hr
+        have h := listRotates_trans (listRotates_trans wp ((cycleLetters_rotate_iff W Z).mp hr))
+          (listRotates_symm zq)
+        obtain ⟨s, eq⟩ := (listRotates_rotate (by simp)).mp h
+        have hm : edge q 0 ∈ (List.ofFn (edge p)).rotate s := eq ▸ List.mem_ofFn.mpr ⟨0, rfl⟩
+        obtain ⟨i, hq⟩ := List.mem_ofFn.mp (List.mem_rotate.mp hm)
+        have ep : p = q := by
+          have h := congrArg (fun a : Letter boundaryQuiver => a.start.1) hq
+          simpa [(he p i).2.1, (he q 0).2.1] using h
+        exact ⟨0, by simp [wt], by simp [wt, zt, ep]⟩
+      · intro ht
+        obtain ⟨s, hs, eq⟩ := ht
+        rw [← List.rotate_eq_drop_append_take hs.le, wt, zt, List.rotate_singleton,
+          List.cons.injEq] at eq
+        apply (cycleLetters_rotate_iff W Z).mpr
+        exact listRotates_trans (listRotates_symm wp) (eq.1 ▸ zq)
+
+private theorem boundary_move_exists (p q : Grade2) (h : gradeStep p q) (hne : p ≠ q) :
+    ∃ a : Letter boundaryQuiver, Preferred a ∧ a.start.1 = p ∧ a.finish.1 = q := by
+  rcases h with h | rfl | rfl | rfl | rfl
+  · exact (hne h.symm).elim
+  · exact ⟨⟨(p, .downDl), true⟩, rfl, rfl, rfl⟩
+  · refine ⟨⟨(p - xGrade, .urUp), false⟩, rfl, ?_, rfl⟩
+    change p - xGrade + xGrade = p
+    abel
+  · exact ⟨⟨(p, .urRight), true⟩, rfl, rfl, rfl⟩
+  · refine ⟨⟨(p - yGrade, .leftDl), false⟩, rfl, ?_, rfl⟩
+    change p - yGrade + yGrade = p
+    abel
+
+private theorem boundary_stationary_bridge (a b : Letter boundaryQuiver)
+    (hg : a.finish.1 = b.start.1) (n : ℕ) :
+    ∃ l : List (Letter boundaryQuiver),
+      (a :: (l ++ [b])).IsChain (fun u v => u.finish = v.start) ∧
+      (∀ u ∈ l, Preferred u ∧ u.start.1 = u.finish.1) ∧ l.length / 6 = n := by
+  obtain ⟨corner, edge, hcorn, hedge, _, _⟩ := boundary_hexagon
+  obtain ⟨i, hi⟩ := hcorn a.finish.2
+  obtain ⟨j, hj⟩ := hcorn b.start.2
+  let d : ℕ := (j - i).val + 6 * n
+  let p := a.finish.1
+  have ha : a.finish = (p, corner i) := Prod.ext rfl hi.symm
+  have hb : b.start = (p, corner j) := Prod.ext hg.symm hj.symm
+  have hd : i + Fin.ofNat 6 d = j := by
+    have he : Fin.ofNat 6 d = j - i := by
+      apply Fin.ext
+      have ht := (j - i).isLt
+      simp only [Fin.val_ofNat, d]
+      omega
+    rw [he]
+    abel
+  have hn : d / 6 = n := by
+    have ht := (j - i).isLt
+    dsimp only [d]
+    omega
+  let l := List.ofFn (fun t : Fin d => edge p (i + Fin.ofNat 6 t.val))
+  have hlen : l.length = d := List.length_ofFn
+  have hsucc (m : ℕ) : i + Fin.ofNat 6 (m + 1) = i + Fin.ofNat 6 m + 1 := by
+    apply Fin.ext
+    simp only [Fin.val_add, Fin.val_ofNat]
+    omega
+  refine ⟨l, ?_, ?_, by rw [hlen, hn]⟩
+  · rw [List.isChain_iff_getElem]
+    intro t ht
+    have htl : t + 1 < d + 2 := by simpa [hlen] using ht
+    cases t with
+    | zero =>
+      by_cases h0 : 0 < d
+      · have h0l : 0 < l.length := hlen.symm ▸ h0
+        simp only [List.getElem_cons_zero, List.getElem_cons_succ]
+        rw [List.getElem_append_left h0l]
+        simp only [l, List.getElem_ofFn]
+        change a.finish = (edge p (i + Fin.ofNat 6 0)).start
+        simpa only [show Fin.ofNat 6 0 = 0 from rfl, add_zero, ha] using (hedge p i).2.1.symm
+      · have hd0 : d = 0 := by omega
+        have hj0 : i = j := by simpa [hd0, show Fin.ofNat 6 0 = 0 from rfl] using hd
+        have hl0 : l = [] := List.length_eq_zero_iff.mp (hlen.trans hd0)
+        simp only [hl0, List.nil_append, List.getElem_cons_zero, List.getElem_cons_succ]
+        rw [ha, hb, hj0]
+    | succ t =>
+      have ht' : t < l.length := by omega
+      have ht'' : t + 1 < (l ++ [b]).length := by simpa [hlen] using htl
+      simp only [List.getElem_cons_succ, List.getElem_append_left ht']
+      have hget (k : ℕ) (hk : k < l.length) : l[k] = edge p (i + Fin.ofNat 6 k) :=
+        List.getElem_ofFn _
+      rw [hget t ht', (hedge _ _).2.2, ← hsucc]
+      by_cases hlt : t + 1 < l.length
+      · rw [List.getElem_append_left hlt, hget _ hlt, (hedge _ _).2.1]
+      · have he : t + 1 = d := by omega
+        have htlen : l.length ≤ t + 1 := by omega
+        rw [List.getElem_append_right htlen]
+        simp only [he, hd, ← hb, hlen, Nat.sub_self, List.getElem_cons_zero]
+  · intro u hu
+    obtain ⟨t, rfl⟩ := List.mem_ofFn.mp hu
+    obtain ⟨hp, hs, hf⟩ := hedge p (i + Fin.ofNat 6 t.val)
+    exact ⟨hp, by rw [hs, hf]⟩
+
+private theorem encode_grade_runs (a b : Letter boundaryQuiver) (s : List Grade2) (n : ℕ)
+    (ha : Preferred a) (hb : Preferred b)
+    (hma : a.start.1 ≠ a.finish.1) (hmb : b.start.1 ≠ b.finish.1)
+    (hc : (a.finish.1 :: s).IsChain gradeStep)
+    (he : (a.finish.1 :: s).getLast (by simp) = b.start.1) :
+    ∃ l : List (Letter boundaryQuiver),
+      ((a :: l) ++ [b]).IsChain (fun u v => u.finish = v.start) ∧
+      (∀ u ∈ a :: l, Preferred u) ∧
+      ((a :: l).foldl scanBoundaryPeriod ([], false)).1.reverse =
+        List.replicate (n + 1) a.finish.1 ++ s := by
+  induction s generalizing a n with
+  | nil =>
+    have hg : a.finish.1 = b.start.1 := he
+    obtain ⟨l, hl, hs, hn⟩ := boundary_stationary_bridge a b hg n
+    refine ⟨l, by simpa only [List.cons_append] using hl, ?_, ?_⟩
+    · intro u hu
+      exact (List.mem_cons.mp hu).elim (fun e => e.symm ▸ ha) (fun h => (hs _ h).1)
+    · rw [scan_move_stationary_block a b l ha hb hma hmb hl hs, hn]
+      simp
+  | cons q s ih =>
+    by_cases heq : a.finish.1 = q
+    · have hc' : (a.finish.1 :: s).IsChain gradeStep := by
+        rw [heq] at hc ⊢
+        exact hc.tail
+      have he' : (a.finish.1 :: s).getLast (by simp) = b.start.1 := by
+        rw [heq] at he ⊢
+        exact he
+      obtain ⟨l, hl, hs, ht⟩ := ih a (n + 1) ha hma hc' he'
+      refine ⟨l, hl, hs, ?_⟩
+      rw [ht, List.replicate_succ', List.append_assoc, List.singleton_append, heq]
+    · obtain ⟨c, hp, hstart, hfinish⟩ := boundary_move_exists a.finish.1 q hc.rel heq
+      have hmc : c.start.1 ≠ c.finish.1 := by rwa [hstart, hfinish]
+      obtain ⟨p, hpath, hmem, hlen⟩ := boundary_stationary_bridge a c hstart.symm n
+      obtain ⟨l, hl, hs, ht⟩ := ih c 0 hp hmc (by rw [hfinish]; exact hc.tail)
+        (by rw [hfinish]; exact he)
+      refine ⟨p ++ c :: l, ?_, ?_, ?_⟩
+      · simp only [List.cons_append, List.append_assoc]
+        exact List.isChain_cons_split.mpr ⟨hpath, by simpa only [List.cons_append] using hl⟩
+      · intro u hu
+        rcases List.mem_cons.mp hu with rfl | hu
+        · exact ha
+        exact (List.mem_append.mp hu).elim (fun hm => (hmem _ hm).1) (hs _)
+      · rw [← List.cons_append, scan_append_move _ _ c hmc,
+          scan_move_stationary_block a c p ha hp hma hmc hpath hmem, hlen,
+          List.append_nil, List.reverse_replicate, ht, hfinish] <;> rfl
+
+private theorem boundary_cycle_of_chain (a : Letter boundaryQuiver) (l : List (Letter boundaryQuiver))
+    (hc : ((a :: l) ++ [a]).IsChain (fun u v => u.finish = v.start))
+    (hp : ∀ u ∈ a :: l, Preferred u) :
+    ∃ W : CycleWord boundaryQuiver, cycleLetters W = a :: l ∧ ∀ i, Preferred (W.letter i) := by
+  let L := a :: l
+  have hn : 0 < L.length := by simp [L]
+  let f : Fin L.length → Letter boundaryQuiver := fun i => L[i.val]
+  have hs (i : Fin L.length) :
+      (f i).finish = (f (i + ⟨1 % L.length, Nat.mod_lt 1 hn⟩)).start := by
+    have hi : i.val + 1 < (L ++ [a]).length := by
+      simpa only [List.length_append, List.length_singleton, Nat.add_lt_add_iff_right] using i.isLt
+    have h := List.isChain_iff_getElem.mp hc i.val hi
+    rw [List.getElem_append_left i.isLt] at h
+    change L[i.val].finish = _ at h
+    have he : (i + ⟨1 % L.length, Nat.mod_lt 1 hn⟩ : Fin L.length).val =
+        (i.val + 1) % L.length := by simp only [Fin.val_add, Nat.add_mod_mod]
+    by_cases hlt : i.val + 1 < L.length
+    · rw [List.getElem_append_left hlt] at h
+      simpa only [f, he, Nat.mod_eq_of_lt hlt] using h
+    · have heq : i.val + 1 = L.length := by omega
+      have hle : L.length ≤ i.val + 1 := heq.ge
+      rw [List.getElem_append_right hle] at h
+      have hz : (i.val + 1) % L.length = 0 := by rw [heq, Nat.mod_self]
+      have hlast : L[i.val].finish = a.start := by
+        simpa only [heq, Nat.sub_self, List.getElem_cons_zero] using h
+      simpa only [f, he, hz, L, List.getElem_cons_zero] using hlast
+  let W : CycleWord boundaryQuiver := ⟨L.length, hn, fun i => (f i).start, f,
+    fun _ => rfl, hs, fun i => preferred_join _ _ (hp _ (List.getElem_mem _))
+      (hp _ (List.getElem_mem _)) (hs i)⟩
+  refine ⟨W, ?_, fun i => hp _ (List.getElem_mem _)⟩
+  exact List.ofFn_getElem
+
+private theorem rotated_curve_primitive (C : ClosedGradeCurve) (s t : ℕ)
+    (ht : t < (C.grades.rotate s).length) (hp : (C.grades.rotate s).rotate t = C.grades.rotate s) :
+    t = 0 := by
+  have h : C.grades.rotate t = C.grades := by
+    rw [List.rotate_rotate, Nat.add_comm s t, ← List.rotate_rotate, List.rotate_eq_rotate] at hp
+    exact hp
+  have ht' : t < C.length := by simpa [ClosedGradeCurve.grades] using ht
+  apply C.primitive ⟨t, ht'⟩
+  intro i
+  have hi : i.val < C.grades.length := by simpa [ClosedGradeCurve.grades] using i.isLt
+  have hr := List.getElem_rotate C.grades t i.val (by simpa using hi)
+  rw [List.getElem_of_eq h] at hr
+  simpa only [ClosedGradeCurve.grades, List.getElem_ofFn, List.length_ofFn, Fin.add_def]
+    using hr.symm
+
+private theorem cycle_primitive_of_trace (C : ClosedGradeCurve) (W : CycleWord boundaryQuiver)
+    (a : Letter boundaryQuiver) (l : List (Letter boundaryQuiver))
+    (hm : a.start.1 ≠ a.finish.1) (hl : cycleLetters W = a :: l)
+    (htr : ListRotates C.grades (cycleGradeTrace W)) : W.Primitive := by
+  obtain ⟨s, hs, htrace⟩ := htr
+  rw [← List.rotate_eq_drop_append_take hs.le] at htrace
+  intro j hj
+  by_contra hne
+  let L := cycleLetters W
+  have hlen : L.length = W.length := List.length_ofFn
+  have hjl : j.val < L.length := by rw [hlen]; exact j.isLt
+  have hrot : L.rotate j.val = L := by
+    apply List.ext_getElem (by simp)
+    intro i hi hi'
+    rw [List.getElem_rotate]
+    simpa only [L, cycleLetters, List.length_ofFn, List.getElem_ofFn, Fin.add_def] using
+      hj ⟨i, hlen ▸ hi'⟩
+  let p := L.take j.val
+  let q := L.drop j.val
+  have hpq : p ++ q = L := List.take_append_drop _ _
+  have hqp : q ++ p = L := by
+    simpa only [p, q, List.rotate_eq_drop_append_take hjl.le] using hrot
+  have hpne : p ≠ [] := by
+    intro h
+    have hlen' := congrArg List.length h
+    simp only [p, List.length_take, Nat.min_eq_left (Nat.le_of_lt hjl), List.length_nil] at hlen'
+    exact hne hlen'
+  have hqne : q ≠ [] := by
+    intro h
+    have hlen' := congrArg List.length h
+    simp only [q, List.length_drop, List.length_nil] at hlen'
+    omega
+  cases hp : p with
+  | nil => exact (hpne hp).elim
+  | cons b ps =>
+    cases hq : q with
+    | nil => exact (hqne hq).elim
+    | cons c qs =>
+      have hL : L = a :: l := hl
+      rw [hp, hq, hL] at hpq hqp
+      have hb : b = a := (List.cons.inj (by simpa only [List.cons_append] using hpq)).1
+      have hc : c = a := (List.cons.inj (by simpa only [List.cons_append] using hqp)).1
+      subst b
+      subst c
+      let A := ((a :: ps).foldl scanBoundaryPeriod ([], false)).1.reverse
+      let B := ((a :: qs).foldl scanBoundaryPeriod ([], false)).1.reverse
+      have hW := cycle_trace_at_move W [] l a (by simp) hm (by simpa using hl)
+      simp only [List.append_nil] at hW
+      have hab : A ++ B = C.grades.rotate s := by
+        rw [← htrace, hW, ← hpq, scan_append_move _ _ a hm]
+      have hba : B ++ A = C.grades.rotate s := by
+        rw [← htrace, hW, ← hqp, scan_append_move _ _ a hm]
+      have hA : 0 < A.length := by simp [A, scan_move_head _ _ hm]
+      have hB : 0 < B.length := by simp [B, scan_move_head _ _ hm]
+      have ht : A.length < (C.grades.rotate s).length := by rw [← hab, List.length_append]; omega
+      have hperiod : (C.grades.rotate s).rotate A.length = C.grades.rotate s := by
+        rw [← hab, List.rotate_append_length_eq, hba, hab]
+      exact (Nat.ne_of_gt hA) (rotated_curve_primitive C s A.length ht hperiod)
+
+private theorem encode_single_grade_curve (C : ClosedGradeCurve) (hC : C.length = 1) :
+    ∃ W : CycleWord boundaryQuiver,
+      W.Primitive ∧ (∀ i, Preferred (W.letter i)) ∧ ListRotates C.grades (cycleGradeTrace W) := by
+  obtain ⟨corner, edge, _, hedge, hsw, hinj⟩ := boundary_hexagon
+  let p := C.grade ⟨0, C.positive⟩
+  have hfinish (i : Fin 6) : (edge p i).finish = (p, corner (i + 1)) := (hedge _ _).2.2
+  let W : CycleWord boundaryQuiver := ⟨6, by decide, fun i => (p, corner i), edge p,
+    fun i => (hedge _ i).2.1, hfinish, fun i => preferred_join _ _ (hedge _ _).1
+      (hedge _ _).1 ((hfinish i).trans (hedge _ _).2.1.symm)⟩
+  refine ⟨W, ?_, fun i => (hedge _ i).1, ?_⟩
+  · intro j hj
+    have h := hinj p (hj 0)
+    simpa using congrArg Fin.val h
+  · have hg : C.grades = [p] := by
+      apply List.ext_getElem
+      · simp [ClosedGradeCurve.grades, hC]
+      · intro i hi hi'
+        have hi0 : i = 0 := by simpa using hi'
+        subst i
+        simp [p, ClosedGradeCurve.grades]
+    have hall (u : Letter boundaryQuiver) (hu : u ∈ cycleLetters W) :
+        u.start.1 = u.finish.1 := by
+      obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hu
+      change (edge p i).start.1 = (edge p i).finish.1
+      rw [(hedge p i).2.1, (hedge p i).2.2]
+    have ht : cycleGradeTrace W = [p] := stationary_cycle_trace W hall p rfl (hsw p)
+    exact ⟨0, by rw [hg]; exact Nat.zero_lt_succ 0, by simp only [ht, hg,
+      List.drop_zero, List.take_zero, List.append_nil]⟩
+
+private theorem encode_moving_grade_curve (C : ClosedGradeCurve) (j : Fin C.length)
+    (hm : C.grade j ≠ C.grade (j + ⟨1 % C.length, Nat.mod_lt 1 C.positive⟩)) :
+    ∃ W : CycleWord boundaryQuiver,
+      W.Primitive ∧ (∀ i, Preferred (W.letter i)) ∧ ListRotates C.grades (cycleGradeTrace W) := by
+  have hcpos := C.positive
+  let _ : NeZero C.length := ⟨hcpos.ne'⟩
+  let u : Fin C.length := ⟨1 % C.length, Nat.mod_lt 1 C.positive⟩
+  let r : Fin C.length := j + u
+  let f : Fin C.length → Grade2 := fun i => C.grade (i + r)
+  let S := List.ofFn f
+  have hn : S.length = C.length := List.length_ofFn
+  have hpos : 0 < S.length := hn.symm ▸ C.positive
+  have hr : S = C.grades.rotate r.val := by
+    apply List.ext_getElem (by simp [hn, ClosedGradeCurve.grades])
+    intro i hi hi'
+    rw [List.getElem_rotate]
+    simp only [S, List.getElem_ofFn, f, Fin.add_def, ClosedGradeCurve.grades, List.length_ofFn]
+  have hchain : S.IsChain gradeStep := by
+    rw [List.isChain_iff_getElem]
+    intro i hi
+    simp only [S, List.getElem_ofFn, f]
+    have hi' : i + 1 < C.length := by omega
+    have hi'' : i < C.length := by omega
+    have he : (⟨i, hi''⟩ : Fin C.length) + r + u = ⟨i + 1, hi'⟩ + r := by
+      rw [add_right_comm]
+      congr 1
+      apply Fin.ext
+      simp only [Fin.val_add, u, Nat.add_mod_mod]
+      exact Nat.mod_eq_of_lt hi'
+    have hh := C.adjacent ((⟨i, hi''⟩ : Fin C.length) + r)
+    change gradeStep _ (C.grade ((⟨i, hi''⟩ : Fin C.length) + r + u)) at hh
+    rw [he] at hh
+    exact hh
+  have hlast (h : S ≠ []) : S.getLast h = C.grade j := by
+    rw [List.getLast_ofFn]
+    dsimp only [f]
+    congr 1
+    have he : (⟨C.length - 1, by omega⟩ : Fin C.length) + u = 0 := by
+      apply Fin.ext
+      simp only [Fin.val_add, Fin.val_zero, u, Nat.add_mod_mod]
+      rw [show C.length - 1 + 1 = C.length by omega, Nat.mod_self]
+    exact calc
+      _ = (⟨C.length - 1, by omega⟩ : Fin C.length) + u + j := by
+        change _ + (j + u) = _
+        abel
+      _ = j := by rw [he, zero_add]
+  obtain ⟨a, ha, hastart, hafinish⟩ := boundary_move_exists _ _ (C.adjacent j) hm
+  have hma : a.start.1 ≠ a.finish.1 := by rwa [hastart, hafinish]
+  cases hS : S with
+  | nil => simp [hS] at hpos
+  | cons q s =>
+    have hq : q = C.grade r := by
+      have he : S[0]'hpos = f ⟨0, C.positive⟩ := List.getElem_ofFn _
+      rw [List.getElem_of_eq hS] at he
+      have hzero : (⟨0, C.positive⟩ : Fin C.length) = 0 := Fin.ext (by simp)
+      simpa only [List.getElem_cons_zero, f, hzero, zero_add] using he
+    have hq' : q = a.finish.1 := hq.trans hafinish.symm
+    have hS' : S = a.finish.1 :: s := hS.trans (congrArg (· :: s) hq')
+    have hh : (a.finish.1 :: s).getLast (by simp) = a.start.1 := by
+      have he := hlast (List.ne_nil_of_length_pos hpos)
+      rw [List.getLast_congr _ (by simp) hS'] at he
+      exact he.trans hastart.symm
+    obtain ⟨l, hl, hp, ht⟩ := encode_grade_runs a a s 0 ha ha hma hma (hS' ▸ hchain) hh
+    obtain ⟨W, hW, hpref⟩ := boundary_cycle_of_chain a l hl hp
+    have htrace := cycle_trace_at_move W [] l a (by simp) hma (by simpa using hW)
+    simp only [List.append_nil] at htrace
+    have hrot : ListRotates C.grades (cycleGradeTrace W) := by
+      have hlt : r.val < C.grades.length := by simpa [ClosedGradeCurve.grades] using r.isLt
+      refine ⟨r.val, hlt, ?_⟩
+      rw [← List.rotate_eq_drop_append_take hlt.le, ← hr, hS', htrace, ht] <;> rfl
+    exact ⟨W, cycle_primitive_of_trace C W a l hma hW hrot, hpref, hrot⟩
+
+private theorem encode_closed_grade_curve (C : ClosedGradeCurve) :
+    ∃ W : CycleWord boundaryQuiver,
+      W.Primitive ∧ (∀ i, Preferred (W.letter i)) ∧ ListRotates C.grades (cycleGradeTrace W) := by
+  by_cases hC : C.length = 1
+  · exact encode_single_grade_curve C hC
+  · let j : Fin C.length := ⟨1, by have := C.positive; omega⟩
+    have he : j = ⟨1 % C.length, Nat.mod_lt 1 C.positive⟩ := by
+      apply Fin.ext
+      exact (Nat.mod_eq_of_lt j.isLt).symm
+    have hm : ¬ ∀ i, C.grade (i + j) = C.grade i := by
+      intro h
+      have h' := C.primitive j h
+      exact Nat.one_ne_zero h'
+    push Not at hm
+    obtain ⟨i, hi⟩ := hm
+    rw [he, ne_comm] at hi
+    exact encode_moving_grade_curve C i hi
+
+
+/-- Lemma 6.13, p. 30. **Gap (error).** The repaired construction retains run lengths and has an inverse up to rotation. -/
+theorem lemma6_13 :
+    (∀ C : ClosedGradeCurve, ∃ W : CycleWord boundaryQuiver,
+      W.Primitive ∧ (∀ i, Preferred (W.letter i)) ∧ ListRotates C.grades (cycleGradeTrace W)) ∧
+    (∀ W : CycleWord boundaryQuiver, W.Primitive → (∀ i, Preferred (W.letter i)) →
+      ∃ C : ClosedGradeCurve, ListRotates C.grades (cycleGradeTrace W)) ∧
+    (∀ W Z : CycleWord boundaryQuiver, W.Primitive → Z.Primitive →
+      (∀ i, Preferred (W.letter i)) → (∀ i, Preferred (Z.letter i)) →
+      (W.Rotate Z ↔ ListRotates (cycleGradeTrace W) (cycleGradeTrace Z))) := by
+  exact ⟨encode_closed_grade_curve, lemma6_13_decode, lemma6_13_rotate⟩
+
+def curveCycle (C : ClosedGradeCurve) : CycleWord boundaryQuiver := (lemma6_13.1 C).choose
+
+theorem curveCycle_primitive (C : ClosedGradeCurve) : (curveCycle C).Primitive :=
+  (lemma6_13.1 C).choose_spec.1
+
+theorem curveCycle_preferred (C : ClosedGradeCurve) (i : Fin (curveCycle C).length) :
+    Preferred ((curveCycle C).letter i) := (lemma6_13.1 C).choose_spec.2.1 i
+
+structure BoundaryComponent (k : Type) [Field k] where
+  curve : ClosedGradeCurve
+  coefficients : LaurentSpace k
+  indecomposable : coefficients.Indecomposable
+
+def BoundaryComponent.rep (C : BoundaryComponent k) : boundaryQuiver.Rep k :=
+  (curveCycle C.curve).rep C.coefficients
+
+def BoundaryComponent.Equivalent (C D : BoundaryComponent k) : Prop :=
+  C.curve.Rotate D.curve ∧ C.coefficients.Similar D.coefficients
 
 private theorem grades_rotate (C D : ClosedGradeCurve) :
     C.Rotate D ↔ ListRotates C.grades D.grades := by
