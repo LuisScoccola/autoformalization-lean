@@ -291,10 +291,267 @@ theorem dimHom_additive [Finite P] {I : Type} (X : I → FinRepCat P k) :
 def dimHomInvariant [Finite P] {I : Type} (X : I → FinRepCat P k) : AdditiveInvariant (FinRepCat P k) (I → ℤ) :=
   (dimHom_additive X).choose
 
+private theorem hook_birth_le_death (H : Hook P) {b : P} (hb : H.death = (b : WithTop P)) :
+    H.birth ≤ b := WithTop.coe_le_coe.mp (hb ▸ H.birth_lt_death.le)
+
+private theorem hook_one_mem (H : Hook P) : (1 : k) ∈ H.convexSupport.value k H.birth := by
+  simp [ConvexSupport.value, Hook.convexSupport, H.birth_mem]
+
+private theorem hookEval_annihilated (H : Hook P) {M : PMod P k}
+    (f : H.convexSupport.module k ⟶ M) {b : P} (hb : H.death = (b : WithTop P)) :
+    (M.map (homOfLE (hook_birth_le_death H hb))).hom
+      ((f.app H.birth).hom ⟨1, hook_one_mem H⟩) = 0 := by
+  let t : H.convexSupport.value k H.birth := ⟨1, hook_one_mem H⟩
+  let u := homOfLE (hook_birth_le_death H hb)
+  have hnot : b ∉ H.support := fun h => h.2 (by rw [hb])
+  have hmap : (H.convexSupport.map u).hom t = 0 := by
+    apply Subtype.ext
+    exact (H.convexSupport.map_coe _ _).trans (ite_eq_right hnot)
+  have hw := congrArg (fun z => z.hom t) (f.naturality u)
+  change (f.app b).hom ((H.convexSupport.map u).hom t) =
+    (M.map u).hom ((f.app H.birth).hom t) at hw
+  exact hw.symm.trans (congrArg (fun y : H.convexSupport.value k b => (f.app b).hom y) hmap |>.trans
+    ((f.app b).hom.map_zero))
+
+private theorem hook_eval_formula (H : Hook P) {M : PMod P k}
+    (f : H.convexSupport.module k ⟶ M) {a : P} (ha : a ∈ H.support)
+    (t : H.convexSupport.value k a) :
+    (f.app a).hom t = (t : k) • (M.map (homOfLE ha.1)).hom
+      ((f.app H.birth).hom ⟨1, hook_one_mem H⟩) := by
+  let u := homOfLE ha.1
+  let one : H.convexSupport.value k H.birth := ⟨1, hook_one_mem H⟩
+  have hw := congrArg (fun z => z.hom one) (f.naturality u)
+  change (f.app a).hom ((H.convexSupport.map u).hom one) =
+    (M.map u).hom ((f.app H.birth).hom one) at hw
+  have ht : t = (t : k) • (H.convexSupport.map u).hom one := by
+    apply Subtype.ext
+    change (t : k) = (t : k) * ((H.convexSupport.map u).hom one : k)
+    rw [H.convexSupport.map_coe, ite_eq_left (show a ∈ H.convexSupport.set from ha)]
+    exact (mul_one _).symm
+  exact (congrArg (fun y : H.convexSupport.value k a => (f.app a).hom y) ht).trans
+    (((f.app a).hom.map_smul _ _).trans (congrArg ((t : k) • ·) hw))
+
+private theorem hook_eval_injective (H : Hook P) {M : PMod P k} :
+    Function.Injective (fun f : H.convexSupport.module k ⟶ M =>
+      (f.app H.birth).hom ⟨1, hook_one_mem H⟩) := by
+  intro f g h
+  apply NatTrans.ext
+  funext a
+  apply ModuleCat.hom_ext
+  apply LinearMap.ext
+  intro t
+  change H.convexSupport.value k a at t
+  by_cases ha : a ∈ H.support
+  · exact (hook_eval_formula H f ha t).trans
+      ((congrArg (fun x => (t : k) • (M.map (homOfLE ha.1)).hom x) h).trans
+        (hook_eval_formula H g ha t).symm)
+  · have ht : t = 0 := Subtype.ext (H.convexSupport.value_coe_eq_zero ha t)
+    exact (congrArg (fun y : H.convexSupport.value k a => (f.app a).hom y) ht).trans
+      ((f.app a).hom.map_zero.trans ((g.app a).hom.map_zero.symm.trans
+        (congrArg (fun y : H.convexSupport.value k a => (g.app a).hom y) ht).symm))
+
+private theorem module_map_apply_comp (M : PMod P k) {a b c : P} (hab : a ≤ b) (hbc : b ≤ c)
+    (x : M.obj a) :
+    (M.map (homOfLE hbc)).hom ((M.map (homOfLE hab)).hom x) =
+      (M.map (homOfLE (hab.trans hbc))).hom x := by
+  exact congrArg (fun z => z.hom x) (M.map_comp (homOfLE hab) (homOfLE hbc)).symm
+
+private theorem exists_hook_desc (H : Hook P) {M : PMod P k} (x : M.obj H.birth)
+    (hx : ∀ (b : P) (hb : H.death = (b : WithTop P)),
+      (M.map (homOfLE (hook_birth_le_death H hb))).hom x = 0) :
+    ∃ f : H.convexSupport.module k ⟶ M, (f.app H.birth).hom ⟨1, hook_one_mem H⟩ = x := by
+  refine ⟨{
+    app a := ModuleCat.ofHom <| (LinearMap.toSpanSingleton k (M.obj a)
+      (if ha : a ∈ H.support then (M.map (homOfLE ha.1)).hom x else 0)).comp
+        (H.convexSupport.value k a).subtype
+    naturality := ?_ }, ?_⟩
+  · intro a b f
+    apply ModuleCat.hom_ext
+    apply LinearMap.ext
+    intro t
+    change H.convexSupport.value k a at t
+    change (((H.convexSupport.map f).hom t : k) • _) = (M.map f).hom ((t : k) • _)
+    rw [H.convexSupport.map_coe, map_smul]
+    by_cases ha : a ∈ H.support
+    · rw [dite_eq_left ha]
+      have ha' : H.birth ≤ a := ha.1
+      by_cases hb : b ∈ H.support
+      · rw [ite_eq_left (show b ∈ H.convexSupport.set from hb), dite_eq_left hb]
+        exact congrArg ((t : k) • ·) (module_map_apply_comp M ha' (leOfHom f) x).symm
+      · rw [ite_eq_right (show b ∉ H.convexSupport.set from hb), dite_eq_right hb, zero_smul]
+        have hdb : H.death ≤ (b : WithTop P) := by
+          by_contra hh
+          exact hb ⟨ha'.trans (leOfHom f), hh⟩
+        have hd' : ∃ d : P, H.death = (d : WithTop P) := by
+          rcases e : H.death with _ | d
+          · have e' : H.death = (⊤ : WithTop P) := e
+            exact (WithTop.not_top_le_coe b (e' ▸ hdb)).elim
+          · exact ⟨d, rfl⟩
+        obtain ⟨d, hd⟩ := hd'
+        have hle : d ≤ b := WithTop.coe_le_coe.mp (hd ▸ hdb)
+        have hz : (M.map (homOfLE (ha'.trans (leOfHom f)))).hom x = 0 :=
+          (module_map_apply_comp M (hook_birth_le_death H hd) hle x).symm.trans
+            (by rw [hx d hd, map_zero])
+        exact ((congrArg ((t : k) • ·) ((module_map_apply_comp M ha' (leOfHom f) x).trans hz)).trans
+          (smul_zero _)).symm
+    · have ht : (t : k) = 0 := H.convexSupport.value_coe_eq_zero ha t
+      simp [ht]
+  · change (1 : k) • (if ha : H.birth ∈ H.support then (M.map (homOfLE ha.1)).hom x else 0) = x
+    rw [dite_eq_left H.birth_mem, one_smul]
+    exact congrArg (fun z => z.hom x) (M.map_id H.birth)
+
+private theorem dimHom_hook_top (H : Hook P) (M : PMod P k) (ht : H.death = ⊤) :
+    dimHom (H.convexSupport.module k) M = Module.finrank k (M.obj H.birth) := by
+  let e : (H.convexSupport.module k ⟶ M) →ₗ[k] M.obj H.birth :=
+    ⟨⟨fun f => (f.app H.birth).hom ⟨1, hook_one_mem H⟩, fun _ _ => rfl⟩, fun _ _ => rfl⟩
+  have hs : Function.Surjective e := fun x =>
+    exists_hook_desc H x (fun b hb => (WithTop.coe_ne_top (hb.symm.trans ht)).elim)
+  exact congrArg (fun n : ℕ => (n : ℤ))
+    (LinearEquiv.ofBijective e ⟨hook_eval_injective H, hs⟩).finrank_eq
+
+private theorem dimHom_hook_coe (H : Hook P) (M : PMod P k) {b : P}
+    (hb : H.death = (b : WithTop P)) [Module.Finite k (M.obj H.birth)] :
+    dimHom (H.convexSupport.module k) M = (Module.finrank k (M.obj H.birth) : ℤ) -
+      rankAt M (hook_birth_le_death H hb) := by
+  let g := (M.map (homOfLE (hook_birth_le_death H hb))).hom
+  let e : (H.convexSupport.module k ⟶ M) →ₗ[k] M.obj H.birth :=
+    ⟨⟨fun f => (f.app H.birth).hom ⟨1, hook_one_mem H⟩, fun _ _ => rfl⟩, fun _ _ => rfl⟩
+  let f := e.codRestrict g.ker (fun t => hookEval_annihilated H t hb)
+  have hi : Function.Injective f := fun _ _ h => hook_eval_injective H (congrArg Subtype.val h)
+  have hs : Function.Surjective f := by
+    intro x
+    obtain ⟨t, ht⟩ := exists_hook_desc H x.val (fun c hc => by
+      have hcb := WithTop.coe_injective (hc.symm.trans hb)
+      subst c
+      exact x.property)
+    exact ⟨t, Subtype.ext ht⟩
+  have h := (LinearEquiv.ofBijective f ⟨hi, hs⟩).finrank_eq
+  have hr := g.finrank_range_add_finrank_ker
+  change (Module.finrank k (H.convexSupport.module k ⟶ M) : ℤ) =
+    (Module.finrank k (M.obj H.birth) : ℤ) - (Module.finrank k g.range : ℤ)
+  omega
+
+private theorem hook_hom_direction {H J : Hook P}
+    {f : H.convexSupport.module k ⟶ J.convexSupport.module k} (hf : f ≠ 0) :
+    J.birth ≤ H.birth ∧ J.death ≤ H.death := by
+  let x := (f.app H.birth).hom ⟨1, hook_one_mem H⟩
+  have hn : x ≠ 0 := fun h => hf (hook_eval_injective H h)
+  have hs : H.birth ∈ J.support := by
+    by_contra h
+    exact hn (Subtype.ext (J.convexSupport.value_coe_eq_zero h x))
+  refine ⟨hs.1, ?_⟩
+  by_contra h
+  have hd : ∃ a : P, H.death = (a : WithTop P) := by
+    rcases e : H.death with _ | a
+    · have e' : H.death = (⊤ : WithTop P) := e
+      exact (h (e'.symm ▸ (le_top : J.death ≤ ⊤))).elim
+    · exact ⟨a, rfl⟩
+  obtain ⟨a, ha⟩ := hd
+  have hab := hook_birth_le_death H ha
+  have haj : a ∈ J.support := ⟨hs.1.trans hab, fun hj => h (ha ▸ hj)⟩
+  have hz := hookEval_annihilated H f ha
+  have he := (J.convexSupport.map_coe (homOfLE hab) x).trans (ite_eq_left haj)
+  exact hn (Subtype.ext (he.symm.trans (congrArg Subtype.val hz)))
+
+private theorem hook_endpoints_injective :
+    Function.Injective (fun H : Hook P => (H.birth, H.death)) := by
+  rintro ⟨a, b, hab⟩ ⟨c, d, hcd⟩ e
+  obtain rfl := congrArg Prod.fst e
+  obtain rfl := congrArg Prod.snd e
+  rfl
+
+private theorem triangular_basis {C I : Type*} [Category C] [Preadditive C]
+    [HasBinaryBiproducts C] [PartialOrder I] [Fintype I] (α : AdditiveInvariant C (I → ℤ)) (B : I → C)
+    (hd : ∀ i, α.value (B i) i = 1)
+    (hz : ∀ i j, ¬ j ≤ i → α.value (B j) i = 0) : α.IsBasis B := by
+  classical
+  intro M
+  let t (i : I) := Finset.univ.filter (fun j => j < i)
+  let w : WellFounded (fun a b : I => a < b) := wellFounded_lt
+  let g (i : I) (u : ∀ j, j < i → ℤ) := α.value M i -
+    ∑ j ∈ (t i).attach, u j.1 (Finset.mem_filter.mp j.2).2 * α.value (B j.1) i
+  let c := w.fix g
+  have hc (i : I) : c i = α.value M i - ∑ j ∈ t i, c j * α.value (B j) i := by
+    rw [show c i = g i (fun j _ => c j) from w.fix_eq g i]
+    let v (j : I) := c j * α.value (B j) i
+    change α.value M i - (∑ j ∈ (t i).attach, v j.val) =
+      α.value M i - ∑ j ∈ t i, v j
+    rw [Finset.sum_attach]
+  have hcomb (d : I →₀ ℤ) (i : I) : invariantCombination α B d i =
+      d i + ∑ j ∈ t i, d j * α.value (B j) i := by
+    unfold invariantCombination
+    rw [Finsupp.sum_fintype _ _ (fun _ => zero_zsmul _)]
+    simp only [Finset.sum_apply]
+    change (∑ j, d j * α.value (B j) i) = d i + ∑ j ∈ t i, d j * α.value (B j) i
+    let T := Finset.univ.filter (fun j : I => j ≤ i)
+    have he : T = insert i (t i) := by
+      ext j
+      simp [T, t, le_iff_eq_or_lt]
+    rw [← Finset.sum_subset (s₁ := T) (Finset.subset_univ _), he, Finset.sum_insert, hd, mul_one]
+    · simp [t]
+    · intro j _ hj
+      have hn : ¬ j ≤ i := fun h => hj (Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩)
+      rw [hz i j hn, mul_zero]
+  refine ⟨Finsupp.equivFunOnFinite.symm c, ?_, ?_⟩
+  · funext i
+    rw [hcomb]
+    change c i + ∑ j ∈ t i, c j * α.value (B j) i = _
+    rw [hc]
+    abel
+  · intro d h
+    apply DFunLike.ext
+    intro i
+    change d i = c i
+    induction i using w.induction with
+    | h i ih =>
+      have hi := congrFun h i
+      rw [hcomb] at hi
+      have he : ∑ j ∈ t i, d j * α.value (B j) i = ∑ j ∈ t i, c j * α.value (B j) i :=
+        Finset.sum_congr rfl fun j hj => by rw [ih j (Finset.mem_filter.mp hj).2]
+      rw [he] at hi
+      rw [hc, eq_sub_iff_add_eq]
+      exact hi
+
+private theorem dimHom_hook_self (H : Hook P) : dimHom (H.convexSupport.module k)
+    (H.convexSupport.module k) = 1 := by
+  let M := H.convexSupport.module k
+  let e : (M ⟶ M) →ₗ[k] M.obj H.birth :=
+    ⟨⟨fun f => (f.app H.birth).hom ⟨1, hook_one_mem H⟩, fun _ _ => rfl⟩, fun _ _ => rfl⟩
+  let f : (M ⟶ M) →ₗ[k] k := (H.convexSupport.value k H.birth).subtype.comp e
+  have hi : Function.Injective f := fun _ _ h => hook_eval_injective H (Subtype.ext h)
+  have hs : Function.Surjective f := by
+    intro x
+    refine ⟨x • 𝟙 M, ?_⟩
+    change x * 1 = x
+    exact mul_one x
+  change (Module.finrank k (M ⟶ M) : ℤ) = 1
+  rw [(LinearEquiv.ofBijective f ⟨hi, hs⟩).finrank_eq, Module.finrank_self]
+  rfl
+
+private theorem hook_isBasis [Finite P] :
+    (dimHomInvariant (hookBasis (P := P) k)).IsBasis (hookBasis k) := by
+  let keys (H : Hook P) := (H.birth, H.death)
+  let : PartialOrder (Hook P) := PartialOrder.lift keys hook_endpoints_injective
+  let : Finite (Hook P) := Finite.of_injective keys hook_endpoints_injective
+  let : Fintype (Hook P) := Fintype.ofFinite _
+  let α := dimHomInvariant (hookBasis (P := P) k)
+  have hv (H J : Hook P) : α.value (hookBasis k J) H =
+      dimHom (H.convexSupport.module k) (J.convexSupport.module k) :=
+    (dimHom_additive (hookBasis (P := P) k)).choose_spec _ _
+  refine triangular_basis α (hookBasis k) (fun H => (hv H H).trans (dimHom_hook_self H)) ?_
+  intro H J hn
+  rw [hv, dimHom]
+  have hs : Subsingleton (H.convexSupport.module k ⟶ J.convexSupport.module k) :=
+    ⟨fun f g => (not_not.mp fun h => hn (hook_hom_direction h)).trans
+      (not_not.mp fun h => hn (hook_hom_direction h)).symm⟩
+  rw [Module.finrank_zero_of_subsingleton]
+  rfl
+
 /-- Corollary 3.15(3–4), p. 17. Finite hook and spread resolutions give bases for Hom ranks. -/
 theorem hom_bases [Finite P] :
     (dimHomInvariant (hookBasis (P := P) k)).IsBasis (hookBasis k) ∧
       (dimHomInvariant (spreadBasis (P := P) k)).IsBasis (spreadBasis k) := by
+  refine ⟨hook_isBasis, ?_⟩
   sorry
 
 def countGeneralizedDiagram [Finite P] (M : FinRepCat P k) : ℤ :=
@@ -509,6 +766,104 @@ def compressedMultiplicity {W : GridWindow} (kind : CompressionKind) (I : Spread
     (M : WindowRep W k) : ℤ :=
   let D := (compressed_decomposition kind I M).choose
   (Nat.card {j : D.Index // Nonempty (D.summand j ≅ compressedRestriction kind I (spreadBasis k I))} : ℤ)
+
+private theorem sourceSink_subset {W : GridWindow} (kind : CompressionKind) (I : Spread W.grades) :
+    sourceSinkVertices I ⊆ compressionVertices kind I := by
+  intro p hp
+  cases kind
+  · exact hp
+  · exact ⟨hp.1, ⟨p, hp, rfl⟩, ⟨p, hp, rfl⟩⟩
+  · exact hp.1
+
+private theorem compression_subset {W : GridWindow} (kind : CompressionKind) (I : Spread W.grades) :
+    compressionVertices kind I ⊆ I.set := by
+  intro p hp
+  cases kind
+  · exact hp.1
+  · exact hp.1
+  · exact hp
+
+private theorem compression_bounds {W : GridWindow} (kind : CompressionKind) (I : Spread W.grades)
+    {p : W.grades} (hp : p ∈ I.set) : ∃ a b : compressionVertices kind I, a.val ≤ p ∧ p ≤ b.val := by
+  obtain ⟨a, hap, ha⟩ := Set.Finite.exists_le_maximal (α := W.gradesᵒᵈ) (s := I.set) (a := p)
+    (Set.toFinite _) hp
+  obtain ⟨b, hpb, hb⟩ := Set.Finite.exists_le_maximal (Set.toFinite I.set) hp
+  have ha' : a ∈ sourceSinkVertices I := ⟨ha.1, Or.inl fun q hq h => h.not_ge (ha.2 hq h.le)⟩
+  have hb' : b ∈ sourceSinkVertices I := ⟨hb.1, Or.inr fun q hq h => h.not_ge (hb.2 hq h.le)⟩
+  exact ⟨⟨a, sourceSink_subset kind I ha'⟩, ⟨b, sourceSink_subset kind I hb'⟩, hap, hpb⟩
+
+private theorem compression_connected {W : GridWindow} (kind : CompressionKind) (I : Spread W.grades) :
+    ConnectedSupport (compressionVertices kind I) := by
+  classical
+  let T := compressionVertices kind I
+  let r (x y : T) := x.val ≤ y.val ∨ y.val ≤ x.val
+  let R := Relation.ReflTransGen r
+  have symm {x y : T} (h : R x y) : R y x := by
+    induction h with
+    | refl => exact Relation.ReflTransGen.refl
+    | tail _ h ih => exact ih.head h.symm
+  choose a b h using fun p : I.set => compression_bounds kind I p.property
+  have ha (p : I.set) := (h p).1
+  have hb (p : I.set) := (h p).2
+  have edge {x y : I.set} (h : x.val ≤ y.val) : R (a x) (a y) := by
+    have hxy : R (a x) (b y) := Relation.ReflTransGen.single (Or.inl ((ha x).trans (h.trans (hb y))))
+    exact hxy.tail (Or.inr ((ha y).trans (hb y)))
+  obtain ⟨p, hp⟩ := I.connected.1
+  refine ⟨⟨(a ⟨p, hp⟩).val, (a ⟨p, hp⟩).property⟩, ?_⟩
+  intro u v
+  let x : I.set := ⟨u.val, compression_subset kind I u.property⟩
+  let y : I.set := ⟨v.val, compression_subset kind I v.property⟩
+  have hpath : ∀ {x y : I.set}, Relation.ReflTransGen
+      (fun i j : I.set => i.val ≤ j.val ∨ j.val ≤ i.val) x y → R (a x) (a y) := by
+    intro x y h
+    induction h with
+    | refl => exact Relation.ReflTransGen.refl
+    | tail _ h ih => exact ih.trans (h.elim edge (fun h => symm (edge h)))
+  have hux : R u (a x) := Relation.ReflTransGen.single (Or.inr (ha x))
+  exact hux.trans ((hpath (I.connected.2 x y)).tail (Or.inl (ha y)))
+
+private theorem full_rank_splits {J : Type} [Category J] (M : J ⥤ ModuleCat k) (j : J)
+    (hc : ∀ p, limitToColimit M p = limitToColimit M j)
+    (h : limitToColimit M j ≠ 0) :
+    ∃ i : (Functor.const J).obj (ModuleCat.of k k) ⟶ M,
+      ∃ p : M ⟶ (Functor.const J).obj (ModuleCat.of k k), i ≫ p = 𝟙 _ := by
+  have hf : (limitToColimit M j).hom ≠ 0 := fun h₀ => h (ModuleCat.hom_ext (h₀.trans ModuleCat.hom_zero.symm))
+  obtain ⟨x, hx⟩ : ∃ x, (limitToColimit M j).hom x ≠ 0 := by
+    by_contra! he
+    exact hf (LinearMap.ext he)
+  obtain ⟨d, hd⟩ := Module.Projective.exists_dual_eq_one k hx
+  let C := (Functor.const J).obj (ModuleCat.of k k)
+  let i : C ⟶ M := {
+    app p := ModuleCat.ofHom (LinearMap.toSpanSingleton k (M.obj p) ((limit.π M p).hom x))
+    naturality := by
+      intro p q f
+      apply ModuleCat.hom_ext
+      apply LinearMap.ext
+      intro t
+      change k at t
+      have hw := congrArg (fun z : limit M ⟶ M.obj q => z.hom x) (limit.w M f)
+      change t • (limit.π M q).hom x = (M.map f).hom (t • (limit.π M p).hom x)
+      rw [map_smul]
+      exact congrArg (t • ·) hw.symm }
+  let p : M ⟶ C := {
+    app q := colimit.ι M q ≫ ModuleCat.ofHom d
+    naturality := by
+      intro a b f
+      change M.map f ≫ colimit.ι M b ≫ ModuleCat.ofHom d =
+        (colimit.ι M a ≫ ModuleCat.ofHom d) ≫ 𝟙 _
+      rw [colimit.w_assoc, Category.comp_id] }
+  refine ⟨i, p, ?_⟩
+  apply NatTrans.ext
+  funext q
+  apply ModuleCat.hom_ext
+  apply LinearMap.ext
+  intro t
+  change k at t
+  change d ((colimit.ι M q).hom (t • (limit.π M q).hom x)) = t
+  rw [map_smul, map_smul]
+  change t • d ((limitToColimit M q).hom x) = t
+  rw [hc, hd]
+  exact mul_one _
 
 /-- Proposition 3.18, p. 17. Each of the three compressed multiplicities has the spread basis and refines rank. -/
 theorem proposition3_18 (W : GridWindow) (kind : CompressionKind) :
@@ -1003,52 +1358,56 @@ private theorem euler_from_spread [Finite P] : ∃ a : (Segment P → ℤ) →+ 
   · rw [dite_eq_right h, ite_eq_right]
     exact fun H => h ⟨H.1, H.2.2⟩
 
-private theorem euler_segment [Finite P] (S : Segment P) : orderEuler S.spread.set = 1 := by
+private theorem euler_min [Finite P] (S : Set P) (m : P) (hm : m ∈ S)
+    (hmin : ∀ p ∈ S, m ≤ p) : orderEuler S = 1 := by
   classical
   let := Fintype.ofFinite P
-  let A := (Finset.univ : Finset P).filter (· ∈ S.spread.set)
-  let B := A.erase S.left
+  let A := (Finset.univ : Finset P).filter (· ∈ S)
+  let B := A.erase m
   let w (T : Finset P) : ℤ :=
     if T.Nonempty ∧ (∀ a ∈ T, ∀ b ∈ T, a ≤ b ∨ b ≤ a) then (-1) ^ (T.card - 1) else 0
-  have hA : ∀ T : Finset P, T ⊆ A ↔ (↑T : Set P) ⊆ S.spread.set := by
+  have hA : ∀ T : Finset P, T ⊆ A ↔ (↑T : Set P) ⊆ S := by
     intro T
     simp only [Finset.subset_iff, A, Finset.mem_filter, Finset.mem_univ, true_and, Set.subset_def,
       Finset.mem_coe]
-  have ha : S.left ∈ A := Finset.mem_filter.mpr ⟨Finset.mem_univ _, le_rfl, S.le⟩
+  have ha : m ∈ A := Finset.mem_filter.mpr ⟨Finset.mem_univ _, hm⟩
   have hw (T : Finset P) (hT : T ∈ A.powerset) :
-      (if T.Nonempty ∧ (↑T : Set P) ⊆ S.spread.set ∧ (∀ a ∈ T, ∀ b ∈ T, a ≤ b ∨ b ≤ a) then
+      (if T.Nonempty ∧ (↑T : Set P) ⊆ S ∧ (∀ a ∈ T, ∀ b ∈ T, a ≤ b ∨ b ≤ a) then
         (-1 : ℤ) ^ (T.card - 1) else 0) = w T := by
     simp [w, (hA T).mp (Finset.mem_powerset.mp hT)]
-  have he : orderEuler S.spread.set = ∑ T ∈ A.powerset, w T := by
+  have he : orderEuler S = ∑ T ∈ A.powerset, w T := by
     unfold orderEuler
     rw [← Finset.sum_subset (Finset.powerset_mono.mpr A.subset_univ) (fun T _ hT => ?_)]
     · exact Finset.sum_congr rfl hw
-    · have hnot : ¬ (↑T : Set P) ⊆ S.spread.set := fun H => hT (Finset.mem_powerset.mpr ((hA T).mpr H))
+    · have hnot : ¬ (↑T : Set P) ⊆ S := fun H => hT (Finset.mem_powerset.mpr ((hA T).mpr H))
       simp [hnot]
-  have hu : insert S.left B = A := Finset.insert_erase ha
+  have hu : insert m B = A := Finset.insert_erase ha
   rw [he, ← hu, Finset.sum_powerset_insert (Finset.notMem_erase _ _), ← Finset.sum_add_distrib]
-  have heq (T : Finset P) (hT : T ∈ B.powerset) (hne : T ≠ ∅) : w T + w (insert S.left T) = 0 := by
+  have heq (T : Finset P) (hT : T ∈ B.powerset) (hne : T ≠ ∅) : w T + w (insert m T) = 0 := by
     have hsub := Finset.mem_powerset.mp hT
-    have hnot : S.left ∉ T := fun ht => Finset.notMem_erase _ _ (hsub ht)
-    have hle p (hp : p ∈ T) : S.left ≤ p :=
-      (Finset.mem_filter.mp (Finset.mem_of_mem_erase (hsub hp))).2.1
-    have hc : (∀ a ∈ insert S.left T, ∀ b ∈ insert S.left T, a ≤ b ∨ b ≤ a) ↔
+    have hnot : m ∉ T := fun ht => Finset.notMem_erase _ _ (hsub ht)
+    have hle p (hp : p ∈ T) : m ≤ p :=
+      hmin p (Finset.mem_filter.mp (Finset.mem_of_mem_erase (hsub hp))).2
+    have hc : (∀ a ∈ insert m T, ∀ b ∈ insert m T, a ≤ b ∨ b ≤ a) ↔
         (∀ a ∈ T, ∀ b ∈ T, a ≤ b ∨ b ≤ a) := by
       refine ⟨fun H p hp q hq => H p (Finset.mem_insert_of_mem hp) q (Finset.mem_insert_of_mem hq), ?_⟩
       intro H p hp q hq
-      rcases Finset.mem_insert.mp hp with rfl | hp
-      · rcases Finset.mem_insert.mp hq with rfl | hq
-        · exact Or.inl le_rfl
-        · exact Or.inl (hle _ hq)
-      · rcases Finset.mem_insert.mp hq with rfl | hq
-        · exact Or.inr (hle _ hp)
-        · exact H _ hp _ hq
+      rcases Finset.mem_insert.mp hp with ep | hp'
+      · subst p
+        rcases Finset.mem_insert.mp hq with eq | hq'
+        · subst q
+          exact Or.inl le_rfl
+        · exact Or.inl (hle _ hq')
+      · rcases Finset.mem_insert.mp hq with eq | hq'
+        · subst q
+          exact Or.inr (hle _ hp')
+        · exact H _ hp' _ hq'
     by_cases H : ∀ a ∈ T, ∀ b ∈ T, a ≤ b ∨ b ≤ a
     · have hn := Finset.nonempty_iff_ne_empty.mpr hne
       have hcard := Finset.card_pos.mpr hn
       have h₁ : T.Nonempty ∧ (∀ a ∈ T, ∀ b ∈ T, a ≤ b ∨ b ≤ a) := ⟨hn, H⟩
-      have h₂ : (insert S.left T).Nonempty ∧ (∀ a ∈ insert S.left T,
-          ∀ b ∈ insert S.left T, a ≤ b ∨ b ≤ a) := ⟨Finset.insert_nonempty _ _, hc.mpr H⟩
+      have h₂ : (insert m T).Nonempty ∧ (∀ a ∈ insert m T,
+          ∀ b ∈ insert m T, a ≤ b ∨ b ≤ a) := ⟨Finset.insert_nonempty _ _, hc.mpr H⟩
       simp only [w]
       rw [ite_eq_left h₁, ite_eq_left h₂, Finset.card_insert_of_notMem hnot, Nat.add_sub_cancel]
       have e : T.card = (T.card - 1) + 1 := by omega
@@ -1057,14 +1416,17 @@ private theorem euler_segment [Finite P] (S : Segment P) : orderEuler S.spread.s
         rw [pow_succ, mul_neg_one]
       rw [ep, add_neg_cancel]
     · have h₁ : ¬ (T.Nonempty ∧ ∀ a ∈ T, ∀ b ∈ T, a ≤ b ∨ b ≤ a) := fun h => H h.2
-      have h₂ : ¬ ((insert S.left T).Nonempty ∧ ∀ a ∈ insert S.left T,
-          ∀ b ∈ insert S.left T, a ≤ b ∨ b ≤ a) := fun h => H (hc.mp h.2)
+      have h₂ : ¬ ((insert m T).Nonempty ∧ ∀ a ∈ insert m T,
+          ∀ b ∈ insert m T, a ≤ b ∨ b ≤ a) := fun h => H (hc.mp h.2)
       simp only [w]
       rw [ite_eq_right h₁, ite_eq_right h₂, add_zero]
   rw [Finset.sum_eq_single ∅]
   · simp [w]
   · exact heq
   · simp
+
+private theorem euler_segment [Finite P] (S : Segment P) : orderEuler S.spread.set = 1 :=
+  euler_min _ S.left ⟨le_rfl, S.le⟩ fun _ hp => hp.1
 
 /-- Theorem 4.4, p. 20. The signed-barcode count of a spread is the Euler characteristic of its order complex. -/
 theorem theorem4_4 {Q : Type} [Lattice Q] [Finite Q] (I : Spread Q) :
@@ -1082,10 +1444,68 @@ theorem theorem4_4 {Q : Type} [Lattice Q] [Finite Q] (I : Spread Q) :
   rw [← congrFun hN, hNF, ← hE]
   exact ha I
 
+private theorem hook_connected (H : Hook P) : ConnectedSupport H.support := by
+  refine ⟨⟨H.birth, H.birth_mem⟩, ?_⟩
+  intro a b
+  let o : H.support := ⟨H.birth, H.birth_mem⟩
+  have h : Relation.ReflTransGen (fun x y : H.support => x.val ≤ y.val ∨ y.val ≤ x.val) a o :=
+    Relation.ReflTransGen.single (Or.inr a.property.1)
+  exact h.tail (Or.inl b.property.1)
+
+private theorem hook_finer_segment [Finite P] :
+    (dimHomInvariant (hookBasis (P := P) k)).Finer
+      (spreadRankInvariant Segment.spread) := by
+  intro X Y h
+  funext S
+  let a := S.left
+  let A := toAmbient X
+  let B := toAmbient Y
+  have hhom (H : Hook P) : dimHom (H.convexSupport.module k) A =
+      dimHom (H.convexSupport.module k) B := by
+    have hv := dimHom_additive (hookBasis (P := P) k)
+    exact (hv.choose_spec X H).symm.trans ((congrFun h H).trans (hv.choose_spec Y H))
+  let T : Hook P := ⟨a, ⊤, WithTop.coe_lt_top _⟩
+  have hd := hhom T
+  rw [dimHom_hook_top T A rfl, dimHom_hook_top T B rfl] at hd
+  change (Module.finrank k (A.obj a) : ℤ) = (Module.finrank k (B.obj a) : ℤ) at hd
+  have hr : rankAt A S.le = rankAt B S.le := by
+    by_cases e : S.left = S.right
+    · have hz (N : PMod P k) : rankAt N S.le = (Module.finrank k (N.obj S.left) : ℤ) := by
+        obtain ⟨p, q, hpq⟩ := S
+        change p = q at e
+        subst q
+        unfold rankAt
+        rw [show homOfLE hpq = 𝟙 p from rfl, N.map_id, ModuleCat.hom_id,
+          LinearMap.range_id, finrank_top]
+      rw [hz A, hz B]
+      exact hd
+    · let H : Hook P := ⟨S.left, S.right, WithTop.coe_lt_coe.mpr (lt_of_le_of_ne S.le e)⟩
+      let : Module.Finite k (A.obj H.birth) := (X.obj a).property
+      let : Module.Finite k (B.obj H.birth) := (Y.obj a).property
+      have hh := hhom H
+      rw [dimHom_hook_coe H A rfl, dimHom_hook_coe H B rfl] at hh
+      change (Module.finrank k (A.obj a) : ℤ) - rankAt A S.le =
+        (Module.finrank k (B.obj a) : ℤ) - rankAt B S.le at hh
+      omega
+  have hv := (spreadRank_additive (k := k) (Segment.spread (P := P))).choose_spec
+  exact (hv X S).trans ((spreadRank_segment _ _).trans
+    (hr.trans ((spreadRank_segment _ _).symm.trans (hv Y S).symm)))
+
 /-- Corollary 4.5, p. 20. The signed-barcode and hook counts on a finite lattice agree. -/
 theorem corollary4_5 {Q : Type} [Lattice Q] [Finite Q] (M : FinRepCat Q k) :
     countSignedBarcode M = countHookDecomposition M := by
-  sorry
+  let α := dimHomInvariant (hookBasis (P := Q) k)
+  obtain ⟨N, hN, hf, _⟩ := signed_barcode_spec (P := Q) (k := k)
+  have hF : α.Finer N := fun {_ _} h => hf (hook_finer_segment h)
+  have hw (H : Hook Q) : N.value (hookBasis k H) = 1 := by
+    rw [hN]
+    let I : Spread Q := ⟨H.convexSupport, hook_connected H⟩
+    exact (theorem4_4 (k := k) I).trans (euler_min _ H.birth H.birth_mem fun _ hp => hp.1)
+  change countSignedBarcode M = basisCount α (hookBasis k) hook_isBasis M
+  rw [← congrFun hN M, corollary3_11 α N _ hook_isBasis hF]
+  have he : N.value ∘ hookBasis k = fun _ : Hook Q => 1 := funext hw
+  rw [he]
+  rfl
 
 /-- Corollary 4.7, p. 21. Euler weights give the signed-barcode count for every basis of spreads that refines it. -/
 theorem corollary4_7 {Q A I : Type} [Lattice Q] [Finite Q] [AddCommGroup A]
@@ -1229,6 +1649,18 @@ theorem corollary4_8 {A I : Type} [AddCommGroup A] (W : GridWindow)
   rw [← hh, ← corollary3_11 α E _ h hf']
   exact funext he
 
+private theorem count_curve_decomposition (M : Rep2 k) (hM : FiniteRep M)
+    (D : CurveDecomposition M) : count2 M hM = (Nat.card D.Index : ℤ) := by
+  let : Finite D.Index := (curveDecomposition_finite hM D).1
+  let : Fintype D.Index := Fintype.ofFinite _
+  let F (i : D.Index) := (D.curve i).module k
+  let b : Fin (Fintype.card D.Index) ≃ D.Index := (Fintype.equivFin _).symm
+  let E : IndecomposableDecomposition M := ⟨D.Index, F, fun i => curve_indecomposable _, ⟨D.iso⟩⟩
+  obtain ⟨m, _, he, _, hm⟩ := (corollaryC M hM).2.2.2
+  have hd : SpreadDecomposition M :=
+    ⟨_, fun i => (D.curve (b i)).toSpread, ⟨D.iso ≪≫ (Sigma.reindex b F).symm⟩⟩
+  exact (hm.mpr hd).trans (congrArg (fun n : ℕ => (n : ℤ)) (he E).2.symm)
+
 /-- Theorem A, pp. 5 and 21. All listed counts agree, for each of the three compression modes. -/
 theorem theoremA (W : GridWindow) (M : WindowRep W k) :
     let N := zeroExtension W M
@@ -1237,6 +1669,44 @@ theorem theoremA (W : GridWindow) (M : WindowRep W k) :
     count2 N h = countHookDecomposition M ∧ count2 N h = countIntervalEuler M ∧
     (∀ kind, count2 N h = countIntervalReplacement W kind M) ∧
     count2 N h = countBirth N h ∧ count2 N h = countDeath N h := by
-  sorry
+  dsimp only
+  let N := zeroExtension W M
+  let h := zeroExtension_finite W M
+  obtain ⟨E, he, hf, hw⟩ := window_count_spec (k := k) W
+  let β := spreadRankInvariant (k := k) (Segment.spread (P := W.grades))
+  let γ := spreadRankInvariant (k := k) (fun S : Spread W.grades => S)
+  let K (H : Hook W.grades) : Spread W.grades := ⟨H.convexSupport, hook_connected H⟩
+  have hseg : γ.Finer β := by
+    intro X Y hXY
+    funext S
+    have hv (Z : WindowRep W k) : β.value Z S = γ.value Z S.spread :=
+      ((spreadRank_additive (k := k) Segment.spread).choose_spec Z S).trans
+        ((spreadRank_additive (k := k) (fun I : Spread W.grades => I)).choose_spec Z S.spread).symm
+    exact (hv X).trans ((congrFun hXY S.spread).trans (hv Y).symm)
+  have hspreadHom : (dimHomInvariant (spreadBasis (P := W.grades) k)).Finer β := by
+    apply fun {_ _} hXY => hook_finer_segment ?_
+    funext H
+    let H' := K H
+    have hv (Z : WindowRep W k) : (dimHomInvariant (hookBasis k)).value Z H =
+        (dimHomInvariant (spreadBasis k)).value Z H' :=
+      ((dimHom_additive (hookBasis k)).choose_spec Z H).trans
+        ((dimHom_additive (spreadBasis k)).choose_spec Z H').symm
+    exact (hv _).trans ((congrFun hXY H').trans (hv _).symm)
+  have hc {I : Type} (α : AdditiveInvariant (WindowRep W k) (I → ℤ))
+      (S : I → Spread W.grades) (hb : α.IsBasis fun i => spreadBasis k (S i))
+      (hF : α.Finer β) : count2 N h = basisCount α (fun i => spreadBasis k (S i)) hb M := by
+    refine (congrFun (corollary4_8 W α S hb (fun X Y hXY => ?_)) M).symm
+    exact (he X).symm.trans ((hf (hF hXY)).trans (he Y))
+  have hs : count2 N h = countSignedBarcode M :=
+    hc β Segment.spread (proposition3_13 _ segment_spread_injective) (by intro _ _ ht; exact ht)
+  refine ⟨hc γ id (proposition3_13 _ fun _ _ ht => ht) hseg, hs,
+    hc _ K hook_isBasis hook_finer_segment, hc _ id hom_bases.2 hspreadHom, ?_, ?_, ?_⟩
+  · intro kind
+    exact hc _ id (proposition3_18 (k := k) W kind).choose_spec.2.1
+      (proposition3_18 (k := k) W kind).choose_spec.2.2
+  · exact (lemma4_2 N h).1.trans (count_curve_decomposition _ _
+      (corollary3_5 N h.1).1.1.choose)
+  · exact (lemma4_2 N h).2.trans (count_curve_decomposition _ _
+      (corollary3_5 N h.1).2.1.choose)
 
 end P2505_13412
