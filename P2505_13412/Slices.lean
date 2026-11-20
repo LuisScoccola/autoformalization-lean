@@ -1848,10 +1848,560 @@ theorem lemmaB_5 {P : Type} [PartialOrder P] (I : Spread P) {M : PMod P k}
       ((congrArg (fun w => ((f.app p).hom w).val) h).trans (hi_coe j p y))), hsur⟩
   · exact Or.inl ⟨not_not.mp hp, fun j => hzero p j (fun ⟨hq, _⟩ => hp hq)⟩
 
+private theorem nonzero_factors {M : Rep2 k} {p q r : Grade2}
+    (hpq : p ≤ q) (hqr : q ≤ r) (h : M.map (homOfLE (hpq.trans hqr)) ≠ 0) :
+    M.map (homOfLE hpq) ≠ 0 ∧ M.map (homOfLE hqr) ≠ 0 := by
+  rw [← homOfLE_comp hpq hqr, M.map_comp] at h
+  exact ⟨fun hz => h (by rw [hz, zero_comp]), fun hz => h (by rw [hz, comp_zero])⟩
+
+private theorem axis_component_of_nonzero {M : Rep2 k} {p q : Grade2}
+    (hpq : p ≤ q) (h : M.map (homOfLE hpq) ≠ 0) :
+    Relation.EqvGen (fun a b => ∃ h : a ≤ b,
+      (a.1 = b.1 ∨ a.2 = b.2) ∧ M.map (homOfLE h) ≠ 0) p q := by
+  let r : Grade2 := (q.1, p.2)
+  have hpr : p ≤ r := ⟨hpq.1, le_rfl⟩
+  have hrq : r ≤ q := ⟨le_rfl, hpq.2⟩
+  obtain ⟨h₁, h₂⟩ := nonzero_factors hpr hrq h
+  exact (Relation.EqvGen.rel _ _ ⟨hpr, Or.inr rfl, h₁⟩).trans _ _ _
+    (Relation.EqvGen.rel _ _ ⟨hrq, Or.inl rfl, h₂⟩)
+
+private theorem axis_connected_of_indecomposable (M : Rep2 k) (hi : Indecomposable M)
+    {p q : Grade2} (hp : p ∈ repSupport M) (hq : q ∈ repSupport M) :
+    Relation.EqvGen (fun a b => ∃ h : a ≤ b,
+      (a.1 = b.1 ∨ a.2 = b.2) ∧ M.map (homOfLE h) ≠ 0) p q := by
+  let R (a b : Grade2) := ∃ h : a ≤ b, (a.1 = b.1 ∨ a.2 = b.2) ∧ M.map (homOfLE h) ≠ 0
+  let U (a : Grade2) := Relation.EqvGen R p a
+  let e : M ⟶ M :=
+    { app := fun a => if U a then 𝟙 _ else 0
+      naturality := fun a b f => by
+        by_cases h : M.map f = 0
+        · rw [h, zero_comp, comp_zero]
+        · have hab := axis_component_of_nonzero (leOfHom f)
+            (show M.map (homOfLE (leOfHom f)) ≠ 0 from h)
+          have hu : U a ↔ U b :=
+            ⟨fun ha => Relation.EqvGen.trans _ _ _ ha hab,
+             fun hb => Relation.EqvGen.trans _ _ _ hb (Relation.EqvGen.symm _ _ hab)⟩
+          by_cases ha : U a
+          · simp only [ite_eq_left ha, ite_eq_left (hu.mp ha), Category.id_comp, Category.comp_id]
+          · simp only [ite_eq_right ha, ite_eq_right (mt hu.mpr ha), zero_comp, comp_zero] }
+  have he : e ≫ e = e := by
+    apply NatTrans.ext
+    funext a
+    change (if U a then 𝟙 (M.obj a) else 0) ≫ (if U a then 𝟙 (M.obj a) else 0) =
+      (if U a then 𝟙 (M.obj a) else 0)
+    by_cases ha : U a <;> simp [ha]
+  let i := kernel.ι (𝟙 M - e)
+  have h₀ : e ≫ (𝟙 M - e) = 0 := by rw [Preadditive.comp_sub, Category.comp_id, he, sub_self]
+  let f := kernel.lift (𝟙 M - e) e h₀
+  have hf : f ≫ i = e := kernel.lift_ι _ _ _
+  have hi₀ : i ≫ e = i := by
+    have h := kernel.condition (𝟙 M - e)
+    change i ≫ _ = 0 at h
+    rw [Preadditive.comp_sub, Category.comp_id, sub_eq_zero] at h
+    exact h.symm
+  have hfi : i ≫ f = 𝟙 _ := by
+    apply (cancel_mono i).mp
+    rw [Category.assoc, hf, Category.id_comp, hi₀]
+  have hk : ¬ IsZero (kernel (𝟙 M - e)) := by
+    intro hz
+    have hf₀ : f = 0 := hz.eq_of_tgt _ _
+    have he₀ : e = 0 := by rw [← hf, hf₀, zero_comp]
+    apply hp
+    apply (IsZero.iff_id_eq_zero _).mpr
+    have h := congrArg (fun g : M ⟶ M => g.app p) he₀
+    simpa [e, show U p from Relation.EqvGen.refl _] using h
+  letI : IsIso i := indecomposable_split_mono hi hk i f hfi
+  have hid : e = 𝟙 M := (cancel_epi i).mp (by simpa only [Category.comp_id] using hi₀)
+  by_contra hq'
+  apply hq
+  apply (IsZero.iff_id_eq_zero _).mpr
+  have h := congrArg (fun g : M ⟶ M => g.app q) hid.symm
+  simpa [e, show ¬ U q from hq'] using h
+
+private theorem thin_finrank_one (M : Rep2 k) (hM : PFD M)
+    (ht : ∀ p, Module.finrank k (M.obj p) ≤ 1) {p : Grade2} (hp : p ∈ repSupport M) :
+    Module.finrank k (M.obj p) = 1 := by
+  letI := hM p
+  apply le_antisymm (ht p)
+  have hn : Module.finrank k (M.obj p) ≠ 0 := fun hz =>
+    hp (ModuleCat.isZero_iff_subsingleton.mpr ((Module.finrank_eq_zero_iff_of_free k _).mp hz))
+  omega
+
+private theorem thin_map_bijective (M : Rep2 k) (hM : PFD M)
+    (ht : ∀ p, Module.finrank k (M.obj p) ≤ 1) {p q : Grade2} (f : p ⟶ q)
+    (h : M.map f ≠ 0) : Function.Bijective (M.map f).hom := by
+  letI := hM p
+  letI := hM q
+  have hp : p ∈ repSupport M := fun hz => h (hz.eq_of_src _ _)
+  have hq : q ∈ repSupport M := fun hz => h (hz.eq_of_tgt _ _)
+  have h₁ := thin_finrank_one M hM ht hp
+  have h₂ := thin_finrank_one M hM ht hq
+  have hs := surjective_of_ne_zero_of_finrank_eq_one h₂
+    (f := (M.map f).hom) (fun hz => h (ModuleCat.hom_ext hz))
+  exact ⟨(LinearMap.injective_iff_surjective_of_finrank_eq_finrank (h₁.trans h₂.symm)).mpr hs, hs⟩
+
+private theorem thin_comp_nonzero (M : Rep2 k) (hM : PFD M)
+    (ht : ∀ p, Module.finrank k (M.obj p) ≤ 1) {p q r : Grade2}
+    (hpq : p ≤ q) (hqr : q ≤ r) (h₁ : M.map (homOfLE hpq) ≠ 0)
+    (h₂ : M.map (homOfLE hqr) ≠ 0) : M.map (homOfLE (hpq.trans hqr)) ≠ 0 := by
+  intro hz
+  apply h₂
+  apply ModuleCat.hom_ext
+  apply LinearMap.ext
+  intro z
+  obtain ⟨x, rfl⟩ := (thin_map_bijective M hM ht (homOfLE hpq) h₁).2 z
+  rw [← linear_map_trans M hpq hqr, hz]
+  rfl
+
+private theorem grid_square_zero (M : Rep2 k) (hM : PFD M)
+    (ht : ∀ p, Module.finrank k (M.obj p) ≤ 1) (x y : ℤ) :
+    let H (i j : ℤ) := M.map (homOfLE (show (i, j) ≤ (i + 1, j) from
+      ⟨le_add_of_nonneg_right zero_le_one, le_rfl⟩)) = 0
+    let V (i j : ℤ) := M.map (homOfLE (show (i, j) ≤ (i, j + 1) from
+      ⟨le_rfl, le_add_of_nonneg_right zero_le_one⟩)) = 0
+    (H x y ∨ V (x + 1) y) ↔ (V x y ∨ H x (y + 1)) := by
+  let a : Grade2 := (x, y)
+  let b : Grade2 := (x + 1, y)
+  let c : Grade2 := (x, y + 1)
+  let d : Grade2 := (x + 1, y + 1)
+  have hab : a ≤ b := ⟨le_add_of_nonneg_right zero_le_one, le_rfl⟩
+  have hbd : b ≤ d := ⟨le_rfl, le_add_of_nonneg_right zero_le_one⟩
+  have hac : a ≤ c := ⟨le_rfl, le_add_of_nonneg_right zero_le_one⟩
+  have hcd : c ≤ d := ⟨le_add_of_nonneg_right zero_le_one, le_rfl⟩
+  apply not_iff_not.mp
+  simp only [not_or]
+  exact ⟨fun ⟨h₁, h₂⟩ => nonzero_factors hac hcd (thin_comp_nonzero M hM ht hab hbd h₁ h₂),
+    fun ⟨h₁, h₂⟩ => nonzero_factors hab hbd (thin_comp_nonzero M hM ht hac hcd h₁ h₂)⟩
+
+private theorem grid_cut_step_up (H V : ℤ → ℤ → Prop) (L y : ℤ)
+    (hsq : ∀ x, (H x y ∨ V (x + 1) y) ↔ (V x y ∨ H x (y + 1)))
+    (hL : ∀ x ≤ L, H x (y + 1)) (x : ℤ) :
+    (H x y ∨ V (x + 1) y) →
+      ∃ a ≤ x, H a (y + 1) ∧ ∀ t, a < t → t ≤ x → V t y := by
+  induction x using Int.inductionOn' (b := L) with
+  | zero => exact fun _ => ⟨L, le_rfl, hL L le_rfl, fun _ h₁ h₂ => (h₁.not_ge h₂).elim⟩
+  | succ x _ ih =>
+    intro h
+    rcases (hsq (x + 1)).mp h with hv | hh
+    · obtain ⟨a, ha, hh, hz⟩ := ih (Or.inr hv)
+      refine ⟨a, by omega, hh, fun t hat htx => ?_⟩
+      by_cases he : t = x + 1
+      · subst t
+        exact hv
+      · exact hz t hat (by omega)
+    · exact ⟨x + 1, le_rfl, hh, fun _ h₁ h₂ => (h₁.not_ge h₂).elim⟩
+  | pred x hx _ =>
+    exact fun _ => ⟨x - 1, le_rfl, hL (x - 1) (by omega), fun _ h₁ h₂ => (h₁.not_ge h₂).elim⟩
+
+private theorem grid_cut_step_down (H V : ℤ → ℤ → Prop) (R y : ℤ)
+    (hsq : ∀ x, (H x y ∨ V (x + 1) y) ↔ (V x y ∨ H x (y + 1)))
+    (hR : ∀ x, R ≤ x → H x y) (x : ℤ) :
+    (V x y ∨ H x (y + 1)) →
+      ∃ a, x ≤ a ∧ H a y ∧ ∀ t, x < t → t ≤ a → V t y := by
+  induction x using Int.inductionOn' (b := R) with
+  | zero => exact fun _ => ⟨R, le_rfl, hR R le_rfl, fun _ h₁ h₂ => (h₁.not_ge h₂).elim⟩
+  | succ x hx _ =>
+    exact fun _ => ⟨x + 1, le_rfl, hR (x + 1) (by omega), fun _ h₁ h₂ => (h₁.not_ge h₂).elim⟩
+  | pred x _ ih =>
+    intro h
+    rcases (hsq (x - 1)).mpr h with hh | hv
+    · exact ⟨x - 1, le_rfl, hh, fun _ h₁ h₂ => (h₁.not_ge h₂).elim⟩
+    · rw [sub_add_cancel] at hv
+      obtain ⟨a, ha, hh, hz⟩ := ih (Or.inl hv)
+      refine ⟨a, by omega, hh, fun t hat htx => ?_⟩
+      by_cases he : t = x
+      · subst t
+        exact hv
+      · exact hz t (by omega) htx
+
+private theorem grid_zero_cut (H V : ℤ → ℤ → Prop) (L R : ℤ)
+    (hsq : ∀ x y, (H x y ∨ V (x + 1) y) ↔ (V x y ∨ H x (y + 1)))
+    (hz : ∀ x y, x < L ∨ R < x → H x y) {x₀ y₀ : ℤ} (h₀ : H x₀ y₀) :
+    ∃ c : ℤ → ℤ, c y₀ = x₀ ∧ (∀ y, H (c y) y) ∧
+      ∀ y, c (y + 1) ≤ c y ∧ ∀ t, c (y + 1) < t → t ≤ c y → V t y := by
+  let A (y : ℤ) := {x : ℤ // H x y}
+  have hu (y : ℤ) (p : A y) :
+      ∃ a : A (y + 1), a.val ≤ p.val ∧ ∀ t, a.val < t → t ≤ p.val → V t y := by
+    obtain ⟨a, ha, hz', hv⟩ := grid_cut_step_up H V (L - 1) y (fun x => hsq x y)
+      (fun x hx => hz x _ (Or.inl (by omega))) p.val (Or.inl p.property)
+    exact ⟨⟨a, hz'⟩, ha, hv⟩
+  have hd (y : ℤ) (p : A y) :
+      ∃ a : A (y - 1), p.val ≤ a.val ∧ ∀ t, p.val < t → t ≤ a.val → V t (y - 1) := by
+    have hp : H p.val (y - 1 + 1) := by
+      rw [sub_add_cancel]
+      exact p.property
+    obtain ⟨a, ha, hz', hv⟩ := grid_cut_step_down H V (R + 1) (y - 1) (fun x => hsq x (y - 1))
+      (fun x hx => hz x _ (Or.inr (by omega))) p.val (Or.inr hp)
+    exact ⟨⟨a, hz'⟩, ha, hv⟩
+  let g (y : ℤ) : A y := y.inductionOn' y₀ ⟨x₀, h₀⟩
+    (fun j _ p => (hu j p).choose) (fun j _ p => (hd j p).choose)
+  refine ⟨fun y => (g y).val, ?_, fun y => (g y).property, ?_⟩
+  · simp [g, Int.inductionOn'_self]
+  · intro y
+    by_cases hy : y₀ ≤ y
+    · have he : g (y + 1) = (hu y (g y)).choose := Int.inductionOn'_add_one hy
+      simp only [he]
+      exact (hu y (g y)).choose_spec
+    · have hy' : y + 1 ≤ y₀ := by omega
+      have he : g ((y + 1) - 1) = (hd (y + 1) (g (y + 1))).choose := Int.inductionOn'_sub_one hy'
+      let c (j : ℤ) := (g j).val
+      have he' : c ((y + 1) - 1) = (hd (y + 1) (g (y + 1))).choose.val :=
+        congrArg Subtype.val he
+      have hspec := (hd (y + 1) (g (y + 1))).choose_spec
+      change c (y + 1) ≤ _ ∧ ∀ t, c (y + 1) < t → _ → _ at hspec
+      conv at he' => lhs; rw [add_sub_cancel_right]
+      change c (y + 1) ≤ c y ∧ ∀ t, c (y + 1) < t → t ≤ c y → V t y
+      rw [he']
+      exact ⟨hspec.1, fun t ht' ht'' => by
+        have hvt : V t (y + 1 - 1) := hspec.2 t ht' ht''
+        rwa [add_sub_cancel_right] at hvt⟩
+
+private theorem grid_comparison_induction (R : ∀ {p q : Grade2}, p ≤ q → Prop)
+    (hId : ∀ p, R (le_refl p))
+    (hComp : ∀ {p q r : Grade2} (hpq : p ≤ q) (hqr : q ≤ r),
+      R hpq → R hqr → R (hpq.trans hqr))
+    (hH : ∀ x y : ℤ, R (show (x, y) ≤ (x + 1, y) from ⟨le_add_of_nonneg_right zero_le_one, le_rfl⟩))
+    (hV : ∀ x y : ℤ, R (show (x, y) ≤ (x, y + 1) from ⟨le_rfl, le_add_of_nonneg_right zero_le_one⟩))
+    {p q : Grade2} (h : p ≤ q) : R h := by
+  have hor (x y z : ℤ) : ∀ hx : x ≤ z, R (show (x, y) ≤ (z, y) from ⟨hx, le_rfl⟩) := by
+    induction z using Int.inductionOn' (b := x) with
+    | zero => exact fun _ => hId (x, y)
+    | succ z hz ih => exact fun _ => hComp _ _ (ih hz) (hH z y)
+    | pred z hz _ => exact fun h' => False.elim (by omega)
+  have ver (x y z : ℤ) : ∀ hy : y ≤ z, R (show (x, y) ≤ (x, z) from ⟨le_rfl, hy⟩) := by
+    induction z using Int.inductionOn' (b := y) with
+    | zero => exact fun _ => hId (x, y)
+    | succ z hz ih => exact fun _ => hComp _ _ (ih hz) (hV x z)
+    | pred z hz _ => exact fun h' => False.elim (by omega)
+  exact hComp _ _ (hor p.1 p.2 q.1 h.1) (ver q.1 p.2 q.2 h.2)
+
+private theorem grid_horizontal_cut_separates (M : Rep2 k) (hM : FiniteRep M)
+    (ht : ∀ p, Module.finrank k (M.obj p) ≤ 1) {x y : ℤ}
+    (hz : M.map (homOfLE (show (x, y) ≤ (x + 1, y) from ⟨le_add_of_nonneg_right zero_le_one, le_rfl⟩)) = 0)
+    {p q : Grade2} (hp : p ≤ (x, y)) (hq : (x + 1, y) ≤ q) :
+    ¬ Relation.EqvGen (fun a b => ∃ h : a ≤ b,
+      (a.1 = b.1 ∨ a.2 = b.2) ∧ M.map (homOfLE h) ≠ 0) p q := by
+  let H (i j : ℤ) := M.map (homOfLE (show (i, j) ≤ (i + 1, j) from
+    ⟨le_add_of_nonneg_right zero_le_one, le_rfl⟩)) = 0
+  let V (i j : ℤ) := M.map (homOfLE (show (i, j) ≤ (i, j + 1) from
+    ⟨le_rfl, le_add_of_nonneg_right zero_le_one⟩)) = 0
+  have hfin : (Prod.fst '' repSupport M).Finite := hM.2.image _
+  obtain ⟨L, hL⟩ := hfin.bddBelow
+  obtain ⟨R, hR⟩ := hfin.bddAbove
+  have hfar (i j : ℤ) (hi : i < L ∨ R < i) : H i j := by
+    have hz' : IsZero (M.obj (i, j)) := by
+      by_contra hn
+      have hm : i ∈ Prod.fst '' repSupport M := ⟨(i, j), hn, rfl⟩
+      exact hi.elim (fun h => h.not_ge (hL hm)) (fun h => h.not_ge (hR hm))
+    exact hz'.eq_of_src _ _
+  obtain ⟨c, hc, hh, hv⟩ := grid_zero_cut H V L R (grid_square_zero M hM.1 ht) hfar (show H x y from hz)
+  let U (v : Grade2) := v.1 ≤ c v.2
+  have hmap {a b : Grade2} (h : a ≤ b) (hn : M.map (homOfLE h) ≠ 0) : U a ↔ U b := by
+    refine grid_comparison_induction (fun {a b} h => M.map (homOfLE h) ≠ 0 → (U a ↔ U b))
+      (fun _ _ => Iff.rfl) (fun ha hb ih₁ ih₂ hab => ?_) (fun i j h₁ => ?_)
+      (fun i j h₁ => ?_) h hn
+    · obtain ⟨h₁, h₂⟩ := nonzero_factors ha hb hab
+      exact (ih₁ h₁).trans (ih₂ h₂)
+    · change ¬ H i j at h₁
+      change i ≤ c j ↔ i + 1 ≤ c j
+      have he : i ≠ c j := fun he => by
+        subst i
+        exact h₁ (hh j)
+      omega
+    · change ¬ V i j at h₁
+      change i ≤ c j ↔ i ≤ c (j + 1)
+      exact ⟨fun hi => le_of_not_gt (fun hi' => h₁ ((hv j).2 i hi' hi)),
+        fun hi => hi.trans (hv j).1⟩
+  have hside {a b : Grade2} (h : Relation.EqvGen (fun a b => ∃ h : a ≤ b,
+      (a.1 = b.1 ∨ a.2 = b.2) ∧ M.map (homOfLE h) ≠ 0) a b) : U a ↔ U b := by
+    induction h with
+    | rel _ _ hab => exact hmap hab.choose hab.choose_spec.2
+    | refl => exact Iff.rfl
+    | symm _ _ _ ih => exact ih.symm
+    | trans _ _ _ _ _ ih₁ ih₂ => exact ih₁.trans ih₂
+  have hanti := antitone_int_of_succ_le (fun j => (hv j).1)
+  have hp' : U p := calc
+    p.1 ≤ x := hp.1
+    _ = c y := hc.symm
+    _ ≤ c p.2 := hanti hp.2
+  have hq' : ¬ U q := not_le.mpr (calc
+    c q.2 ≤ c y := hanti hq.2
+    _ = x := hc
+    _ < x + 1 := by omega
+    _ ≤ q.1 := hq.1)
+  exact fun h => hq' ((hside h).mp hp')
+
+private theorem grid_vertical_cut_separates (M : Rep2 k) (hM : FiniteRep M)
+    (ht : ∀ p, Module.finrank k (M.obj p) ≤ 1) {x y : ℤ}
+    (hz : M.map (homOfLE (show (x, y) ≤ (x, y + 1) from ⟨le_rfl, le_add_of_nonneg_right zero_le_one⟩)) = 0)
+    {p q : Grade2} (hp : p ≤ (x, y)) (hq : (x, y + 1) ≤ q) :
+    ¬ Relation.EqvGen (fun a b => ∃ h : a ≤ b,
+      (a.1 = b.1 ∨ a.2 = b.2) ∧ M.map (homOfLE h) ≠ 0) p q := by
+  let gridSwap : Grade2 →o Grade2 := ⟨Prod.swap, fun _ _ h => ⟨h.2, h.1⟩⟩
+  let N := pullbackRep gridSwap M
+  have hs : Function.Injective gridSwap := by
+    intro a b h
+    change Prod.swap a = Prod.swap b at h
+    exact Prod.ext (congrArg Prod.snd h) (congrArg Prod.fst h)
+  have hN : FiniteRep N := ⟨fun r => hM.1 (gridSwap r), hM.2.preimage hs.injOn⟩
+  have hsep := grid_horizontal_cut_separates N hN (fun r => ht (gridSwap r))
+    (x := y) (y := x) hz (gridSwap.monotone hp) (gridSwap.monotone hq)
+  have lift {a b : Grade2} (h : Relation.EqvGen (fun i j => ∃ h : i ≤ j,
+      (i.1 = j.1 ∨ i.2 = j.2) ∧ M.map (homOfLE h) ≠ 0) a b) :
+      Relation.EqvGen (fun i j => ∃ h : i ≤ j,
+        (i.1 = j.1 ∨ i.2 = j.2) ∧ N.map (homOfLE h) ≠ 0) (gridSwap a) (gridSwap b) := by
+    induction h with
+    | rel a b h =>
+      obtain ⟨hab, he, hn⟩ := h
+      exact .rel _ _ ⟨gridSwap.monotone hab, he.symm, hn⟩
+    | refl a => exact .refl _
+    | symm _ _ _ ih => exact .symm _ _ ih
+    | trans _ _ _ _ _ ih₁ ih₂ => exact .trans _ _ _ ih₁ ih₂
+  exact fun h => hsep (lift h)
+
+private theorem thin_connected_comparison (M : Rep2 k) (hM : FiniteRep M)
+    (ht : ∀ p, Module.finrank k (M.obj p) ≤ 1) {p q : Grade2}
+    (hp : p ∈ repSupport M) (hpq : p ≤ q) (h : Relation.EqvGen (fun a b => ∃ h : a ≤ b,
+      (a.1 = b.1 ∨ a.2 = b.2) ∧ M.map (homOfLE h) ≠ 0) p q) :
+    M.map (homOfLE hpq) ≠ 0 := by
+  have H := grid_comparison_induction
+    (fun {a b} hab => p ≤ a → b ≤ q → a = b ∨ M.map (homOfLE hab) ≠ 0)
+    (fun _ _ _ => Or.inl rfl) (fun hab hbc ih₁ ih₂ hpa hcq => ?_)
+    (fun x y hp' hq' => Or.inr (fun hz => grid_horizontal_cut_separates M hM ht hz hp' hq' h))
+    (fun x y hp' hq' => Or.inr (fun hz => grid_vertical_cut_separates M hM ht hz hp' hq' h)) hpq
+  · rcases H le_rfl le_rfl with he | hn
+    · subst q
+      change M.map hpq.hom ≠ 0
+      rw [homOfLE_refl, M.map_id]
+      exact fun hz => hp ((IsZero.iff_id_eq_zero _).mpr hz)
+    · exact hn
+  · rcases ih₁ hpa (hbc.trans hcq) with rfl | h₁
+    · exact ih₂ hpa hcq
+    · rcases ih₂ (hpa.trans hab) hcq with rfl | h₂
+      · exact Or.inr h₁
+      · exact Or.inr (thin_comp_nonzero M hM.1 ht hab hbc h₁ h₂)
+
+private theorem axis_supported_connected (M : Rep2 k) (hi : Indecomposable M) :
+    ConnectedSupport (repSupport M) := by
+  have hn : (repSupport M).Nonempty := by
+    by_contra h
+    exact hi.1 (Functor.isZero M fun p => Classical.byContradiction fun hp => h ⟨p, hp⟩)
+  obtain ⟨p, hp⟩ := hn
+  refine ⟨⟨p, hp⟩, fun a b => ?_⟩
+  let f (r : Grade2) : repSupport M := if hr : r ∈ repSupport M then ⟨r, hr⟩ else ⟨p, hp⟩
+  let R (u v : repSupport M) := (u : Grade2) ≤ v ∨ (v : Grade2) ≤ u
+  letI : Std.Symm R := ⟨fun _ _ h => h.symm⟩
+  have lift {r s : Grade2} (h : Relation.EqvGen (fun a b => ∃ h : a ≤ b,
+      (a.1 = b.1 ∨ a.2 = b.2) ∧ M.map (homOfLE h) ≠ 0) r s) :
+      Relation.EqvGen R (f r) (f s) := by
+    induction h with
+    | rel r s h =>
+      obtain ⟨hrs, _, hn⟩ := h
+      have hr : r ∈ repSupport M := fun hz => hn (hz.eq_of_src _ _)
+      have hs : s ∈ repSupport M := fun hz => hn (hz.eq_of_tgt _ _)
+      exact .rel _ _ (Or.inl (by simpa [f, hr, hs] using hrs))
+    | refl => exact .refl _
+    | symm _ _ _ ih => exact .symm _ _ ih
+    | trans _ _ _ _ _ ih₁ ih₂ => exact .trans _ _ _ ih₁ ih₂
+  have h := lift (axis_connected_of_indecomposable M hi a.property b.property)
+  rw [Relation.EqvGen.eqvGen_eq_reflTransGen] at h
+  simpa [f, a.property, b.property, R] using h
+
+private theorem row_basis_at (M : Rep2 k) (hM : FiniteRep M)
+    (ht : ∀ p, Module.finrank k (M.obj p) ≤ 1)
+    (hmap : ∀ {p q : Grade2}, p ∈ repSupport M → q ∈ repSupport M →
+      ∀ h : p ≤ q, M.map (homOfLE h) ≠ 0)
+    {x y : ℤ} (hx : (x, y) ∈ repSupport M) {v : M.obj (x, y)} (hv : v ≠ 0) :
+    ∃ r : ∀ z : ℤ, M.obj (z, y),
+      (∀ z, (z, y) ∈ repSupport M → r z ≠ 0) ∧
+      (∀ a b (h : a ≤ b), (a, y) ∈ repSupport M → (b, y) ∈ repSupport M →
+        (M.map (homOfLE (show (a, y) ≤ (b, y) from ⟨h, le_rfl⟩))).hom (r a) = r b) ∧ r x = v := by
+  obtain ⟨L, hL⟩ := (hM.2.image Prod.fst).bddBelow
+  obtain ⟨l, hl, hmin⟩ := Int.exists_least_of_bdd
+    (P := fun z => (z, y) ∈ repSupport M) ⟨L, fun z hz => hL ⟨(z, y), hz, rfl⟩⟩ ⟨x, hx⟩
+  have hlx : (l, y) ≤ (x, y) := ⟨hmin x hx, le_rfl⟩
+  obtain ⟨w, hw⟩ := (thin_map_bijective M hM.1 ht (homOfLE hlx) (hmap hl hx hlx)).2 v
+  have hw' : w ≠ 0 := fun he => hv (by rw [← hw, he, map_zero])
+  let r (z : ℤ) : M.obj (z, y) := if hz : l ≤ z then
+    (M.map (homOfLE (show (l, y) ≤ (z, y) from ⟨hz, le_rfl⟩))).hom w else 0
+  refine ⟨r, ?_, ?_, ?_⟩
+  · intro z hz
+    have hlz : (l, y) ≤ (z, y) := ⟨hmin z hz, le_rfl⟩
+    have hj := (thin_map_bijective M hM.1 ht (homOfLE hlz) (hmap hl hz hlz)).1
+    rw [show r z = (M.map (homOfLE hlz)).hom w from dif_pos hlz.1]
+    exact fun he => hw' (hj (he.trans (map_zero _).symm))
+  · intro a b hab ha hb
+    have hla : (l, y) ≤ (a, y) := ⟨hmin a ha, le_rfl⟩
+    have hlb : (l, y) ≤ (b, y) := ⟨hmin b hb, le_rfl⟩
+    rw [show r a = (M.map (homOfLE hla)).hom w from dif_pos hla.1,
+      show r b = (M.map (homOfLE hlb)).hom w from dif_pos hlb.1, ← linear_map_trans]
+  · exact (dif_pos hlx.1).trans hw
+
+private theorem row_basis_overlap (M : Rep2 k) (hM : PFD M)
+    (ht : ∀ p, Module.finrank k (M.obj p) ≤ 1)
+    (hmap : ∀ {p q : Grade2}, p ∈ repSupport M → q ∈ repSupport M →
+      ∀ h : p ≤ q, M.map (homOfLE h) ≠ 0)
+    {y : ℤ} (u : ∀ x : ℤ, M.obj (x, y)) (v : ∀ x : ℤ, M.obj (x, y + 1))
+    (hu : ∀ a b (h : a ≤ b), (a, y) ∈ repSupport M → (b, y) ∈ repSupport M →
+      (M.map (homOfLE (show (a, y) ≤ (b, y) from ⟨h, le_rfl⟩))).hom (u a) = u b)
+    (hv : ∀ a b (h : a ≤ b), (a, y + 1) ∈ repSupport M → (b, y + 1) ∈ repSupport M →
+      (M.map (homOfLE (show (a, y + 1) ≤ (b, y + 1) from ⟨h, le_rfl⟩))).hom (v a) = v b)
+    {a b : ℤ} (ha₁ : (a, y) ∈ repSupport M) (ha₂ : (a, y + 1) ∈ repSupport M)
+    (hb₁ : (b, y) ∈ repSupport M) (hb₂ : (b, y + 1) ∈ repSupport M) :
+    let V (x : ℤ) := M.map (homOfLE (show (x, y) ≤ (x, y + 1) from
+      ⟨le_rfl, le_add_of_nonneg_right zero_le_one⟩))
+    (V a).hom (u a) = v a ↔ (V b).hom (u b) = v b := by
+  intro V
+  have forward (a b : ℤ) (hab : a ≤ b)
+      (ha₁ : (a, y) ∈ repSupport M) (ha₂ : (a, y + 1) ∈ repSupport M)
+      (hb₁ : (b, y) ∈ repSupport M) (hb₂ : (b, y + 1) ∈ repSupport M) :
+      (V a).hom (u a) = v a ↔ (V b).hom (u b) = v b := by
+    have h₁ : (a, y) ≤ (b, y) := ⟨hab, le_rfl⟩
+    have h₂ : (b, y) ≤ (b, y + 1) := ⟨le_rfl, le_add_of_nonneg_right zero_le_one⟩
+    have h₃ : (a, y) ≤ (a, y + 1) := ⟨le_rfl, le_add_of_nonneg_right zero_le_one⟩
+    have h₄ : (a, y + 1) ≤ (b, y + 1) := ⟨hab, le_rfl⟩
+    have hj := (thin_map_bijective M hM ht (homOfLE h₄) (hmap ha₂ hb₂ h₄)).1
+    have he : (M.map (homOfLE h₄)).hom ((V a).hom (u a)) = (V b).hom (u b) := by
+      change (M.map (homOfLE h₄)).hom ((M.map (homOfLE h₃)).hom (u a)) =
+        (M.map (homOfLE h₂)).hom (u b)
+      rw [← hu a b hab ha₁ hb₁, ← linear_map_trans, ← linear_map_trans]
+    have he' := hv a b hab ha₂ hb₂
+    exact ⟨fun h => he.symm.trans (by rw [h, he']), fun h => hj (he.trans (h.trans he'.symm))⟩
+  rcases le_total a b with hab | hba
+  · exact forward a b hab ha₁ ha₂ hb₁ hb₂
+  · exact (forward b a hba hb₁ hb₂ ha₁ ha₂).symm
+
+private theorem thin_coherent_rows (M : Rep2 k) (hM : FiniteRep M)
+    (ht : ∀ p, Module.finrank k (M.obj p) ≤ 1)
+    (hmap : ∀ {p q : Grade2}, p ∈ repSupport M → q ∈ repSupport M →
+      ∀ h : p ≤ q, M.map (homOfLE h) ≠ 0) :
+    ∃ g : ∀ y x : ℤ, M.obj (x, y),
+      (∀ x y, (x, y) ∈ repSupport M → g y x ≠ 0) ∧
+      (∀ a b y (h : a ≤ b), (a, y) ∈ repSupport M → (b, y) ∈ repSupport M →
+        (M.map (homOfLE (show (a, y) ≤ (b, y) from ⟨h, le_rfl⟩))).hom (g y a) = g y b) ∧
+      (∀ x y, (x, y) ∈ repSupport M → (x, y + 1) ∈ repSupport M →
+        (M.map (homOfLE (show (x, y) ≤ (x, y + 1) from
+          ⟨le_rfl, le_add_of_nonneg_right zero_le_one⟩))).hom (g y x) = g (y + 1) x) := by
+  let Row (y : ℤ) := { v : ∀ x : ℤ, M.obj (x, y) //
+    (∀ x, (x, y) ∈ repSupport M → v x ≠ 0) ∧
+    (∀ a b (h : a ≤ b), (a, y) ∈ repSupport M → (b, y) ∈ repSupport M →
+      (M.map (homOfLE (show (a, y) ≤ (b, y) from ⟨h, le_rfl⟩))).hom (v a) = v b) }
+  let agree {i j : ℤ} (u : Row i) (v : Row j) :=
+    ∀ (h : i ≤ j) x, (x, i) ∈ repSupport M → (x, j) ∈ repSupport M →
+      (M.map (homOfLE (show (x, i) ≤ (x, j) from ⟨le_rfl, h⟩))).hom (u.val x) = v.val x
+  let V (x y : ℤ) := M.map (homOfLE (show (x, y) ≤ (x, y + 1) from
+    ⟨le_rfl, le_add_of_nonneg_right zero_le_one⟩))
+  have row (y : ℤ) : Nonempty (Row y) := by
+    by_cases hy : ∃ x, (x, y) ∈ repSupport M
+    · obtain ⟨x, hx⟩ := hy
+      obtain ⟨v, hv⟩ := not_forall.mp (mt module_isZero_iff.mpr hx)
+      obtain ⟨r, h₁, h₂, _⟩ := row_basis_at M hM ht hmap hx hv
+      exact ⟨⟨r, h₁, h₂⟩⟩
+    · exact ⟨⟨fun _ => 0, fun x hx => (hy ⟨x, hx⟩).elim,
+        fun a _ _ ha _ => (hy ⟨a, ha⟩).elim⟩⟩
+  have hu (y : ℤ) (u : Row y) : ∃ v : Row (y + 1), agree u v := by
+    by_cases hy : ∃ x, (x, y) ∈ repSupport M ∧ (x, y + 1) ∈ repSupport M
+    · obtain ⟨x, hx, hx'⟩ := hy
+      have hp : (x, y) ≤ (x, y + 1) := ⟨le_rfl, le_add_of_nonneg_right zero_le_one⟩
+      have hj := (thin_map_bijective M hM.1 ht (homOfLE hp) (hmap hx hx' hp)).1
+      have hv : (V x y).hom (u.val x) ≠ 0 := fun hz =>
+        u.property.1 x hx (hj (hz.trans (map_zero _).symm))
+      obtain ⟨v, h₁, h₂, he⟩ := row_basis_at M hM ht hmap hx' hv
+      refine ⟨⟨v, h₁, h₂⟩, fun _ b hb hb' => ?_⟩
+      exact (row_basis_overlap M hM.1 ht hmap u.val v u.property.2 h₂ hx hx' hb hb').mp he.symm
+    · exact ⟨(row (y + 1)).some, fun _ x hx hx' => (hy ⟨x, hx, hx'⟩).elim⟩
+  have hd₀ (y : ℤ) (v : Row (y + 1)) : ∃ u : Row y, agree u v := by
+    by_cases hy : ∃ x, (x, y) ∈ repSupport M ∧ (x, y + 1) ∈ repSupport M
+    · obtain ⟨x, hx, hx'⟩ := hy
+      have hp : (x, y) ≤ (x, y + 1) := ⟨le_rfl, le_add_of_nonneg_right zero_le_one⟩
+      obtain ⟨w, hw⟩ := (thin_map_bijective M hM.1 ht (homOfLE hp) (hmap hx hx' hp)).2 (v.val x)
+      have hw' : w ≠ 0 := fun he => v.property.1 x hx' (by rw [← hw, he, map_zero])
+      obtain ⟨u, h₁, h₂, he⟩ := row_basis_at M hM ht hmap hx hw'
+      refine ⟨⟨u, h₁, h₂⟩, fun _ b hb hb' => ?_⟩
+      exact (row_basis_overlap M hM.1 ht hmap u v.val h₂ v.property.2 hx hx' hb hb').mp
+        (show (V x y).hom (u x) = v.val x by rw [he]; exact hw)
+    · exact ⟨(row y).some, fun _ x hx hx' => (hy ⟨x, hx, hx'⟩).elim⟩
+  have hd (y : ℤ) (v : Row y) : ∃ u : Row (y - 1), agree u v := by
+    have h := hd₀ (y - 1)
+    rw [sub_add_cancel] at h
+    exact h v
+  let g (y : ℤ) : Row y := y.inductionOn' 0 (row 0).some (fun j _ u => (hu j u).choose)
+    (fun j _ v => (hd j v).choose)
+  let A (i j : ℤ) := agree (g i) (g j)
+  have hd' (y : ℤ) (hy : y ≤ 0) : A (y - 1) y := by
+    have hg : g (y - 1) = (hd y (g y)).choose := Int.inductionOn'_sub_one hy
+    change agree (g (y - 1)) (g y)
+    rw [hg]
+    exact (hd y (g y)).choose_spec
+  have hg (y : ℤ) : A y (y + 1) := by
+    by_cases hy : 0 ≤ y
+    · have hg : g (y + 1) = (hu y (g y)).choose := Int.inductionOn'_add_one hy
+      change agree (g y) (g (y + 1))
+      rw [hg]
+      exact (hu y (g y)).choose_spec
+    · simpa only [add_sub_cancel_right] using hd' (y + 1) (by omega)
+  exact ⟨fun y => (g y).val, fun x y => (g y).property.1 x,
+    fun a b y => (g y).property.2 a b, fun x y => hg y (le_add_of_nonneg_right zero_le_one) x⟩
+
 /-- Theorem B.6, p. 38. A thin finite-support indecomposable is a spread representation. -/
 theorem theoremB_6 (M : Rep2 k) (hM : FiniteRep M) (hi : Indecomposable M)
     (ht : ∀ p, Module.finrank k (M.obj p) ≤ 1) : ∃ I : Spread Grade2, Nonempty (M ≅ I.module k) := by
-  sorry
+  have hn {p q : Grade2} (hp : p ∈ repSupport M) (hq : q ∈ repSupport M) (h : p ≤ q) :
+      M.map (homOfLE h) ≠ 0 :=
+    thin_connected_comparison M hM ht hp h (axis_connected_of_indecomposable M hi hp hq)
+  have hconv {p q r : Grade2} (hp : p ∈ repSupport M) (hr : r ∈ repSupport M)
+      (hpq : p ≤ q) (hqr : q ≤ r) : q ∈ repSupport M := fun hz =>
+    (nonzero_factors hpq hqr (hn hp hr (hpq.trans hqr))).1 (hz.eq_of_tgt _ _)
+  let I : Spread Grade2 := ⟨⟨repSupport M, fun {_ _ _} ha hc hab hbc =>
+    hconv ha hc hab hbc⟩, axis_supported_connected M hi⟩
+  obtain ⟨g, hg₁, hg₂, hg₃⟩ := thin_coherent_rows M hM ht hn
+  let v (p : Grade2) : M.obj p := g p.2 p.1
+  have hv (p : Grade2) (hp : p ∈ repSupport M) : v p ≠ 0 := hg₁ p.1 p.2 hp
+  have hcoh {p q : Grade2} (h : p ≤ q) (hp : p ∈ repSupport M) (hq : q ∈ repSupport M) :
+      (M.map (homOfLE h)).hom (v p) = v q := by
+    refine grid_comparison_induction (fun {p q} h => p ∈ repSupport M → q ∈ repSupport M →
+        (M.map (homOfLE h)).hom (v p) = v q)
+      (fun p _ _ => ?_) (fun hab hbc ih₁ ih₂ ha hc => ?_)
+      (fun x y ha hb => hg₂ x (x + 1) y (le_add_of_nonneg_right zero_le_one) ha hb)
+      (fun x y ha hb => hg₃ x y ha hb) h hp hq
+    · change (M.map (le_refl p).hom).hom (v p) = v p
+      rw [homOfLE_refl, M.map_id]
+      rfl
+    · have hb := hconv ha hc hab hbc
+      rw [linear_map_trans M hab hbc, ih₁ ha hb, ih₂ hb hc]
+  let U := I.toConvexSupport
+  let f : I.module k ⟶ M :=
+    { app := fun p => ModuleCat.ofHom ((LinearMap.toSpanSingleton k (M.obj p) (v p)).comp
+        (U.value k p).subtype)
+      naturality := fun p q a => by
+        apply ModuleCat.hom_ext
+        apply LinearMap.ext
+        intro x
+        change ↥(U.value k p) at x
+        change ((U.map a).hom x : k) • v q = (M.map a).hom ((x : k) • v p)
+        by_cases hq : q ∈ U.set
+        · rw [U.map_coe, ite_eq_left hq, map_smul]
+          by_cases hp : p ∈ U.set
+          · have ha : homOfLE (leOfHom a) = a := Subsingleton.elim _ _
+            rw [← hcoh (leOfHom a) hp hq, ha]
+          · rw [U.value_coe_eq_zero hp x, zero_smul, zero_smul]
+        · exact (module_isZero_iff.mp (not_not.mp hq) _).trans
+            (module_isZero_iff.mp (not_not.mp hq) _).symm }
+  have hf : IsIso f := (NatTrans.isIso_iff_isIso_app f).mpr fun p => by
+    apply (ConcreteCategory.isIso_iff_bijective _).mpr
+    change Function.Bijective (fun x : U.value k p => (x : k) • v p)
+    by_cases hp : p ∈ U.set
+    · have hp' : p ∈ repSupport M := hp
+      have he := hv p hp'
+      refine ⟨fun x y h => Subtype.ext (smul_left_injective k he h), fun w => ?_⟩
+      obtain ⟨a, ha⟩ := (finrank_eq_one_iff_of_ne_zero' (v p) he).mp
+        (thin_finrank_one M hM.1 ht hp') w
+      exact ⟨⟨a, by simp [ConvexSupport.value, hp]⟩, ha⟩
+    · have hz : IsZero (M.obj p) := not_not.mp hp
+      exact ⟨fun x y _ => Subtype.ext ((U.value_coe_eq_zero hp x).trans
+        (U.value_coe_eq_zero hp y).symm), fun w => ⟨0,
+          (module_isZero_iff.mp hz _).trans (module_isZero_iff.mp hz w).symm⟩⟩
+  exact ⟨I, ⟨(asIso f).symm⟩⟩
 
 private theorem line_dimension_bound (M : PMod ℤ k) (hM : FiniteRep M) (a : ℤ) :
     (Module.finrank k (M.obj a) : ℤ) ≤ count1 M hM := by
