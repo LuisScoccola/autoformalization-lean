@@ -6,4 +6,6 @@ import Persistence.FreeMatching
 import Persistence.Interleaving
 import Persistence.Intervals
 import Persistence.Modules
+import Persistence.Rank
 import Persistence.Relative
+import Persistence.Spread

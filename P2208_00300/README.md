@@ -75,7 +75,7 @@ _No changes recorded yet._
 |  | [Intervals.lean](Intervals.lean) | 105 | 4 | 14 | 4 | 0 | 108 (<code>Hook.mk.sizeOf_spec</code>) | 308 (<code>IndexedBarcode.IsDecomposition._proof_1</code>) | [<code>OpenRectangle.birth_mem</code>](Intervals.lean#L50) | — |
 |  | [LatticeResolution.lean](LatticeResolution.lean) | 1,938 | 50 | 7 | 1 | 0 | 2,650 (<code>UpsetResolution.mk.injEq</code>) | 23,706 (<code>proposition5_1</code>) | [<code>pfdOfIso</code>](LatticeResolution.lean#L1801) | — |
 |  | [LimitExact.lean](LimitExact.lean) | 2,342 | 83 | 15 | 0 | 0 | 1,855 (<code>limitFloorDimension._proof_1_2</code>) | 15,026 (<code>upsetSum_end</code>) | [<code>limitPFDMono</code>](LimitExact.lean#L61) | — |
-|  | [Rank.lean](Rank.lean) | 676 | 22 | 7 | 0 | 0 | 1,023 (<code>rank_make_signed._proof_1_5</code>) | 8,745 (<code>rank_decompositions_exist</code>) | [<code>rank_triangular_zero</code>](Rank.lean#L137) | — |
+|  | [Rank.lean](Rank.lean) | 673 | 22 | 6 | 0 | 0 | 1,023 (<code>rank_make_signed._proof_1_5</code>) | 8,745 (<code>rank_decompositions_exist</code>) | [<code>rank_triangular_zero</code>](Rank.lean#L134) | — |
 |  | [RankDimension.lean](RankDimension.lean) | 2,473 | 87 | 14 | 0 | 0 | 1,673 (<code>hookKernel_obj_normalized</code>) | 22,262 (<code>lemma5_10</code>) | [<code>rankDimension_pfd_of_mono</code>](RankDimension.lean#L1296) | — |
 |  | [RankStability.lean](RankStability.lean) | 445 | 26 | 4 | 0 | 0 | 399 (<code>rangeFinrank_eq</code>) | 6,445 (<code>rankAt_biproduct</code>) | [<code>rankExactBarcode_decomposesRank</code>](RankStability.lean#L263) | — |
 |  | [RealRankExact.lean](RealRankExact.lean) | 1,097 | 47 | 6 | 0 | 0 | 1,166 (<code>theorem2_7_grid_extension</code>) | 7,275 (<code>CoverMinimal.minimal</code>) | [<code>realFP_grid</code>](RealRankExact.lean#L29) | — |
@@ -85,7 +85,7 @@ _No changes recorded yet._
 |  | [StabilityExamples.lean](StabilityExamples.lean) | 2,027 | 65 | 5 | 0 | 0 | 1,025 (<code>sharp_round</code>) | 34,479 (<code>sharp_matrix_data</code>) | [<code>example_zero_projective</code>](StabilityExamples.lean#L508) | — |
 |  | [Universality.lean](Universality.lean) | 918 | 41 | 18 | 1 | 0 | 494 (<code>matching_transport</code>) | 5,021 (<code>grade_endpoint_subdivision</code>) | [<code>proposition6_8</code>](Universality.lean#L887) | — |
 |  | [P2208_00300.lean](../P2208_00300.lean) | 18 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **24,296** | **847** | **148** | **7** | **0** | **11,908** (<code>exists_ordinary_dual_functor._proof_1_1</code>) | **35,382** (<code>incidence_diagram_product</code>) | | |
+| **Total / maximum** | | **24,293** | **847** | **147** | **7** | **0** | **11,908** (<code>exists_ordinary_dual_functor._proof_1_1</code>) | **35,382** (<code>incidence_diagram_product</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.

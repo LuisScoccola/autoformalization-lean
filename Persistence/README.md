@@ -47,9 +47,11 @@ _No changes recorded yet._
 |  | [Interleaving.lean](Interleaving.lean) | 242 | 15 | 0 | 0 | 0 | 713 (<code>P2112_11901.biproduct_round_trip</code>) | 2,774 (<code>P2112_11901.biproduct_round_trip</code>) | [<code>P2112_11901.asymInterleaving_biproduct</code>](Interleaving.lean#L186) | — |
 |  | [Intervals.lean](Intervals.lean) | 290 | 7 | 9 | 1 | 0 | 352 (<code>P2112_11901.intervalMap_coe</code>) | 10,894 (<code>P2112_11901.intervalMultiplicity_le</code>) | [<code>P2112_11901.intervalMultiplicity_le</code>](Intervals.lean#L109) | — |
 |  | [Modules.lean](Modules.lean) | 785 | 40 | 22 | 1 | 0 | 1,374 (<code>step_full</code>) | 39,792 (<code>exists_min_res</code>) | [<code>lemma2_5</code>](Modules.lean#L242) | — |
+|  | [Rank.lean](Rank.lean) | 15 | 0 | 1 | 0 | 0 | 28 (<code>P2208_00300.rankAt._proof_1</code>) | 19 (<code>P2208_00300.rankAt._proof_1</code>) | — | — |
 |  | [Relative.lean](Relative.lean) | 943 | 45 | 15 | 3 | 0 | 1,186 (<code>P2112_11901.relPullbacksInterleave</code>) | 15,652 (<code>P2112_11901.relFreeSumIso</code>) | [<code>P2112_11901.relUnshiftedInterleaved</code>](Relative.lean#L831) | — |
-|  | [Persistence.lean](../Persistence.lean) | 9 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **2,821** | **130** | **94** | **13** | **0** | **1,374** (<code>step_full</code>) | **39,792** (<code>exists_min_res</code>) | | |
+|  | [Spread.lean](Spread.lean) | 35 | 0 | 9 | 1 | 0 | 88 (<code>P2506_01828.Spread.mk.sizeOf_spec</code>) | 114 (<code>P2506_01828.Spread.mk.injEq</code>) | — | — |
+|  | [Persistence.lean](../Persistence.lean) | 11 | 0 | 0 | 0 | 0 | — | — | — | — |
+| **Total / maximum** | | **2,873** | **130** | **104** | **14** | **0** | **1,374** (<code>step_full</code>) | **39,792** (<code>exists_min_res</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.

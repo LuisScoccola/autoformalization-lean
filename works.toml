@@ -265,3 +265,42 @@ name = "P2506_01828.corollaryE"
 [[P2506_01828.main]]
 label = "Corollary F (arbitrary chains with a finite grid)"
 name = "P2506_01828.corollaryF"
+
+[P2505_13412]
+title = "Counts and end-curves in two-parameter persistence"
+author = "Thomas Brüstle, Steve Oudot, Luis Scoccola, Hugh Thomas"
+kind = "[arXiv:2505.13412](https://arxiv.org/abs/2505.13412v2)"
+year = 2025
+namespace = "P2505_13412"
+
+[[P2505_13412.main]]
+label = "Theorem A (equivalent counts)"
+name = "P2505_13412.theoremA"
+
+[[P2505_13412.main]]
+label = "Theorem B (slice monotonicity)"
+name = "P2505_13412.theoremB"
+
+[[P2505_13412.main]]
+label = "Corollary C (dimension and spread bounds)"
+name = "P2505_13412.corollaryC"
+
+[[P2505_13412.main]]
+label = "Theorem D (Betti tables from end-curves)"
+name = "P2505_13412.theoremD"
+
+[[P2505_13412.main]]
+label = "Corollary E (generator bound)"
+name = "P2505_13412.corollaryE"
+
+[[P2505_13412.main]]
+label = "Corollary E (simplicial homology bound)"
+name = "P2505_13412.corollaryE_simplicial"
+
+[[P2505_13412.main]]
+label = "Theorem F (boundary component decomposition)"
+name = "P2505_13412.theoremF"
+
+[[P2505_13412.main]]
+label = "Corollary G (classification of finite spread sums)"
+name = "P2505_13412.corollaryG"
