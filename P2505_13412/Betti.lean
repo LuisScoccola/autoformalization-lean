@@ -111,11 +111,6 @@ def SquareKind.rep (J : SquareKind) (k : Type) [Field k] : PMod UnitSquare k :=
 def squareSum (k : Type) [Field k] (m : SquareKind → ℕ) : PMod UnitSquare k :=
   ∐ fun j : Σ J : SquareKind, Fin (m J) => j.1.rep k
 
-/-- Lemma 5.1, p. 23. Every pointwise finite square is a unique sum of the eleven types. -/
-theorem lemma5_1 (M : PMod UnitSquare k) (hM : PFD M) :
-    ∃! m : SquareKind → ℕ, Nonempty (M ≅ squareSum k m) := by
-  sorry
-
 private theorem squareKind_finite : Finite SquareKind := by
   let code : SquareKind → Fin 11 := fun J => match J with
     | .a => 0 | .b => 1 | .c => 2 | .d => 3 | .e => 4 | .f => 5
@@ -427,6 +422,406 @@ private theorem square_multiplicity_unique (M : PMod UnitSquare k) (m n : Square
   have hv := mv.symm.trans nv
   funext J
   cases J <;> omega
+
+private theorem square_arrow_cases
+    (E : ∀ ⦃p q : UnitSquare⦄, (p ⟶ q) → Prop)
+    (hi : ∀ p : UnitSquare, E (homOfLE (le_refl p)))
+    (hu : E (homOfLE (show ((0, 0) : UnitSquare) ≤ (0, 1) by decide)))
+    (hv : E (homOfLE (show ((0, 0) : UnitSquare) ≤ (1, 0) by decide)))
+    (hx : E (homOfLE (show ((0, 1) : UnitSquare) ≤ (1, 1) by decide)))
+    (hy : E (homOfLE (show ((1, 0) : UnitSquare) ≤ (1, 1) by decide)))
+    (hz : E (homOfLE (show ((0, 0) : UnitSquare) ≤ (1, 1) by decide))) :
+    ∀ ⦃p q : UnitSquare⦄ (r : p ⟶ q), E r := by
+  rintro ⟨a, b⟩ ⟨c, d⟩ r
+  fin_cases a <;> fin_cases b <;> fin_cases c <;> fin_cases d
+  all_goals
+    first
+    | exact hi _
+    | exact hu
+    | exact hv
+    | exact hx
+    | exact hy
+    | exact hz
+    | exact False.elim (by have h := leOfHom r; revert h; decide)
+
+private theorem square_retract_of_values (M : PMod UnitSquare k) (J : SquareKind)
+    (s : ∀ p, M.obj p) (t : ∀ p, M.obj p →ₗ[k] k)
+    (hs : ∀ ⦃p q⦄ (r : p ⟶ q), p ∈ J.vertices →
+      (M.map r).hom (s p) = if q ∈ J.vertices then s q else 0)
+    (ht : ∀ ⦃p q⦄ (r : p ⟶ q), q ∈ J.vertices →
+      (t q).comp (M.map r).hom = if p ∈ J.vertices then t p else 0)
+    (h : ∀ p, p ∈ J.vertices → t p (s p) = 1) :
+    ∃ i : J.rep k ⟶ M, ∃ π : M ⟶ J.rep k, i ≫ π = 𝟙 (J.rep k) := by
+  let U : ConvexSupport UnitSquare := ⟨↑J.vertices, fun {_ _ _} => J.convex _ _ _⟩
+  let i (p : UnitSquare) : U.value k p →ₗ[k] M.obj p :=
+    (LinearMap.toSpanSingleton k (M.obj p) (s p)).comp (U.value k p).subtype
+  let π (p : UnitSquare) : M.obj p →ₗ[k] U.value k p :=
+    if hp : p ∈ J.vertices then (t p).codRestrict _ (fun c => by
+      simp [U, ConvexSupport.value, hp]) else 0
+  have hπ (p : UnitSquare) (z : M.obj p) :
+      (π p z : k) = if p ∈ J.vertices then t p z else 0 := by
+    by_cases hp : p ∈ J.vertices <;> simp [π, hp]
+  have hi (p : UnitSquare) (z : U.value k p) : i p z = (z : k) • s p := rfl
+  let I : J.rep k ⟶ M :=
+    { app := fun p => ModuleCat.ofHom (i p)
+      naturality := by
+        intro p q r
+        apply ModuleCat.hom_ext
+        apply LinearMap.ext
+        intro z
+        change ↥(U.value k p) at z
+        change i q ((U.map r).hom z) = (M.map r).hom (i p z)
+        rw [hi q, hi p, U.map_coe, map_smul]
+        by_cases hp : p ∈ J.vertices
+        · rw [hs r hp]
+          by_cases hq : q ∈ J.vertices
+          · have hq' : q ∈ U.set := hq
+            simp [hq, hq']
+          · have hq' : q ∉ U.set := hq
+            simp [hq, hq']
+        · rw [U.value_coe_eq_zero hp z]
+          by_cases hq : q ∈ U.set <;> simp [hq] }
+  let R : M ⟶ J.rep k :=
+    { app := fun p => ModuleCat.ofHom (π p)
+      naturality := by
+        intro p q r
+        apply ModuleCat.hom_ext
+        apply LinearMap.ext
+        intro z
+        apply Subtype.ext
+        change (π q ((M.map r).hom z) : k) = ((U.map r).hom (π p z) : k)
+        rw [hπ, U.map_coe, hπ]
+        by_cases hq : q ∈ J.vertices
+        · have hq' : q ∈ U.set := hq
+          simp only [ite_eq_left hq, ite_eq_left hq']
+          have he := LinearMap.congr_fun (ht r hq) z
+          by_cases hp : p ∈ J.vertices <;> simpa [hp] using he
+        · have hq' : q ∉ U.set := hq
+          simp [hq, hq'] }
+  refine ⟨I, R, ?_⟩
+  apply NatTrans.ext
+  funext p
+  apply ModuleCat.hom_ext
+  apply LinearMap.ext
+  intro z
+  apply Subtype.ext
+  change ↥(U.value k p) at z
+  change (π p (i p z) : k) = (z : k)
+  rw [hπ, hi]
+  by_cases hp : p ∈ J.vertices
+  · simp [hp, map_smul, h p hp]
+  · rw [ite_eq_right hp, U.value_coe_eq_zero hp z]
+
+private theorem square_retract_of_corners (M : PMod UnitSquare k) (J : SquareKind)
+    (a : M.obj (0, 0)) (b : M.obj (0, 1)) (c : M.obj (1, 0)) (d : M.obj (1, 1))
+    (A : M.obj (0, 0) →ₗ[k] k) (B : M.obj (0, 1) →ₗ[k] k)
+    (C : M.obj (1, 0) →ₗ[k] k) (D : M.obj (1, 1) →ₗ[k] k) :
+    let u := (M.map (homOfLE (show ((0, 0) : UnitSquare) ≤ (0, 1) by decide))).hom
+    let v := (M.map (homOfLE (show ((0, 0) : UnitSquare) ≤ (1, 0) by decide))).hom
+    let x := (M.map (homOfLE (show ((0, 1) : UnitSquare) ≤ (1, 1) by decide))).hom
+    let y := (M.map (homOfLE (show ((1, 0) : UnitSquare) ≤ (1, 1) by decide))).hom
+    let z := (M.map (homOfLE (show ((0, 0) : UnitSquare) ≤ (1, 1) by decide))).hom
+    ((0, 0) ∈ J.vertices → u a = if (0, 1) ∈ J.vertices then b else 0) →
+    ((0, 0) ∈ J.vertices → v a = if (1, 0) ∈ J.vertices then c else 0) →
+    ((0, 1) ∈ J.vertices → x b = if (1, 1) ∈ J.vertices then d else 0) →
+    ((1, 0) ∈ J.vertices → y c = if (1, 1) ∈ J.vertices then d else 0) →
+    ((0, 0) ∈ J.vertices → z a = if (1, 1) ∈ J.vertices then d else 0) →
+    ((0, 1) ∈ J.vertices → B.comp u = if (0, 0) ∈ J.vertices then A else 0) →
+    ((1, 0) ∈ J.vertices → C.comp v = if (0, 0) ∈ J.vertices then A else 0) →
+    ((1, 1) ∈ J.vertices → D.comp x = if (0, 1) ∈ J.vertices then B else 0) →
+    ((1, 1) ∈ J.vertices → D.comp y = if (1, 0) ∈ J.vertices then C else 0) →
+    ((1, 1) ∈ J.vertices → D.comp z = if (0, 0) ∈ J.vertices then A else 0) →
+    ((0, 0) ∈ J.vertices → A a = 1) → ((0, 1) ∈ J.vertices → B b = 1) →
+    ((1, 0) ∈ J.vertices → C c = 1) → ((1, 1) ∈ J.vertices → D d = 1) →
+    ∃ i : J.rep k ⟶ M, ∃ π : M ⟶ J.rep k, i ≫ π = 𝟙 (J.rep k) := by
+  intro u v x y z hu hv hx hy hz hU hV hX hY hZ ha hb hc hd
+  have h1 (j : Fin 1) : (1 : Fin 2) = j.succ := congrArg Fin.succ (Fin.eq_zero j).symm
+  let s : ∀ p, M.obj p := fun p =>
+    Fin.cases (motive := fun i => M.obj (i, p.2))
+      (Fin.cases (motive := fun j => M.obj (0, j)) a (fun j => h1 j ▸ b) p.2)
+      (fun i => h1 i ▸ Fin.cases (motive := fun j => M.obj (1, j)) c (fun j => h1 j ▸ d) p.2) p.1
+  let t : ∀ p, M.obj p →ₗ[k] k := fun p =>
+    Fin.cases (motive := fun i => M.obj (i, p.2) →ₗ[k] k)
+      (Fin.cases (motive := fun j => M.obj (0, j) →ₗ[k] k) A (fun j => h1 j ▸ B) p.2)
+      (fun i => h1 i ▸ Fin.cases (motive := fun j => M.obj (1, j) →ₗ[k] k) C (fun j => h1 j ▸ D) p.2) p.1
+  refine square_retract_of_values M J s t ?_ ?_ ?_
+  · refine square_arrow_cases (fun {p q} r => p ∈ J.vertices →
+        (M.map r).hom (s p) = if q ∈ J.vertices then s q else 0)
+      ?_ hu hv hx hy hz
+    intro p hp
+    simp [homOfLE_refl, hp]
+  · refine square_arrow_cases (fun {p q} r => q ∈ J.vertices →
+        (t q).comp (M.map r).hom = if p ∈ J.vertices then t p else 0)
+      ?_ hU hV hX hY hZ
+    intro p hp
+    simp [homOfLE_refl, hp]
+  · rintro ⟨p, q⟩
+    fin_cases p <;> fin_cases q
+    · exact ha
+    · exact hb
+    · exact hc
+    · exact hd
+
+private theorem square_has_retract (M : PMod UnitSquare k) (h : ∃ p, ∃ w : M.obj p, w ≠ 0) :
+    ∃ (J : SquareKind) (i : J.rep k ⟶ M) (π : M ⟶ J.rep k), i ≫ π = 𝟙 (J.rep k) := by
+  let U : ((0, 0) : UnitSquare) ⟶ (0, 1) := homOfLE (by decide)
+  let V : ((0, 0) : UnitSquare) ⟶ (1, 0) := homOfLE (by decide)
+  let X : ((0, 1) : UnitSquare) ⟶ (1, 1) := homOfLE (by decide)
+  let Y : ((1, 0) : UnitSquare) ⟶ (1, 1) := homOfLE (by decide)
+  let Z : ((0, 0) : UnitSquare) ⟶ (1, 1) := homOfLE (by decide)
+  let u := (M.map U).hom
+  let v := (M.map V).hom
+  let x := (M.map X).hom
+  let y := (M.map Y).hom
+  let z := (M.map Z).hom
+  have fu : (M.map (homOfLE (show ((0, 0) : UnitSquare) ≤ (0, 1) by decide))).hom = u := rfl
+  have fv : (M.map (homOfLE (show ((0, 0) : UnitSquare) ≤ (1, 0) by decide))).hom = v := rfl
+  have fx : (M.map (homOfLE (show ((0, 1) : UnitSquare) ≤ (1, 1) by decide))).hom = x := rfl
+  have fy : (M.map (homOfLE (show ((1, 0) : UnitSquare) ≤ (1, 1) by decide))).hom = y := rfl
+  have fz : (M.map (homOfLE (show ((0, 0) : UnitSquare) ≤ (1, 1) by decide))).hom = z := rfl
+  have hx : x.comp u = z := by
+    have e : M.map U ≫ M.map X = M.map Z := by
+      erw [← M.map_comp]
+      exact congrArg M.map (Subsingleton.elim _ _)
+    exact congrArg ModuleCat.Hom.hom e
+  have hy : y.comp v = z := by
+    have e : M.map V ≫ M.map Y = M.map Z := by
+      erw [← M.map_comp]
+      exact congrArg M.map (Subsingleton.elim _ _)
+    exact congrArg ModuleCat.Hom.hom e
+  by_cases hz : ∃ a, z a ≠ 0
+  · obtain ⟨a, ha⟩ := hz
+    obtain ⟨D, hD⟩ := Module.Projective.exists_dual_eq_one k ha
+    have hxa : x (u a) = z a := LinearMap.congr_fun hx a
+    have hya : y (v a) = z a := LinearMap.congr_fun hy a
+    have hXu : (D.comp x).comp u = D.comp z := by
+      exact congrArg D.comp hx
+    have hYv : (D.comp y).comp v = D.comp z := by
+      exact congrArg D.comp hy
+    refine ⟨.k, square_retract_of_corners M .k a (u a) (v a) (z a)
+      (D.comp z) (D.comp x) (D.comp y) D ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_⟩ <;>
+      simp [fu, fv, fx, fy, fz, SquareKind.vertices, hxa, hya, hXu, hYv, hD]
+  push Not at hz
+  have hz' : z = 0 := LinearMap.ext hz
+  have hx' (a : M.obj (0, 0)) : x (u a) = 0 := (LinearMap.congr_fun hx a).trans (hz a)
+  have hy' (a : M.obj (0, 0)) : y (v a) = 0 := (LinearMap.congr_fun hy a).trans (hz a)
+  by_cases he : ∃ a, v a = 0 ∧ u a ≠ 0
+  · obtain ⟨a, hav, hau⟩ := he
+    obtain ⟨B, hB⟩ := Module.Projective.exists_dual_eq_one k hau
+    refine ⟨.e, square_retract_of_corners M .e a (u a) 0 0
+      (B.comp u) B 0 0 ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_⟩ <;>
+      simp [fu, fv, fx, fz, SquareKind.vertices, hav, hx', hz, hB]
+  by_cases hf : ∃ a, u a = 0 ∧ v a ≠ 0
+  · obtain ⟨a, hau, hav⟩ := hf
+    obtain ⟨C, hC⟩ := Module.Projective.exists_dual_eq_one k hav
+    refine ⟨.f, square_retract_of_corners M .f a 0 (v a) 0
+      (C.comp v) 0 C 0 ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_⟩ <;>
+      simp [fu, fv, fy, fz, SquareKind.vertices, hau, hy', hz, hC]
+  push Not at he hf
+  by_cases hu : ∃ a, u a ≠ 0
+  · obtain ⟨a, ha⟩ := hu
+    obtain ⟨B, hB⟩ := Module.Projective.exists_dual_eq_one k ha
+    have hker : v.ker ≤ (B.comp u).ker := by
+      intro w hw
+      change B (u w) = 0
+      rw [he w hw, map_zero]
+    let G : v.range →ₗ[k] k := (v.ker.liftQ (B.comp u) hker).comp
+      v.quotKerEquivRange.symm.toLinearMap
+    obtain ⟨C, hC⟩ := G.exists_extend
+    have hCv : C.comp v = B.comp u := by
+      apply LinearMap.ext
+      intro w
+      change C (v w) = B (u w)
+      have hw : v w ∈ v.range := ⟨w, rfl⟩
+      have h' := LinearMap.congr_fun hC ⟨v w, hw⟩
+      change C (v w) = (v.ker.liftQ (B.comp u) hker) (v.quotKerEquivRange.symm ⟨v w, hw⟩) at h'
+      rw [v.quotKerEquivRange_symm_apply_image] at h'
+      exact h'
+    have hCa : C (v a) = 1 := (LinearMap.congr_fun hCv a).trans hB
+    refine ⟨.i, square_retract_of_corners M .i a (u a) (v a) 0
+      (B.comp u) B C 0 ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_⟩ <;>
+      simp [fu, fv, fx, fy, fz, SquareKind.vertices, hx', hy', hz, hCv, hB, hCa]
+  push Not at hu
+  have hv (a : M.obj (0, 0)) : v a = 0 := hf a (hu a)
+  have hu' : u = 0 := LinearMap.ext hu
+  have hv' : v = 0 := LinearMap.ext hv
+  by_cases hg : ∃ b, x b ∉ y.range
+  · obtain ⟨b, hb⟩ := hg
+    obtain ⟨D, hD, hDb⟩ := LinearMap.exists_extend_of_notMem (0 : y.range →ₗ[k] k) hb 1
+    have hDy : D.comp y = 0 := by
+      apply LinearMap.ext
+      intro c
+      exact LinearMap.congr_fun hD ⟨y c, ⟨c, rfl⟩⟩
+    refine ⟨.g, square_retract_of_corners M .g 0 b 0 (x b)
+      0 (D.comp x) 0 D ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_⟩ <;>
+      simp [fu, fx, fy, fz, SquareKind.vertices, hu', hz', hDy, hDb]
+  by_cases hh : ∃ c, y c ∉ x.range
+  · obtain ⟨c, hc⟩ := hh
+    obtain ⟨D, hD, hDc⟩ := LinearMap.exists_extend_of_notMem (0 : x.range →ₗ[k] k) hc 1
+    have hDx : D.comp x = 0 := by
+      apply LinearMap.ext
+      intro b
+      exact LinearMap.congr_fun hD ⟨x b, ⟨b, rfl⟩⟩
+    refine ⟨.h, square_retract_of_corners M .h 0 0 c (y c)
+      0 0 (D.comp y) D ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_⟩ <;>
+      simp [fv, fx, fy, fz, SquareKind.vertices, hv', hz', hDx, hDc]
+  push Not at hg hh
+  by_cases hX : ∃ b, x b ≠ 0
+  · obtain ⟨b, hb⟩ := hX
+    obtain ⟨c, hc⟩ := hg b
+    obtain ⟨D, hD⟩ := Module.Projective.exists_dual_eq_one k hb
+    have hDc : D (y c) = 1 := by rw [hc, hD]
+    refine ⟨.j, square_retract_of_corners M .j 0 b c (x b)
+      0 (D.comp x) (D.comp y) D ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_⟩ <;>
+      simp [fu, fv, fx, fy, fz, SquareKind.vertices, hu', hv', hz', hD, hc]
+  push Not at hX
+  have hY (c : M.obj (1, 0)) : y c = 0 := by
+    obtain ⟨b, hb⟩ := hh c
+    rw [← hb, hX]
+  have hX' : x = 0 := LinearMap.ext hX
+  have hY' : y = 0 := LinearMap.ext hY
+  obtain ⟨⟨p, q⟩, w, hw⟩ := h
+  obtain ⟨F, hF⟩ := Module.Projective.exists_dual_eq_one k hw
+  fin_cases p <;> fin_cases q
+  · refine ⟨.a, square_retract_of_corners M .a w 0 0 0
+      F 0 0 0 ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_⟩ <;>
+      simp [fu, fv, fz, SquareKind.vertices, hu', hv', hz', hF]
+  · refine ⟨.c, square_retract_of_corners M .c 0 w 0 0
+      0 F 0 0 ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_⟩ <;>
+      simp [fu, fx, SquareKind.vertices, hu', hX', hF]
+  · refine ⟨.b, square_retract_of_corners M .b 0 0 w 0
+      0 0 F 0 ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_⟩ <;>
+      simp [fv, fy, SquareKind.vertices, hv', hY', hF]
+  · refine ⟨.d, square_retract_of_corners M .d 0 0 0 w
+      0 0 0 F ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_⟩ <;>
+      simp [fx, fy, fz, SquareKind.vertices, hX', hY', hz', hF]
+
+private theorem square_option_coproduct {I : Type} (F : I → PMod UnitSquare k)
+    (A : PMod UnitSquare k) :
+    Nonempty ((∐ fun j : Option I => j.elim A F) ≅ (∐ F) ⨿ A) := by
+  let G : Option I → PMod UnitSquare k := fun j => j.elim A F
+  let u : ∐ G ⟶ (∐ F) ⨿ A := Sigma.desc fun j =>
+    match j with
+    | none => coprod.inr
+    | some i => Sigma.ι F i ≫ coprod.inl
+  let v : (∐ F) ⨿ A ⟶ ∐ G :=
+    coprod.desc (Sigma.desc fun i => Sigma.ι G (some i)) (Sigma.ι G none)
+  have un : Sigma.ι G none ≫ u = coprod.inr := Sigma.ι_comp_desc _ _
+  have us (i : I) : Sigma.ι G (some i) ≫ u = Sigma.ι F i ≫ coprod.inl :=
+    Sigma.ι_comp_desc _ _
+  have vr : coprod.inr ≫ v = Sigma.ι G none := coprod.inr_desc _ _
+  have vl : coprod.inl ≫ v = Sigma.desc (fun i => Sigma.ι G (some i)) := coprod.inl_desc _ _
+  have vs (i : I) : Sigma.ι F i ≫ coprod.inl ≫ v = Sigma.ι G (some i) :=
+    (congrArg (fun f => Sigma.ι F i ≫ f) vl).trans (Sigma.ι_comp_desc _ _)
+  refine ⟨⟨u, v, ?_, ?_⟩⟩
+  · apply Sigma.hom_ext
+    intro j
+    change Sigma.ι G j ≫ (u ≫ v) = Sigma.ι G j ≫ 𝟙 _
+    rw [← Category.assoc, Category.comp_id]
+    cases j with
+    | none => exact (congrArg (fun f => f ≫ v) un).trans vr
+    | some i => exact (congrArg (fun f => f ≫ v) (us i)).trans ((Category.assoc _ _ _).trans (vs i))
+  · apply coprod.hom_ext
+    · change coprod.inl ≫ (v ≫ u) = coprod.inl ≫ 𝟙 _
+      rw [← Category.assoc, vl, Category.comp_id]
+      apply Sigma.hom_ext
+      intro i
+      exact (Sigma.ι_comp_desc_assoc _ i u).trans (us i)
+    · change coprod.inr ≫ (v ≫ u) = coprod.inr ≫ 𝟙 _
+      rw [← Category.assoc, vr, Category.comp_id]
+      exact un
+
+private theorem square_finite_coproduct (M : PMod UnitSquare k) (hM : PFD M) :
+    ∃ (I : Type) (_ : Finite I) (F : I → SquareKind), Nonempty (M ≅ ∐ fun j => (F j).rep k) := by
+  let size (Q : PMod UnitSquare k) := ∑ q : UnitSquare, Module.finrank k (Q.obj q)
+  suffices ∀ n, ∀ Q : PMod UnitSquare k, PFD Q → size Q = n →
+      ∃ (I : Type) (_ : Finite I) (F : I → SquareKind), Nonempty (Q ≅ ∐ fun j => (F j).rep k) from
+    this (size M) M hM rfl
+  intro n
+  induction n using Nat.strong_induction_on with
+  | ind n ih =>
+    intro Q hQ hn
+    by_cases h : ∃ p, ∃ w : Q.obj p, w ≠ 0
+    · obtain ⟨J, i, π, he⟩ := square_has_retract Q h
+      let S := ShortComplex.mk (kernel.ι π) π (kernel.condition π)
+      have hS : S.Exact := ShortComplex.exact_kernel π
+      let e : Q ≅ kernel π ⊞ J.rep k :=
+        (ShortComplex.Splitting.ofExactOfSection S hS i he (by dsimp [S]; infer_instance)).isoBinaryBiproduct
+      let E (p : UnitSquare) : (kernel π).obj p ≅ ModuleCat.of k ((π.app p).hom.ker) :=
+        PreservesKernel.iso ((evaluation UnitSquare (ModuleCat k)).obj p) π ≪≫
+          ModuleCat.kernelIsoKer (π.app p)
+      have hK : PFD (kernel π) := by
+        intro p
+        let : Module.Finite k (Q.obj p) := hQ p
+        exact Module.Finite.of_injective (E p).toLinearEquiv.toLinearMap (E p).toLinearEquiv.injective
+      have hd (p : UnitSquare) : Module.finrank k ((kernel π).obj p) +
+          Module.finrank k ((J.rep k).obj p) = Module.finrank k (Q.obj p) := by
+        let : Module.Finite k (Q.obj p) := hQ p
+        have hπ : Function.Surjective (π.app p).hom := fun w =>
+          ⟨(i.app p).hom w, LinearMap.congr_fun (congrArg (fun f : J.rep k ⟶ J.rep k => (f.app p).hom) he) w⟩
+        have hr := LinearMap.finrank_range_add_finrank_ker (π.app p).hom
+        rw [LinearMap.range_eq_top.mpr hπ, finrank_top, ← (E p).toLinearEquiv.finrank_eq, add_comm] at hr
+        exact hr
+      have hJ : ∃ p : UnitSquare, p ∈ J.vertices := by
+        cases J <;> first | exact ⟨(0, 0), by decide⟩ | exact ⟨(0, 1), by decide⟩ |
+          exact ⟨(1, 0), by decide⟩ | exact ⟨(1, 1), by decide⟩
+      obtain ⟨p, hp⟩ := hJ
+      have hp' : Module.finrank k ((J.rep k).obj p) = 1 := by
+        rw [square_support_finrank, ite_eq_left hp]
+      have hlt : size (kernel π) < n := by
+        rw [← hn]
+        apply Finset.sum_lt_sum
+        · intro q _
+          have := hd q
+          omega
+        · exact ⟨p, Finset.mem_univ _, by have := hd p; omega⟩
+      obtain ⟨I, hI, F, ⟨eF⟩⟩ := ih _ hlt (kernel π) hK rfl
+      let : Finite I := hI
+      let G : Option I → SquareKind := fun j => j.elim J F
+      have hG (j : Option I) : (G j).rep k = j.elim (J.rep k) (fun t => (F t).rep k) := by
+        cases j <;> rfl
+      obtain ⟨eG⟩ := square_option_coproduct (fun j => (F j).rep k) (J.rep k)
+      refine ⟨Option I, inferInstance, G, ⟨e ≪≫ biprod.isoCoprod _ _ ≪≫
+        coprod.mapIso eF (Iso.refl _) ≪≫ eG.symm ≪≫ eqToIso ?_⟩⟩
+      exact congrArg (fun f : Option I → PMod UnitSquare k => ∐ f) (funext hG).symm
+    · push Not at h
+      have hQ0 : IsZero Q := by
+        apply (IsZero.iff_id_eq_zero Q).mpr
+        apply NatTrans.ext
+        funext p
+        apply ModuleCat.hom_ext
+        exact LinearMap.ext (h p)
+      let F : PEmpty.{1} → SquareKind := PEmpty.elim
+      have hF0 : IsZero (∐ fun j => (F j).rep k) := by
+        apply (IsZero.iff_id_eq_zero _).mpr
+        apply Sigma.hom_ext
+        intro j
+        cases j
+      exact ⟨PEmpty.{1}, inferInstance, F, ⟨hQ0.iso hF0⟩⟩
+
+private theorem square_sum_exists (M : PMod UnitSquare k) (hM : PFD M) :
+    ∃ m : SquareKind → ℕ, Nonempty (M ≅ squareSum k m) := by
+  obtain ⟨I, hI, F, ⟨e⟩⟩ := square_finite_coproduct M hM
+  let : Finite I := hI
+  let : Finite SquareKind := squareKind_finite
+  let f (J : SquareKind) : Fintype {i : I // F i = J} := Fintype.ofFinite _
+  let m (J : SquareKind) := @Fintype.card {i : I // F i = J} (f J)
+  let E : (Σ J : SquareKind, Fin (m J)) ≃ I :=
+    (Equiv.sigmaCongrRight (fun J => (@Fintype.equivFin _ (f J)).symm)).trans (Equiv.sigmaFiberEquiv F)
+  have hE (j : Σ J : SquareKind, Fin (m J)) : F (E j) = j.1 := by
+    rcases j with ⟨J, j⟩
+    exact ((@Fintype.equivFin _ (f J)).symm j).property
+  let g : (Σ J : SquareKind, Fin (m J)) → PMod UnitSquare k := fun j => j.1.rep k
+  let G : I → PMod UnitSquare k := fun j => (F j).rep k
+  let e' : ∐ g ≅ ∐ G := Sigma.whiskerEquiv (f := g) (g := G) E
+    (fun j => eqToIso (congrArg (fun J => J.rep k) (hE j)))
+  exact ⟨m, ⟨e ≪≫ e'.symm⟩⟩
+
+/-- Lemma 5.1, p. 23. Every pointwise finite square is a unique sum of the eleven types. -/
+theorem lemma5_1 (M : PMod UnitSquare k) (hM : PFD M) :
+    ∃! m : SquareKind → ℕ, Nonempty (M ≅ squareSum k m) := by
+  obtain ⟨m, ⟨e⟩⟩ := square_sum_exists M hM
+  exact ⟨m, ⟨e⟩, fun n ⟨f⟩ => square_multiplicity_unique M n m f e⟩
 
 private theorem local_square_ranks (M : Rep2 k) (p : Grade2) (m : SquareKind → ℕ)
     (e : (localSquare p).monotone.functor ⋙ M ≅ squareSum k m)
