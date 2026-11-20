@@ -1,6 +1,7 @@
 import P2505_13412.Invariants
 import P2505_13412.Slices
 import P2208_00300.FiniteExact
+import P2506_01828.FiniteSpread
 
 open CategoryTheory CategoryTheory.Limits P2410_22242 P2208_00300 P2506_01828 P2211_15306
 open scoped Classical BigOperators ZeroObject
