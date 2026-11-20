@@ -230,3 +230,38 @@ name = "P2211_15306.corollary1_3"
 [[P2211_15306.main]]
 label = "Corollary 1.4 (nowhere density)"
 name = "P2211_15306.corollary1_4"
+
+[P2506_01828]
+title = "Stabilization of the Spread-Global Dimension"
+author = "Benjamin Blanchette, Justin Desrochers, Eric J. Hanson, Luis Scoccola"
+kind = "[arXiv:2506.01828](https://arxiv.org/abs/2506.01828v2)"
+year = 2025
+namespace = "P2506_01828"
+
+[[P2506_01828.main]]
+label = "Theorem A (finite spread resolutions on grids)"
+name = "P2506_01828.theoremA"
+
+[[P2506_01828.main]]
+label = "Proposition B (aligned extension preserves approximations)"
+name = "P2506_01828.propositionB"
+
+[[P2506_01828.main]]
+label = "Theorem C (uniform bound for a finite poset)"
+name = "P2506_01828.theoremC"
+
+[[P2506_01828.main]]
+label = "Theorem C (explicit grid cutoff)"
+name = "P2506_01828.theoremC_grid"
+
+[[P2506_01828.main]]
+label = "Corollary D (ladder dimension)"
+name = "P2506_01828.corollaryD"
+
+[[P2506_01828.main]]
+label = "Corollary E (stabilization cutoff)"
+name = "P2506_01828.corollaryE"
+
+[[P2506_01828.main]]
+label = "Corollary F (arbitrary chains with a finite grid)"
+name = "P2506_01828.corollaryF"

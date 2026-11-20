@@ -34,3 +34,6 @@ name = "P2208_00300"
 
 [[lean_lib]]
 name = "P2211_15306"
+
+[[lean_lib]]
+name = "P2506_01828"

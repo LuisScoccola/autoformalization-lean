@@ -67,7 +67,7 @@ _No changes recorded yet._
 | Prefix | File | Lines | Statements | Defs | Types | `sorry`s | Max statement DAG (statement) | Max proof DAG (proof) | Max proof dependency footprint | Theorems with `sorry` |
 |:---|:---|---:|---:|---:|---:|---:|:---|:---|:---|:---|
 |  | [BettiExt.lean](BettiExt.lean) | 259 | 9 | 0 | 0 | 0 | 793 (<code>exact_pre_epi_post_mono</code>) | 9,681 (<code>ordinary_resolution_ext</code>) | [<code>ordinary_term_projective</code>](BettiExt.lean#L153) | — |
-|  | [FiniteExact.lean](FiniteExact.lean) | 1,558 | 69 | 19 | 4 | 0 | 11,908 (<code>exists_ordinary_dual_functor._proof_1_1</code>) | 17,879 (<code>lemma2_4_injective</code>) | [<code>pfd_of_mono</code>](FiniteExact.lean#L385) | — |
+|  | [FiniteExact.lean](FiniteExact.lean) | 1,433 | 66 | 3 | 0 | 0 | 11,908 (<code>exists_ordinary_dual_functor._proof_1_1</code>) | 17,879 (<code>lemma2_4_injective</code>) | [<code>pfd_of_mono</code>](FiniteExact.lean#L260) | — |
 |  | [HookDistance.lean](HookDistance.lean) | 1,084 | 53 | 12 | 1 | 0 | 894 (<code>hd_component_round</code>) | 11,837 (<code>hd_transfer_hooks</code>) | [<code>lemma4_5</code>](HookDistance.lean#L665) | — |
 |  | [HookMatching.lean](HookMatching.lean) | 1,856 | 54 | 7 | 0 | 0 | 4,152 (<code>block_round_trip</code>) | 33,154 (<code>ordered_hall_injection</code>) | [<code>triangular_factor_card</code>](HookMatching.lean#L356) | — |
 |  | [IncidenceQuotient.lean](IncidenceQuotient.lean) | 1,975 | 54 | 11 | 0 | 0 | 1,535 (<code>quotient_exact_rows</code>) | 35,382 (<code>incidence_diagram_product</code>) | [<code>incidence_ordinary_resolution</code>](IncidenceQuotient.lean#L1583) | — |
@@ -85,7 +85,7 @@ _No changes recorded yet._
 |  | [StabilityExamples.lean](StabilityExamples.lean) | 2,027 | 65 | 5 | 0 | 0 | 1,025 (<code>sharp_round</code>) | 34,479 (<code>sharp_matrix_data</code>) | [<code>example_zero_projective</code>](StabilityExamples.lean#L508) | — |
 |  | [Universality.lean](Universality.lean) | 918 | 41 | 18 | 1 | 0 | 494 (<code>matching_transport</code>) | 5,021 (<code>grade_endpoint_subdivision</code>) | [<code>proposition6_8</code>](Universality.lean#L887) | — |
 |  | [P2208_00300.lean](../P2208_00300.lean) | 18 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **24,421** | **850** | **164** | **11** | **0** | **11,908** (<code>exists_ordinary_dual_functor._proof_1_1</code>) | **35,382** (<code>incidence_diagram_product</code>) | | |
+| **Total / maximum** | | **24,296** | **847** | **148** | **7** | **0** | **11,908** (<code>exists_ordinary_dual_functor._proof_1_1</code>) | **35,382** (<code>incidence_diagram_product</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.

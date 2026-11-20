@@ -1,4 +1,5 @@
 import Persistence.Basic
+import Persistence.ExactClass
 import Persistence.FinitePresentation
 import Persistence.FreeCoefficients
 import Persistence.FreeMatching
