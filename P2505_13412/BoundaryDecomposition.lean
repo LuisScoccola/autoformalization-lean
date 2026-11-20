@@ -1158,12 +1158,630 @@ theorem lemmaA_5 (I : Spread Grade2) (hI : I.set.Finite) :
   obtain ⟨B, D, hB, hD⟩ := spread_end_curves I hI
   exact ⟨B, D, hB, hD, spread_birth_iso I B hB, spread_death_iso I D hD⟩
 
+private theorem spread_fiber_support (I : Spread Grade2) (p : Grade2) :
+    p ∈ I.set ↔ ¬ IsZero ((I.module k).obj p) := by
+  let U := I.toConvexSupport
+  constructor
+  · intro hp hz
+    let x : U.value k p := ⟨1, by simp only [ConvexSupport.value,
+      ite_eq_left (show p ∈ U.set from hp), Submodule.mem_top]⟩
+    have h := (ModuleCat.isZero_iff_subsingleton.mp hz).allEq x 0
+    exact one_ne_zero (congrArg Subtype.val h)
+  · intro hp
+    by_contra hn
+    apply hp
+    apply ModuleCat.isZero_iff_subsingleton.mpr
+    refine ⟨fun x y => Subtype.ext ?_⟩
+    exact (U.value_coe_eq_zero hn x).trans (U.value_coe_eq_zero hn y).symm
+
+private def cycle_birth_phase : BoundaryCorner → ℤ
+  | .down => 0
+  | .right => 1
+  | .ur => 2
+  | .up => 3
+  | .left => 4
+  | .dl => 5
+
+private def cycle_birth_weight (v : BoundaryVertex) : ℤ :=
+  6 * (v.1.1 - v.1.2) - cycle_birth_phase v.2
+
+private theorem cycle_birth_decrease (a : BoundQuiver.Letter boundaryQuiver)
+    (hp : Preferred a) (hs : a.start.2 ≠ .dl) (hf : a.finish.2 ≠ .dl) :
+    cycle_birth_weight a.finish < cycle_birth_weight a.start := by
+  rcases a with ⟨⟨p, e⟩, b⟩
+  cases e <;> cases b <;>
+    simp_all [Preferred, boundaryOrientation, BoundQuiver.Letter.start, BoundQuiver.Letter.finish,
+      boundaryQuiver, boundarySource, boundaryTarget, cycle_birth_weight, cycle_birth_phase,
+      Prod.fst_add, Prod.snd_add, xGrade, yGrade] <;> omega
+
+private theorem cycle_has_birth (W : BoundQuiver.CycleWord boundaryQuiver)
+    (hW : ∀ i, Preferred (W.letter i)) : ∃ i, (W.vertex i).2 = .dl := by
+  by_contra h
+  push Not at h
+  let w (i : Fin W.length) := cycle_birth_weight (W.vertex i)
+  have hf : (Set.range w).Finite := Set.finite_range _
+  obtain ⟨t, ht⟩ := hf.exists_minimal ⟨w ⟨0, W.positive⟩, ⟨⟨0, W.positive⟩, rfl⟩⟩
+  obtain ⟨i, rfl⟩ := ht.1
+  have hs : (W.letter i).start.2 ≠ .dl := by rw [W.start_eq]; exact h i
+  have he : (W.letter i).finish.2 ≠ .dl := by rw [W.finish_eq]; exact h _
+  have hd := cycle_birth_decrease (W.letter i) (hW i) hs he
+  rw [W.start_eq, W.finish_eq] at hd
+  have hi : w (W.next i) < w i := hd
+  exact (not_le_of_gt hi) (ht.le_of_le ⟨W.next i, rfl⟩ hi.le)
+
+
+
+open BoundQuiver in
+private theorem component_has_birth (C : BoundaryComponent k) : ∃ p : Grade2, ¬ Subsingleton (C.rep.obj (p, .dl)) := by
+  let W := curveCycle C.curve
+  obtain ⟨i, hi⟩ := cycle_has_birth W (curveCycle_preferred C.curve)
+  let O := W.occurrences C.coefficients
+  let p := (W.vertex i).1
+  let j : O.Fiber (p, .dl) := ⟨i, Prod.ext rfl hi⟩
+  refine ⟨p, fun hs => C.indecomposable.1 ?_⟩
+  have h : Subsingleton (O.Fiber (p, .dl) →₀ C.coefficients.space) := hs
+  exact (Finsupp.single_injective j).subsingleton
+
+open BoundQuiver in
+private def spread_qcomp {Q : BoundQuiver} {A B C : Q.Rep k} (e : Map A B) (f : Map B C) : Map A C :=
+  ⟨fun v => e.app v ≫ f.app v, fun a => by rw [← Category.assoc, e.comm, Category.assoc, f.comm, Category.assoc]⟩
+
+private theorem spread_split_nonzero {A B : ModuleCat k} (u : A ⟶ B) (p : B ⟶ A) (h : u ≫ p = 𝟙 A) :
+    p ≫ u ≠ 0 ↔ ¬ Subsingleton A := by
+  constructor
+  · intro hn hs
+    let := hs
+    have hz : IsZero A := ModuleCat.isZero_iff_subsingleton.mpr hs
+    exact hn (by rw [hz.eq_of_src u 0, comp_zero])
+  · intro hn h0
+    apply hn
+    apply ModuleCat.isZero_iff_subsingleton.mp
+    apply (IsZero.iff_id_eq_zero A).mpr
+    have hu : u = 0 := by
+      have hh := congrArg (u ≫ ·) h0
+      rw [← Category.assoc, h, Category.id_comp, comp_zero] at hh
+      exact hh
+    rw [← h, hu, zero_comp]
+
+private theorem spread_birth_endo_nonzero (B : SpreadCurve) (f : B.module k ⟶ B.module k)
+    (p q : B.toSpread.set) : f.app p.val ≠ 0 ↔ f.app q.val ≠ 0 := by
+  let U := B.toSpread.toConvexSupport
+  have step (a b : B.toSpread.set) (hab : a.val ≤ b.val) : f.app a.val = 0 ↔ f.app b.val = 0 := by
+    let g : a.val ⟶ b.val := homOfLE hab
+    let m := (B.module k).map g
+    have hm : Function.Bijective m.hom := by
+      change Function.Bijective (U.map g).hom
+      have hval (x : U.value k a.val) : ((U.map g).hom x : k) = x.val :=
+        (U.map_coe g x).trans (ite_eq_left b.property)
+      constructor
+      · intro x y hxy
+        exact Subtype.ext ((hval x).symm.trans ((congrArg Subtype.val hxy).trans (hval y)))
+      · intro y
+        let x : U.value k a.val := ⟨y, by simp [ConvexSupport.value, show a.val ∈ U.set from a.property]⟩
+        exact ⟨x, Subtype.ext (hval x)⟩
+    let : Mono m := (ModuleCat.mono_iff_injective m).mpr hm.1
+    let : Epi m := (ModuleCat.epi_iff_surjective m).mpr hm.2
+    have h := f.naturality g
+    change m ≫ f.app b.val = f.app a.val ≫ m at h
+    constructor
+    · intro ha
+      apply (cancel_epi m).mp
+      rw [h, ha, zero_comp, comp_zero]
+    · intro hb
+      apply (cancel_mono m).mp
+      rw [← h, hb, comp_zero, zero_comp]
+  have h : f.app p.val = 0 ↔ f.app q.val = 0 := by
+    induction B.toSpread.connected.2 p q with
+    | refl => rfl
+    | tail h r ih => exact ih.trans (r.elim (step _ _) fun hr => (step _ _ hr).symm)
+  exact not_congr h
+
+open BoundQuiver in
+private theorem spread_single_component (I : Spread Grade2) (hI : FiniteRep (I.module k)) :
+    ∃ C : BoundaryComponent k, Module.finrank k C.coefficients.space = 1 ∧
+      Nonempty (Iso (boundaryOf (I.module k) hI.1) C.rep) := by
+  let M := I.module k
+  let A := boundary M hI.1
+  let R := boundaryOf M hI.1
+  have hf : I.set.Finite := hI.2.subset fun p hp => (spread_fiber_support (k := k) I p).mp hp
+  obtain ⟨B, D, hB, hD, ⟨eB⟩, _⟩ := lemmaA_5 (k := k) I hf
+  change A.birth ≅ B.module k at eB
+  obtain ⟨F, ⟨e⟩, hF⟩ := (theoremF M hI).1
+  let T (i : Fin F.size) := (F.component i).rep
+  change Iso R (sum T) at e
+  obtain ⟨e'⟩ := decomposition_iso_symm e
+  choose u d hu hd hs using fun i => decomposition_component_maps T i
+  let fi (i : Fin F.size) := spread_qcomp (spread_qcomp e.toMap (d i)) (spread_qcomp (u i) e'.toMap)
+  obtain ⟨E, hE, _⟩ := lemma6_4 A A (boundary_admissible M hI.1) (boundary_admissible M hI.1)
+  have hfi (i : Fin F.size) (v : BoundaryVertex) : (fi i).app v ≠ 0 ↔ ¬ Subsingleton ((T i).obj v) := by
+    let := e.isIso v
+    let := e'.isIso v
+    have h := spread_split_nonzero ((u i).app v) ((d i).app v) (hs i v)
+    change ((e.app v ≫ (d i).app v) ≫ (u i).app v ≫ e'.app v) ≠ 0 ↔ _
+    simp only [Category.assoc]
+    rw [← Category.assoc ((d i).app v), ← Category.assoc (e.app v), ← Category.assoc (e.app v)]
+    have hcancel : e.app v ≫ ((d i).app v ≫ (u i).app v) ≫ e'.app v = 0 ↔
+        ((d i).app v ≫ (u i).app v) = 0 := by
+      constructor
+      · intro he
+        apply (cancel_mono (e'.app v)).mp
+        apply (cancel_epi (e.app v)).mp
+        erw [he, zero_comp, comp_zero]
+      · intro he
+        rw [he, zero_comp, comp_zero]
+    exact (not_congr (by simpa only [Category.assoc] using hcancel)).trans h
+  let b (i : Fin F.size) := (E.symm (fi i)).birth
+  have hb (i : Fin F.size) (p : Grade2) : (b i).app p = (fi i).app (p, .dl) := by
+    have he := (hE (E.symm (fi i)) p).1
+    erw [E.apply_symm_apply] at he
+    exact he.symm
+  have hconj (i : Fin F.size) (p : Grade2) :
+      (eB.inv ≫ b i ≫ eB.hom).app p ≠ 0 ↔ (fi i).app (p, .dl) ≠ 0 := by
+    have eq : (eB.inv ≫ b i ≫ eB.hom).app p = 0 ↔ (b i).app p = 0 := by
+      constructor
+      · intro h
+        have h' : eB.inv.app p ≫ (b i).app p ≫ eB.hom.app p = 0 := h
+        apply (cancel_mono (eB.hom.app p)).mp
+        apply (cancel_epi (eB.inv.app p)).mp
+        rw [h', zero_comp, comp_zero]
+      · intro h
+        change eB.inv.app p ≫ (b i).app p ≫ eB.hom.app p = 0
+        rw [h, zero_comp, comp_zero]
+    rw [← hb]
+    exact not_congr eq
+  obtain ⟨p, hp⟩ := B.toSpread.connected.1
+  have active (i : Fin F.size) : ¬ Subsingleton ((T i).obj (p, .dl)) := by
+    obtain ⟨q, hq⟩ := component_has_birth (F.component i)
+    have hnq := (hfi i (q, .dl)).mpr hq
+    have hqB : q ∈ B.toSpread.set := by
+      apply (spread_fiber_support (k := k) B.toSpread q).mpr
+      intro hzero
+      have z := hzero.eq_of_src ((eB.inv ≫ b i ≫ eB.hom).app q) 0
+      exact (hconj i q).mpr hnq z
+    exact (hfi i (p, .dl)).mp ((hconj i p).mp
+      ((spread_birth_endo_nonzero B (eB.inv ≫ b i ≫ eB.hom) ⟨q, hqB⟩ ⟨p, hp⟩).mp ((hconj i q).mpr hnq)))
+  let v : BoundaryVertex := (p, .dl)
+  let X (i : Fin F.size) := (T i).obj v
+  have hP : Module.finrank k (R.obj v) = 1 := by
+    let U := B.toSpread.toConvexSupport
+    let j := eB.app p
+    have hh : U.value k p = ⊤ := ite_eq_left hp
+    have he : Module.finrank k ((B.module k).obj p) = 1 := by
+      change Module.finrank k (U.value k p) = 1
+      rw [hh, finrank_top, Module.finrank_self]
+    exact j.toLinearEquiv.finrank_eq.trans he
+  let := e.isIso v
+  let t := (asIso (e.app v)) ≪≫ ModuleCat.coprodIsoDirectSum X
+  have finiteX (i : Fin F.size) : Module.Finite k (X i) := by
+    have hFin := (decomposition_iso_finite e (boundaryRep_finite M hI)).1 v
+    let := hFin
+    have hh : Function.Injective ((u i).app v).hom := by
+      intro x y hxy
+      have r (z : X i) : ((d i).app v).hom (((u i).app v).hom z) = z :=
+        congrArg (fun a : X i ⟶ X i => a.hom z) (hs i v)
+      exact (r x).symm.trans ((congrArg ((d i).app v).hom hxy).trans (r y))
+    exact Module.Finite.of_injective ((u i).app v).hom hh
+  let : ∀ i, Module.Finite k (X i) := finiteX
+  have dim : ∑ i, Module.finrank k (X i) = 1 := by
+    have hh := t.toLinearEquiv.finrank_eq.symm.trans hP
+    rwa [Module.finrank_directSum] at hh
+  have hX (i : Fin F.size) : 0 < Module.finrank k (X i) :=
+    Nat.pos_of_ne_zero fun hz => active i (Module.finrank_zero_iff.mp hz)
+  have hsize : F.size = 1 := by
+    have hlo : F.size ≤ 1 := by
+      calc
+        F.size = ∑ i : Fin F.size, 1 := by simp
+        _ ≤ ∑ i, Module.finrank k (X i) := Finset.sum_le_sum fun i _ => hX i
+        _ = 1 := dim
+    have hne : F.size ≠ 0 := by
+      intro hz
+      have hEmp : IsEmpty (Fin F.size) := hz ▸ inferInstanceAs (IsEmpty (Fin 0))
+      let := hEmp
+      simp at dim
+    omega
+  let i : Fin F.size := ⟨0, by omega⟩
+  have hi (j : Fin F.size) : j = i := Fin.ext (by have := j.isLt; dsimp [i]; omega)
+  have iso_u (w : BoundaryVertex) : IsIso ((u i).app w) := by
+    have hepi : Epi ((u i).app w) := by
+      constructor
+      intro Z x y he
+      apply Sigma.hom_ext
+      intro j
+      rw [hi j]
+      exact (congrArg (· ≫ x) (hu i w)).symm.trans (he.trans (congrArg (· ≫ y) (hu i w)))
+    let := hepi
+    refine ⟨⟨(d i).app w, hs i w, (cancel_epi ((u i).app w)).mp ?_⟩⟩
+    erw [← Category.assoc, hs i w, Category.id_comp]
+  obtain ⟨ei⟩ := decomposition_iso_symm (show Iso (T i) (sum T) from ⟨u i, iso_u⟩)
+  obtain ⟨ei'⟩ := decomposition_iso_trans e ei
+  let C := F.component i
+  let W := curveCycle C.curve
+  let O := W.occurrences C.coefficients
+  obtain ⟨j, hj⟩ := cycle_has_birth W (curveCycle_preferred C.curve)
+  let q := (W.vertex j).1
+  let z : O.Fiber (q, .dl) := ⟨j, Prod.ext rfl hj⟩
+  have hqB : q ∈ B.toSpread.set := by
+    have hq : ¬ Subsingleton (R.obj (q, .dl)) := by
+      intro hn
+      let := ei'.isIso (q, .dl)
+      have h' : Subsingleton (O.Fiber (q, .dl) →₀ C.coefficients.space) :=
+        (asIso (ei'.app (q, .dl))).toLinearEquiv.surjective.subsingleton
+      let := h'
+      exact C.indecomposable.1 (Finsupp.single_injective z).subsingleton
+    apply (spread_fiber_support (k := k) B.toSpread q).mpr
+    intro hzero
+    apply hq
+    let hsub := ModuleCat.isZero_iff_subsingleton.mp hzero
+    exact (asIso (eB.hom.app q)).toLinearEquiv.injective.subsingleton
+  have hdim : Module.finrank k (R.obj (q, .dl)) = 1 := by
+    let U := B.toSpread.toConvexSupport
+    have h := (asIso (eB.hom.app q)).toLinearEquiv.finrank_eq
+    change Module.finrank k (R.obj (q, .dl)) = Module.finrank k (U.value k q) at h
+    rw [show U.value k q = ⊤ from ite_eq_left hqB, finrank_top, Module.finrank_self] at h
+    exact h
+  have hbnd : Module.finrank k C.coefficients.space ≤ 1 := by
+    let := ei'.isIso (q, .dl)
+    let K := (asIso (ei'.app (q, .dl))).toLinearEquiv.symm.toLinearMap
+    have hh : Function.Injective (K.comp (Finsupp.lsingle z)) :=
+      (asIso (ei'.app (q, .dl))).toLinearEquiv.symm.injective.comp (Finsupp.single_injective z)
+    let := (boundaryRep_finite M hI).1 (q, .dl)
+    exact (LinearMap.finrank_le_finrank_of_injective hh).trans_eq hdim
+  let := C.coefficients.finite
+  have hpos : 0 < Module.finrank k C.coefficients.space :=
+    Nat.pos_of_ne_zero fun hz => C.indecomposable.1 (Module.finrank_zero_iff.mp hz)
+  exact ⟨C, by omega, ⟨ei'⟩⟩
+
+
+
+private structure SpreadFrame (V : ModuleCat k) where
+  coord : V →ₗ[k] k
+  injective : Function.Injective coord
+
+private def SpreadFrame.Along {V W : ModuleCat k} (u : SpreadFrame V) (v : SpreadFrame W)
+    (f : V ⟶ W) : Prop := f = 0 ∨ ∀ x, v.coord (f.hom x) = u.coord x
+
+private theorem SpreadFrame.comp {V W Z : ModuleCat k} {u : SpreadFrame V} {v : SpreadFrame W}
+    {w : SpreadFrame Z} {f : V ⟶ W} {g : W ⟶ Z} (hf : u.Along v f) (hg : v.Along w g) :
+    u.Along w (f ≫ g) := by
+  rcases hf with h | h
+  · exact Or.inl (by rw [h, zero_comp])
+  rcases hg with j | j
+  · exact Or.inl (by rw [j, comp_zero])
+  · exact Or.inr fun x => (j (f.hom x)).trans (h x)
+
+private theorem SpreadFrame.cancelLeft {V W Z : ModuleCat k} {u : SpreadFrame V} {v : SpreadFrame W}
+    {w : SpreadFrame Z} {f : V ⟶ W} {g : W ⟶ Z} [Epi f]
+    (hf : u.Along v f) (hh : u.Along w (f ≫ g)) : v.Along w g := by
+  obtain h | h := hh
+  · exact Or.inl ((cancel_epi f).mp (h.trans (comp_zero).symm))
+  · obtain h0 | h0 := hf
+    · left
+      apply (cancel_epi f).mp
+      rw [h0, zero_comp, zero_comp]
+    · right
+      intro y
+      obtain ⟨x, rfl⟩ := (ModuleCat.epi_iff_surjective f).mp inferInstance y
+      exact (h x).trans (h0 x).symm
+
+private theorem SpreadFrame.cancelRight {V W Z : ModuleCat k} {u : SpreadFrame V} {v : SpreadFrame W}
+    {w : SpreadFrame Z} {f : V ⟶ W} {g : W ⟶ Z} [Mono g]
+    (hg : v.Along w g) (hh : u.Along w (f ≫ g)) : u.Along v f := by
+  obtain h | h := hh
+  · exact Or.inl ((cancel_mono g).mp (h.trans (zero_comp).symm))
+  · obtain h0 | h0 := hg
+    · left
+      apply (cancel_mono g).mp
+      rw [h0, comp_zero, comp_zero]
+    · exact Or.inr fun x => (h0 (f.hom x)).symm.trans (h x)
+
+private def SpreadFrame.ofMono {V W : ModuleCat k} (v : SpreadFrame W) (f : V ⟶ W) [Mono f] :
+    SpreadFrame V := ⟨v.coord.comp f.hom, v.injective.comp ((ModuleCat.mono_iff_injective f).mp inferInstance)⟩
+
+private theorem SpreadFrame.ofMono_along {V W : ModuleCat k} (v : SpreadFrame W) (f : V ⟶ W) [Mono f] :
+    (v.ofMono f).Along v f := Or.inr fun _ => rfl
+
+private theorem SpreadFrame.nonzero_injective {V W : ModuleCat k} (u : SpreadFrame V) (f : V ⟶ W)
+    (hf : f ≠ 0) : Function.Injective f.hom := by
+  intro x y hxy
+  by_contra hne
+  have hu : u.coord (x - y) ≠ 0 := by
+    intro h
+    apply hne
+    apply sub_eq_zero.mp
+    apply u.injective
+    exact h.trans (map_zero _).symm
+  have hx : f.hom (x - y) = 0 := by rw [map_sub, hxy, sub_self]
+  apply hf
+  apply ModuleCat.hom_ext
+  ext z
+  have hz : z = (u.coord z / u.coord (x - y)) • (x - y) := by
+    apply u.injective
+    rw [map_smul, smul_eq_mul, div_mul_cancel₀ _ hu]
+  simp only [ModuleCat.hom_zero, LinearMap.zero_apply]
+  calc
+    f.hom z = f.hom ((u.coord z / u.coord (x - y)) • (x - y)) := congrArg _ hz
+    _ = 0 := by rw [map_smul, hx, smul_zero]
+
+private def SpreadFrame.ofEpi {V W : ModuleCat k} (u : SpreadFrame V) (f : V ⟶ W) [Epi f] :
+    SpreadFrame W := by
+  classical
+  by_cases hf : f = 0
+  · have hs : Subsingleton W := by
+      have hsur := (ModuleCat.epi_iff_surjective f).mp inferInstance
+      subst f
+      constructor
+      intro x y
+      obtain ⟨a, ha⟩ := hsur x
+      obtain ⟨b, hb⟩ := hsur y
+      exact ha.symm.trans hb
+    exact ⟨0, fun _ _ _ => hs.elim _ _⟩
+  · let e := LinearEquiv.ofBijective f.hom ⟨u.nonzero_injective f hf, (ModuleCat.epi_iff_surjective f).mp inferInstance⟩
+    exact ⟨u.coord.comp e.symm.toLinearMap, u.injective.comp e.symm.injective⟩
+
+private theorem SpreadFrame.ofEpi_along {V W : ModuleCat k} (u : SpreadFrame V) (f : V ⟶ W) [Epi f] :
+    u.Along (u.ofEpi f) f := by
+  unfold SpreadFrame.ofEpi
+  split
+  · exact Or.inl ‹_›
+  · right
+    intro x
+    change u.coord ((LinearEquiv.ofBijective f.hom _).symm (f.hom x)) = u.coord x
+    exact congrArg u.coord ((LinearEquiv.ofBijective f.hom _).symm_apply_apply x)
+
+private structure SpreadFrame.Grid (M : Rep2 k) where
+  atGrade : ∀ p, SpreadFrame (M.obj p)
+  along : ∀ {p q} (f : p ⟶ q), (atGrade p).Along (atGrade q) (M.map f)
+
+private def spread_frame_grid (I : Spread Grade2) : SpreadFrame.Grid (I.module k) where
+  atGrade := fun p => ⟨(I.toConvexSupport.value k p).subtype, Subtype.val_injective⟩
+  along := fun {p q} f => by
+    let U := I.toConvexSupport
+    by_cases hq : q ∈ U.set
+    · right
+      intro x
+      exact (U.map_coe f x).trans (ite_eq_left hq)
+    · left
+      apply ModuleCat.hom_ext
+      ext x
+      apply Subtype.ext
+      exact (U.map_coe f x).trans (ite_eq_right hq)
+
+private def SpreadFrame.Grid.quotient {M N : Rep2 k} (F : Grid M) (q : M ⟶ N) [Epi q] : Grid N where
+  atGrade := fun p => (F.atGrade p).ofEpi (q.app p)
+  along := fun {p r} m => by
+    apply SpreadFrame.cancelLeft ((F.atGrade p).ofEpi_along (q.app p))
+    rw [← q.naturality m]
+    exact SpreadFrame.comp (F.along m) ((F.atGrade r).ofEpi_along (q.app r))
+
+private def SpreadFrame.Grid.subspace {M N : Rep2 k} (F : Grid N) (i : M ⟶ N) [Mono i] : Grid M where
+  atGrade := fun p => (F.atGrade p).ofMono (i.app p)
+  along := fun {p r} m => by
+    apply SpreadFrame.cancelRight ((F.atGrade r).ofMono_along (i.app r))
+    rw [i.naturality m]
+    exact SpreadFrame.comp ((F.atGrade p).ofMono_along (i.app p)) (F.along m)
+
+private theorem spread_boundary_frames (I : Spread Grade2) (hI : PFD (I.module k)) :
+    ∃ F : ∀ w, SpreadFrame ((boundaryOf (I.module k) hI).obj w),
+      ∀ a, (F (boundaryQuiver.source a)).Along (F (boundaryQuiver.target a)) ((boundaryOf (I.module k) hI).map a) := by
+  let M := I.module k
+  let A := boundary M hI
+  let F := spread_frame_grid (k := k) I
+  let q : M ⟶ birthXY M := cokernel.π (xyMap M)
+  let i : closedXY M ⟶ M := kernel.ι (outgoing M xyGrade xyGrade_nonneg)
+  let qx : birthXY M ⟶ birthX (birthXY M) := cokernel.π (xMap (birthXY M))
+  let qy : birthXY M ⟶ birthY (birthXY M) := cokernel.π (yMap (birthXY M))
+  let ix : closedX (closedXY M) ⟶ closedXY M := kernel.ι (outgoing (closedXY M) xGrade xGrade_nonneg)
+  let iy : closedY (closedXY M) ⟶ closedXY M := kernel.ι (outgoing (closedXY M) yGrade yGrade_nonneg)
+  let : Epi q := show Epi (cokernel.π (xyMap M)) by infer_instance
+  let : Mono i := show Mono (kernel.ι (outgoing M xyGrade xyGrade_nonneg)) by infer_instance
+  let : Epi qx := show Epi (cokernel.π (xMap (birthXY M))) by infer_instance
+  let : Epi qy := show Epi (cokernel.π (yMap (birthXY M))) by infer_instance
+  let : Mono ix := show Mono (kernel.ι (outgoing (closedXY M) xGrade xGrade_nonneg)) by infer_instance
+  let : Mono iy := show Mono (kernel.ι (outgoing (closedXY M) yGrade yGrade_nonneg)) by infer_instance
+  let B := F.quotient q
+  let D := F.subspace i
+  let L := B.quotient qx
+  let B' := B.quotient qy
+  let R := D.subspace ix
+  let U := D.subspace iy
+  let G (w : BoundaryVertex) : SpreadFrame ((boundaryOf M hI).obj w) :=
+    match w with
+    | (p, .dl) => B.atGrade p
+    | (p, .left) => L.atGrade p
+    | (p, .down) => B'.atGrade p
+    | (p, .ur) => D.atGrade p
+    | (p, .right) => R.atGrade p
+    | (p, .up) => U.atGrade p
+  refine ⟨G, ?_⟩
+  have dlL (p : Grade2) := (B.atGrade p).ofEpi_along (qx.app p)
+  have dlD (p : Grade2) := (B.atGrade p).ofEpi_along (qy.app p)
+  have rUr (p : Grade2) := (D.atGrade p).ofMono_along (ix.app p)
+  have uUr (p : Grade2) := (D.atGrade p).ofMono_along (iy.app p)
+  have uM (p : Grade2) := (F.atGrade p).ofMono_along (i.app p)
+  have mB (p : Grade2) := (F.atGrade p).ofEpi_along (q.app p)
+  rintro ⟨p, a⟩
+  change (G (boundarySource (p, a))).Along (G (boundaryTarget (p, a))) ((boundaryArrows A).map (p, a))
+  cases a
+  case dlDown =>
+    erw [(boundaryArrows A).dlDown]
+    exact dlD p
+  case downDl =>
+    apply SpreadFrame.cancelLeft (dlD p)
+    change _ ≫ _ = 0 ∨ _
+    erw [show qy.app p = (boundaryArrows A).map (p, .dlDown) from ((boundaryArrows A).dlDown p).symm,
+      (boundaryArrows A).downDl]
+    exact B.along _
+  case upUr =>
+    erw [(boundaryArrows A).upUr]
+    exact uUr p
+  case urUp =>
+    apply SpreadFrame.cancelRight (uUr (p + xGrade))
+    erw [show iy.app (p + xGrade) = (boundaryArrows A).map (p + xGrade, .upUr) from ((boundaryArrows A).upUr _).symm,
+      (boundaryArrows A).urUp]
+    exact D.along _
+  case dlLeft =>
+    erw [(boundaryArrows A).dlLeft]
+    exact dlL p
+  case leftDl =>
+    apply SpreadFrame.cancelLeft (dlL p)
+    erw [show qx.app p = (boundaryArrows A).map (p, .dlLeft) from ((boundaryArrows A).dlLeft p).symm,
+      (boundaryArrows A).leftDl]
+    exact B.along _
+  case rightUr =>
+    erw [(boundaryArrows A).rightUr]
+    exact rUr p
+  case urRight =>
+    apply SpreadFrame.cancelRight (rUr (p + yGrade))
+    erw [show ix.app (p + yGrade) = (boundaryArrows A).map (p + yGrade, .rightUr) from ((boundaryArrows A).rightUr _).symm,
+      (boundaryArrows A).urRight]
+    exact D.along _
+  case upLeft =>
+    erw [(boundaryArrows A).upLeft]
+    exact SpreadFrame.comp (uUr p) (SpreadFrame.comp (uM p) (SpreadFrame.comp (mB p) (dlL p)))
+  case rightDown =>
+    erw [(boundaryArrows A).rightDown]
+    exact SpreadFrame.comp (rUr p) (SpreadFrame.comp (uM p) (SpreadFrame.comp (mB p) (dlD p)))
+
+
+
+open BoundQuiver in
+private theorem spread_cycle_directed_unique {Q : BoundQuiver} (W : CycleWord Q) (A : LaurentSpace k)
+    (a : Q.Arrow) {i j l : Fin W.length} (hj : (W.occurrences A).directed a i j)
+    (hl : (W.occurrences A).directed a i l) : j = l := by
+  change (W.letter i = ⟨a, true⟩ ∧ j = W.next i) ∨ (W.letter j = ⟨a, false⟩ ∧ i = W.next j) at hj
+  change (W.letter i = ⟨a, true⟩ ∧ l = W.next i) ∨ (W.letter l = ⟨a, false⟩ ∧ i = W.next l) at hl
+  rcases hj with ⟨hif, hji⟩ | ⟨hjb, hij⟩ <;> rcases hl with ⟨hif', hli⟩ | ⟨hlb, hil⟩
+  · exact hji.trans hli.symm
+  · subst i
+    have h : (W.letter l).Follows (W.letter (W.next l)) := W.follows l
+    rw [hlb, hif] at h
+    exact (h.2.1 rfl).elim
+  · subst i
+    have h : (W.letter j).Follows (W.letter (W.next j)) := W.follows j
+    rw [hjb, hif'] at h
+    exact (h.2.1 rfl).elim
+  · exact add_right_cancel (show W.next j = W.next l from hij.symm.trans hil)
+
+open BoundQuiver in
+private theorem spread_cycle_frames_monodromy {Q : BoundQuiver} (W : CycleWord Q) (A : LaurentSpace k)
+    (hA : ¬ Subsingleton A.space) (R : Q.Rep k) (e : Iso (W.rep A) R)
+    (F : ∀ v, SpreadFrame (R.obj v))
+    (hF : ∀ a, (F (Q.source a)).Along (F (Q.target a)) (R.map a)) :
+    A.monodromy = LinearEquiv.refl k A.space := by
+  let O := W.occurrences A
+  let L (v : Q.Vertex) (i : O.Fiber v) (x : A.space) := (F v).coord ((e.app v).hom (Finsupp.single i x))
+  let U (i : Fin W.length) (x : A.space) := L (W.vertex i) ⟨i, rfl⟩ x
+  have linj (v : Q.Vertex) (i : O.Fiber v) : Function.Injective (L v i) := by
+    have := e.isIso v
+    exact (F v).injective.comp (((asIso (e.app v)).toLinearEquiv.injective).comp (Finsupp.single_injective i))
+  have leq (v : Q.Vertex) (i : O.Fiber v) (x : A.space) : L v i x = U i.val x := by
+    obtain ⟨i, rfl⟩ := i
+    rfl
+  have Ui (i : Fin W.length) : Function.Injective (U i) := linj _ _
+  have s0 (v : Q.Vertex) (i : O.Fiber v) : L v i 0 = 0 := by
+    let m : (O.Fiber v →₀ O.space) →ₗ[k] R.obj v := (e.app v).hom
+    change (F v).coord (m (Finsupp.single i (0 : O.space))) = 0
+    rw [Finsupp.single_zero, m.map_zero, (F v).coord.map_zero]
+  let : Nontrivial A.space := not_subsingleton_iff_nontrivial.mp hA
+  have commute (a : Q.Arrow) (i : O.Fiber (Q.source a)) (j : O.Fiber (Q.target a))
+      (hij : O.directed a i.val j.val) (g : A.space ≃ₗ[k] A.space)
+      (hcoef : O.coefficient a i.val j.val = g.toLinearMap) :
+      ∀ x, U j.val (g x) = U i.val x := by
+    have hmap (x : A.space) : (O.map a).hom (Finsupp.single i x) = Finsupp.single j (g x) := by
+      have hex : ∃ j : O.Fiber (Q.target a), O.directed a i.val j.val := ⟨j, hij⟩
+      have heq : hex.choose = j := Subtype.ext (spread_cycle_directed_unique W A a hex.choose_spec hij)
+      erw [decomposition_map_single O a i (show O.space from x), dite_eq_left hex, heq, hcoef] <;> rfl
+    have hh (x : A.space) : L (Q.target a) j (g x) =
+        (F (Q.target a)).coord ((R.map a).hom ((e.app (Q.source a)).hom (Finsupp.single i x))) := by
+      have h := congrArg (fun f : O.obj (Q.source a) ⟶ R.obj (Q.target a) =>
+        (F (Q.target a)).coord (f.hom (Finsupp.single i x))) (e.comm a)
+      change (F (Q.target a)).coord ((e.app (Q.target a)).hom ((O.map a).hom (Finsupp.single i x))) = _ at h
+      rw [hmap] at h
+      exact h
+    obtain hz | hn := hF a
+    · obtain ⟨x, hx⟩ := exists_ne (0 : A.space)
+      exfalso
+      apply hx
+      apply g.injective
+      apply linj _ j
+      rw [g.map_zero, s0, hh, hz]
+      simp
+    · intro x
+      rw [← leq _ j, ← leq _ i, hh, hn]
+  let E (i : Fin W.length) : A.space ≃ₗ[k] A.space :=
+    if i.val + 1 = W.length then A.monodromy else LinearEquiv.refl k A.space
+  have step (i : Fin W.length) (x : A.space) : U (W.next i) (E i x) = U i x := by
+    let a := (W.letter i).arrow
+    cases h : (W.letter i).forward
+    · have hw : W.letter i = ⟨a, false⟩ := congrArg (Letter.mk a) h
+      have hn : W.letter (W.next i) ≠ ⟨a, true⟩ := by
+        intro he
+        have hf : (W.letter i).Follows (W.letter (W.next i)) := W.follows i
+        rw [hw, he] at hf
+        exact hf.2.1 rfl
+      let p : O.Fiber (Q.source a) := ⟨W.next i, (W.finish_eq i).symm.trans (congrArg Letter.finish hw)⟩
+      let q : O.Fiber (Q.target a) := ⟨i, (W.start_eq i).symm.trans (congrArg Letter.start hw)⟩
+      have hcoef : O.coefficient a p.val q.val = (E i).symm.toLinearMap := by
+        change (if W.letter (W.next i) = ⟨a, true⟩ ∧ i = W.next (W.next i) ∧
+          (W.next i).val + 1 = W.length then A.monodromy.toLinearMap else if W.letter i = ⟨a, false⟩ ∧
+          W.next i = W.next i ∧ i.val + 1 = W.length then A.monodromy.symm.toLinearMap else LinearMap.id) = _
+        by_cases hh : i.val + 1 = W.length <;> simp [E, hw, hn, hh]
+      have hc := commute a p q (Or.inr ⟨hw, rfl⟩) (E i).symm hcoef (E i x)
+      change U i ((E i).symm (E i x)) = U (W.next i) (E i x) at hc
+      rw [LinearEquiv.symm_apply_apply] at hc
+      exact hc.symm
+    · have hw : W.letter i = ⟨a, true⟩ := congrArg (Letter.mk a) h
+      have hn : W.letter (W.next i) ≠ ⟨a, false⟩ := by
+        intro he
+        have hf : (W.letter i).Follows (W.letter (W.next i)) := W.follows i
+        rw [hw, he] at hf
+        exact hf.2.1 rfl
+      let p : O.Fiber (Q.source a) := ⟨i, (W.start_eq i).symm.trans (congrArg Letter.start hw)⟩
+      let q : O.Fiber (Q.target a) := ⟨W.next i, (W.finish_eq i).symm.trans (congrArg Letter.finish hw)⟩
+      have hcoef : O.coefficient a p.val q.val = (E i).toLinearMap := by
+        change (if W.letter i = ⟨a, true⟩ ∧ W.next i = W.next i ∧ i.val + 1 = W.length then
+          A.monodromy.toLinearMap else if W.letter (W.next i) = ⟨a, false⟩ ∧ i = W.next (W.next i) ∧
+          (W.next i).val + 1 = W.length then A.monodromy.symm.toLinearMap else LinearMap.id) = _
+        by_cases hh : i.val + 1 = W.length <;> simp [E, hw, hn, hh]
+      exact commute a p q (Or.inl ⟨hw, rfl⟩) (E i) hcoef x
+  let z : Fin W.length := ⟨0, W.positive⟩
+  have next_val (i : Fin W.length) : (W.next i).val = (i.val + 1) % W.length := by
+    change (i.val + 1 % W.length) % W.length = _
+    exact Nat.add_mod_mod _ _ _
+  have fix (n : ℕ) (hn : n < W.length) (x : A.space) : U ⟨n, hn⟩ x = U z x := by
+    induction n with
+    | zero => rfl
+    | succ n ih =>
+      let j : Fin W.length := ⟨n, by omega⟩
+      have hj : W.next j = ⟨n + 1, hn⟩ := Fin.ext ((next_val j).trans (Nat.mod_eq_of_lt hn))
+      have hh : E j = LinearEquiv.refl k A.space := by
+        have hh' : j.val + 1 ≠ W.length := by change n + 1 ≠ W.length; omega
+        exact ite_eq_right hh'
+      have ht := step j x
+      rw [hj, hh] at ht
+      exact ht.trans (ih j.isLt)
+  let l : Fin W.length := ⟨W.length - 1, by have := W.positive; omega⟩
+  have hl : l.val + 1 = W.length := by change W.length - 1 + 1 = W.length; have := W.positive; omega
+  have hn : W.next l = z := Fin.ext (by rw [next_val, hl, Nat.mod_self])
+  ext x
+  apply Ui z
+  have he := step l x
+  rw [hn, show E l = A.monodromy from ite_eq_left hl] at he
+  exact he.trans (fix l.val l.isLt x)
+
+
+
 /-- Corollary G, p. 31. A single spread has one boundary component with identity monodromy in dimension one. -/
 theorem spread_boundary_component (I : Spread Grade2) (hI : FiniteRep (I.module k)) :
     ∃ C : BoundaryComponent k, Module.finrank k C.coefficients.space = 1 ∧
       C.coefficients.monodromy = LinearEquiv.refl k C.coefficients.space ∧
       Nonempty (BoundQuiver.Iso (boundaryOf (I.module k) hI.1) C.rep) := by
-  sorry
+  obtain ⟨C, hd, ⟨e⟩⟩ := spread_single_component I hI
+  obtain ⟨ei⟩ := decomposition_iso_symm e
+  obtain ⟨F, hF⟩ := spread_boundary_frames I hI.1
+  have hm := spread_cycle_frames_monodromy (curveCycle C.curve) C.coefficients
+    C.indecomposable.1 _ ei F hF
+  exact ⟨C, hd, hm, ⟨e⟩⟩
 
 private theorem boundary_dimension_balance (M : Rep2 k) (hM : PFD M) (p : Grade2) :
     Module.finrank k ((boundaryOf M hM).obj (p + xyGrade, .dl)) + Module.finrank k (M.obj p) =
@@ -1195,22 +1813,6 @@ private theorem boundary_dimension_balance (M : Rep2 k) (hM : PFD M) (p : Grade2
   change Module.finrank k ((boundaryOf M hM).obj (q, .dl)) + Module.finrank k (M.obj p) =
     Module.finrank k ((boundaryOf M hM).obj (p, .ur)) + Module.finrank k (M.obj q)
   omega
-
-private theorem spread_fiber_support (I : Spread Grade2) (p : Grade2) :
-    p ∈ I.set ↔ ¬ IsZero ((I.module k).obj p) := by
-  let U := I.toConvexSupport
-  constructor
-  · intro hp hz
-    let x : U.value k p := ⟨1, by simp only [ConvexSupport.value,
-      ite_eq_left (show p ∈ U.set from hp), Submodule.mem_top]⟩
-    have h := (ModuleCat.isZero_iff_subsingleton.mp hz).allEq x 0
-    exact one_ne_zero (congrArg Subtype.val h)
-  · intro hp
-    by_contra hn
-    apply hp
-    apply ModuleCat.isZero_iff_subsingleton.mpr
-    refine ⟨fun x y => Subtype.ext ?_⟩
-    exact (U.value_coe_eq_zero hn x).trans (U.value_coe_eq_zero hn y).symm
 
 /-- Corollary G, p. 31. The two tracks of the boundary recover the original diagonal slices. -/
 theorem spread_boundary_injective (I J : Spread Grade2) (hI : FiniteRep (I.module k))
@@ -1283,12 +1885,308 @@ theorem spread_boundary_injective (I J : Spread Grade2) (hI : FiniteRep (I.modul
           subst B
           rfl
 
+private theorem spread_birth_natural {M N : Rep2 k} (f : M ⟶ N) (d : Grade2) (hd : 0 ≤ d) :
+    cokernel.π (incoming M d hd) ≫ birthMap f d hd = f ≫ cokernel.π (incoming N d hd) := by
+  simp [birthMap]
+
+private theorem spread_death_natural {M N : Rep2 k} (f : M ⟶ N) (d : Grade2) (hd : 0 ≤ d) :
+    closedDeathMap f d hd ≫ kernel.ι (outgoing N d hd) = kernel.ι (outgoing M d hd) ≫ f := by
+  exact kernel.lift_ι _ _ _
+
+private def spread_boundary_map {M N : Rep2 k} (hM : PFD M) (hN : PFD N) (f : M ⟶ N) :
+    BoundaryMap (boundary M hM) (boundary N hN) := by
+  let b := birthMap f xyGrade xyGrade_nonneg
+  let d := closedDeathMap f xyGrade xyGrade_nonneg
+  have sq (u v : Grade2) (hu : 0 ≤ u) (hv : 0 ≤ v) :
+      (kernel.ι (outgoing (closedXY M) u hu) ≫ kernel.ι (outgoing M xyGrade xyGrade_nonneg) ≫
+        cokernel.π (xyMap M) ≫ cokernel.π (incoming (birthXY M) v hv)) ≫ birthMap b v hv =
+      closedDeathMap d u hu ≫ kernel.ι (outgoing (closedXY N) u hu) ≫
+        kernel.ι (outgoing N xyGrade xyGrade_nonneg) ≫ cokernel.π (xyMap N) ≫
+        cokernel.π (incoming (birthXY N) v hv) :=
+    (CommSq.horiz_comp (CommSq.mk (spread_death_natural d u hu).symm)
+      (CommSq.horiz_comp (CommSq.mk (spread_death_natural f xyGrade xyGrade_nonneg).symm)
+        (CommSq.horiz_comp (CommSq.mk (spread_birth_natural f xyGrade xyGrade_nonneg))
+          (CommSq.mk (spread_birth_natural b v hv))))).w
+  exact ⟨b, d, sq yGrade xGrade yGrade_nonneg xGrade_nonneg,
+    sq xGrade yGrade xGrade_nonneg yGrade_nonneg⟩
+
+private def spread_boundary_qmap {M N : Rep2 k} (hM : PFD M) (hN : PFD N) (f : M ⟶ N) :
+    BoundQuiver.Map (boundaryOf M hM) (boundaryOf N hN) :=
+  (lemma6_4 (boundary M hM) (boundary N hN) (boundary_admissible M hM)
+    (boundary_admissible N hN)).choose (spread_boundary_map hM hN f)
+
+private theorem spread_boundary_qmap_app {M N : Rep2 k} (hM : PFD M) (hN : PFD N) (f : M ⟶ N)
+    (p : Grade2) (v : BoundaryCorner) : (spread_boundary_qmap hM hN f).app (p, v) =
+      match v with
+      | .dl => (birthMap f xyGrade xyGrade_nonneg).app p
+      | .left => (birthMap (birthMap f xyGrade xyGrade_nonneg) xGrade xGrade_nonneg).app p
+      | .down => (birthMap (birthMap f xyGrade xyGrade_nonneg) yGrade yGrade_nonneg).app p
+      | .ur => (closedDeathMap f xyGrade xyGrade_nonneg).app p
+      | .right => (closedDeathMap (closedDeathMap f xyGrade xyGrade_nonneg) xGrade xGrade_nonneg).app p
+      | .up => (closedDeathMap (closedDeathMap f xyGrade xyGrade_nonneg) yGrade yGrade_nonneg).app p := by
+  let A := boundary M hM
+  let B := boundary N hN
+  let g := spread_boundary_qmap hM hN f
+  have hag := (lemma6_4 A B (boundary_admissible M hM) (boundary_admissible N hN)).choose_spec.1
+    (spread_boundary_map hM hN f) p
+  have hb : g.app (p, .dl) = (birthMap f xyGrade xyGrade_nonneg).app p := hag.1
+  have hd : g.app (p, .ur) = (closedDeathMap f xyGrade xyGrade_nonneg).app p := hag.2
+  have b (u : Grade2) (hu : 0 ≤ u)
+      (z : (cokernel (incoming A.birth u hu)).obj p ⟶ (cokernel (incoming B.birth u hu)).obj p)
+      (hg : (cokernel.π (incoming A.birth u hu)).app p ≫ z =
+        g.app (p, .dl) ≫ (cokernel.π (incoming B.birth u hu)).app p) :
+      z = (birthMap (birthMap f xyGrade xyGrade_nonneg) u hu).app p := by
+    apply (cancel_epi ((cokernel.π (incoming A.birth u hu)).app p)).mp
+    exact hg.trans ((congrArg (· ≫ (cokernel.π (incoming B.birth u hu)).app p) hb).trans
+      (NatTrans.congr_app (spread_birth_natural (birthMap f xyGrade xyGrade_nonneg) u hu) p).symm)
+  have d (u : Grade2) (hu : 0 ≤ u)
+      (z : (kernel (outgoing A.death u hu)).obj p ⟶ (kernel (outgoing B.death u hu)).obj p)
+      (hg : (kernel.ι (outgoing A.death u hu)).app p ≫ g.app (p, .ur) =
+        z ≫ (kernel.ι (outgoing B.death u hu)).app p) :
+      z = (closedDeathMap (closedDeathMap f xyGrade xyGrade_nonneg) u hu).app p := by
+    apply (cancel_mono ((kernel.ι (outgoing B.death u hu)).app p)).mp
+    exact hg.symm.trans ((congrArg ((kernel.ι (outgoing A.death u hu)).app p ≫ ·) hd).trans
+      (NatTrans.congr_app (spread_death_natural (closedDeathMap f xyGrade xyGrade_nonneg) u hu) p).symm)
+  cases v
+  · exact hb
+  · refine b xGrade xGrade_nonneg (g.app (p, .left)) ?_
+    have hh := g.comm (p, .dlLeft)
+    change (boundaryArrows A).map (p, .dlLeft) ≫ _ = _ ≫ (boundaryArrows B).map (p, .dlLeft) at hh
+    erw [(boundaryArrows A).dlLeft, (boundaryArrows B).dlLeft] at hh
+    exact hh
+  · refine b yGrade yGrade_nonneg (g.app (p, .down)) ?_
+    have hh := g.comm (p, .dlDown)
+    change (boundaryArrows A).map (p, .dlDown) ≫ _ = _ ≫ (boundaryArrows B).map (p, .dlDown) at hh
+    erw [(boundaryArrows A).dlDown, (boundaryArrows B).dlDown] at hh
+    exact hh
+  · exact hd
+  · refine d xGrade xGrade_nonneg (g.app (p, .right)) ?_
+    have hh := g.comm (p, .rightUr)
+    change (boundaryArrows A).map (p, .rightUr) ≫ _ = _ ≫ (boundaryArrows B).map (p, .rightUr) at hh
+    erw [(boundaryArrows A).rightUr, (boundaryArrows B).rightUr] at hh
+    exact hh
+  · refine d yGrade yGrade_nonneg (g.app (p, .up)) ?_
+    have hh := g.comm (p, .upUr)
+    change (boundaryArrows A).map (p, .upUr) ≫ _ = _ ≫ (boundaryArrows B).map (p, .upUr) at hh
+    erw [(boundaryArrows A).upUr, (boundaryArrows B).upUr] at hh
+    exact hh
+
+private theorem spread_birth_comp {A B C : Rep2 k} (f : A ⟶ B) (g : B ⟶ C)
+    (d : Grade2) (hd : 0 ≤ d) : birthMap (f ≫ g) d hd = birthMap f d hd ≫ birthMap g d hd := by
+  apply (cancel_epi (cokernel.π (incoming A d hd))).mp
+  simp only [spread_birth_natural, Category.assoc, ← Category.assoc (cokernel.π (incoming A d hd)),
+    spread_birth_natural, Category.assoc, spread_birth_natural]
+
+private theorem spread_death_comp {A B C : Rep2 k} (f : A ⟶ B) (g : B ⟶ C)
+    (d : Grade2) (hd : 0 ≤ d) :
+    closedDeathMap (f ≫ g) d hd = closedDeathMap f d hd ≫ closedDeathMap g d hd := by
+  apply (cancel_mono (kernel.ι (outgoing C d hd))).mp
+  erw [spread_death_natural (f ≫ g), Category.assoc (closedDeathMap f d hd), spread_death_natural g,
+    ← Category.assoc (closedDeathMap f d hd), spread_death_natural f, Category.assoc]
+  rfl
+
+private theorem spread_birth_id (A : Rep2 k) (d : Grade2) (hd : 0 ≤ d) :
+    birthMap (𝟙 A) d hd = 𝟙 _ := by
+  apply (cancel_epi (cokernel.π (incoming A d hd))).mp
+  rw [spread_birth_natural, Category.id_comp, Category.comp_id]
+
+private theorem spread_death_id (A : Rep2 k) (d : Grade2) (hd : 0 ≤ d) :
+    closedDeathMap (𝟙 A) d hd = 𝟙 _ := by
+  apply (cancel_mono (kernel.ι (outgoing A d hd))).mp
+  erw [spread_death_natural (𝟙 A), Category.id_comp, Category.comp_id]
+
+private theorem spread_birth_sum {A B : Rep2 k} {ι : Type} (s : Finset ι) (f : ι → (A ⟶ B))
+    (d : Grade2) (hd : 0 ≤ d) : birthMap (∑ i ∈ s, f i) d hd = ∑ i ∈ s, birthMap (f i) d hd := by
+  apply (cancel_epi (cokernel.π (incoming A d hd))).mp
+  rw [spread_birth_natural, Preadditive.sum_comp, Preadditive.comp_sum]
+  simp only [spread_birth_natural]
+
+private theorem spread_death_sum {A B : Rep2 k} {ι : Type} (s : Finset ι) (f : ι → (A ⟶ B))
+    (d : Grade2) (hd : 0 ≤ d) :
+    closedDeathMap (∑ i ∈ s, f i) d hd = ∑ i ∈ s, closedDeathMap (f i) d hd := by
+  apply (cancel_mono (kernel.ι (outgoing B d hd))).mp
+  erw [spread_death_natural (∑ i ∈ s, f i), Preadditive.sum_comp, Preadditive.comp_sum]
+  exact Finset.sum_congr rfl fun i _ => (spread_death_natural (f i) d hd).symm
+
+private theorem spread_qmap_comp {A B C : Rep2 k} (hA : PFD A) (hB : PFD B) (hC : PFD C)
+    (f : A ⟶ B) (g : B ⟶ C) (v : BoundaryVertex) :
+    (spread_boundary_qmap hA hC (f ≫ g)).app v =
+      (spread_boundary_qmap hA hB f).app v ≫ (spread_boundary_qmap hB hC g).app v := by
+  rcases v with ⟨p, s⟩
+  cases s <;> (simp only [spread_boundary_qmap_app, spread_birth_comp, spread_death_comp]; rfl)
+
+private theorem spread_qmap_id {A : Rep2 k} (hA : PFD A) (v : BoundaryVertex) :
+    (spread_boundary_qmap hA hA (𝟙 A)).app v = 𝟙 _ := by
+  rcases v with ⟨p, s⟩
+  cases s <;> (simp only [spread_boundary_qmap_app, spread_birth_id, spread_death_id]; rfl)
+
+private theorem spread_qmap_sum {A B : Rep2 k} (hA : PFD A) (hB : PFD B) {ι : Type}
+    (s : Finset ι) (f : ι → (A ⟶ B)) (v : BoundaryVertex) :
+    (spread_boundary_qmap hA hB (∑ i ∈ s, f i)).app v =
+      ∑ i ∈ s, (spread_boundary_qmap hA hB (f i)).app v := by
+  rcases v with ⟨p, t⟩
+  cases t <;> (simp only [spread_boundary_qmap_app, spread_birth_sum, spread_death_sum, NatTrans.app_sum]; rfl)
+
+private theorem spread_qmap_zero {A B : Rep2 k} (hA : PFD A) (hB : PFD B) (v : BoundaryVertex) :
+    (spread_boundary_qmap hA hB (0 : A ⟶ B)).app v = 0 := by
+  simpa using spread_qmap_sum hA hB (∅ : Finset Unit) (fun _ => 0) v
+
+private theorem spread_boundary_sum {ι : Type} [Fintype ι] (D : ι → Rep2 k)
+    (h : ∀ i, PFD (D i)) (hD : PFD (∐ D)) :
+    Nonempty (BoundQuiver.Iso (BoundQuiver.sum fun i => boundaryOf (D i) (h i)) (boundaryOf (∐ D) hD)) := by
+  let X (v : BoundaryVertex) := fun i => (boundaryOf (D i) (h i)).obj v
+  let a (v : BoundaryVertex) (i : ι) := (spread_boundary_qmap (h i) hD (Sigma.ι D i)).app v
+  let b (v : BoundaryVertex) (i : ι) := (spread_boundary_qmap hD (h i) (Sigma.π D i)).app v
+  have hab (v : BoundaryVertex) (i j : ι) : a v i ≫ b v j = Sigma.ι (X v) i ≫ Sigma.π (X v) j := by
+    change (spread_boundary_qmap (h i) hD (Sigma.ι D i)).app v ≫
+      (spread_boundary_qmap hD (h j) (Sigma.π D j)).app v = _
+    rw [← spread_qmap_comp]
+    by_cases he : i = j
+    · subst j
+      erw [Sigma.ι_π, Sigma.ι_π, dite_eq_left rfl, dite_eq_left rfl, eqToHom_refl, eqToHom_refl, spread_qmap_id]
+    · erw [Sigma.ι_π_of_ne D he, Sigma.ι_π_of_ne (X v) he, spread_qmap_zero]
+  have total : ∑ i, Sigma.π D i ≫ Sigma.ι D i = 𝟙 _ := by
+    apply Sigma.hom_ext
+    intro i
+    rw [Preadditive.comp_sum, Category.comp_id, Finset.sum_eq_single i]
+    · simp [← Category.assoc]
+    · intro j _ hj
+      rw [← Category.assoc, Sigma.ι_π_of_ne D (Ne.symm hj), zero_comp]
+    · simp
+  let F (v : BoundaryVertex) := Sigma.desc (a v)
+  let G (v : BoundaryVertex) := ∑ i, b v i ≫ Sigma.ι (X v) i
+  refine ⟨⟨⟨F, ?_⟩, ?_⟩⟩
+  · intro e
+    apply Sigma.hom_ext
+    intro i
+    change Sigma.ι (X (boundarySource e)) i ≫ (_ ≫ F _) = Sigma.ι _ i ≫ (F _ ≫ _)
+    erw [← Category.assoc, show Sigma.ι (X (boundarySource e)) i ≫
+        (BoundQuiver.sum fun j => boundaryOf (D j) (h j)).map e =
+          (boundaryOf (D i) (h i)).map e ≫ Sigma.ι (X (boundaryTarget e)) i from Sigma.ι_comp_desc _ _,
+      Category.assoc, ← Category.assoc (Sigma.ι (X (boundarySource e)) i)]
+    have hF (v : BoundaryVertex) : Sigma.ι (X v) i ≫ F v = a v i := Sigma.ι_comp_desc _ _
+    erw [hF, hF]
+    exact (spread_boundary_qmap (h i) hD (Sigma.ι D i)).comm e
+  · intro v
+    refine ⟨⟨G v, ?_, ?_⟩⟩
+    · change BoundaryVertex at v
+      apply Sigma.hom_ext
+      intro i
+      change Sigma.ι (X v) i ≫ (F v ≫ G v) = Sigma.ι (X v) i ≫ 𝟙 _
+      rw [← Category.assoc, Category.comp_id]
+      simp only [F, G, Sigma.ι_comp_desc, Preadditive.comp_sum, ← Category.assoc]
+      rw [Finset.sum_congr rfl (fun j _ => congrArg (· ≫ Sigma.ι (X v) j) (hab v i j)), Finset.sum_eq_single i]
+      · rw [Sigma.ι_π, dite_eq_left rfl, eqToHom_refl]
+        exact Category.id_comp _
+      · intro j _ hj
+        rw [Sigma.ι_π_of_ne (X v) (Ne.symm hj), zero_comp]
+      · simp
+    · change G v ≫ F v = 𝟙 _
+      simp only [G, F, Preadditive.sum_comp, Category.assoc, Sigma.ι_comp_desc]
+      change ∑ i, (spread_boundary_qmap hD (h i) (Sigma.π D i)).app v ≫
+        (spread_boundary_qmap (h i) hD (Sigma.ι D i)).app v = _
+      erw [← spread_qmap_id hD v, ← total, spread_qmap_sum hD hD Finset.univ (fun i => Sigma.π D i ≫ Sigma.ι D i) v]
+      exact Finset.sum_congr rfl fun i _ => (spread_qmap_comp hD (h i) hD _ _ v).symm
+
+
+
+private theorem spread_finite_of_mono {M N : Rep2 k} (f : M ⟶ N) [Mono f]
+    (hN : FiniteRep N) : FiniteRep M := by
+  constructor
+  · intro p
+    let := hN.1 p
+    exact Module.Finite.of_injective (f.app p).hom ((ModuleCat.mono_iff_injective _).mp inferInstance)
+  · exact hN.2.subset fun p hp hz => hp (IsZero.of_mono (f.app p) hz)
+
+private theorem spread_boundary_iso_iff (M N : Rep2 k) (hM : PFD M) (hN : PFD N) :
+    Nonempty (BoundaryIso (boundary M hM) (boundary N hN)) ↔
+      Nonempty (BoundQuiver.Iso (boundaryOf M hM) (boundaryOf N hN)) := by
+  obtain ⟨E, _, hE⟩ := lemma6_4 (boundary M hM) (boundary N hN)
+    (boundary_admissible M hM) (boundary_admissible N hN)
+  constructor
+  · rintro ⟨f⟩
+    exact ⟨⟨E f.toBoundaryMap, (hE _).mp ⟨f.birthIso, f.deathIso⟩⟩⟩
+  · rintro ⟨f⟩
+    let g := E.symm f.toMap
+    have he : E g = f.toMap := E.apply_symm_apply _
+    have h : ∀ v, IsIso ((E g).app v) := by rw [he]; exact f.isIso
+    obtain ⟨hb, hd⟩ := (hE _).mpr h
+    exact ⟨⟨g, hb, hd⟩⟩
+
+private theorem spread_boundary_components_iff (M N : Rep2 k) (hM : FiniteRep M) (hN : FiniteRep N) :
+    Nonempty (BoundaryIso (boundary M hM.1) (boundary N hN.1)) ↔
+      (boundaryComponents M hM).Equivalent (boundaryComponents N hN) := by
+  rw [spread_boundary_iso_iff]
+  let U := boundaryComponents M hM
+  let V := boundaryComponents N hN
+  obtain ⟨f⟩ : Nonempty (BoundQuiver.Iso (boundaryOf M hM.1) U.rep) := (theoremF M hM).1.choose_spec.1
+  obtain ⟨g⟩ : Nonempty (BoundQuiver.Iso (boundaryOf N hN.1) V.rep) := (theoremF N hN).1.choose_spec.1
+  constructor
+  · rintro ⟨e⟩
+    exact (theoremF M hM).2 U V ⟨f⟩ (decomposition_iso_trans e g)
+  · rintro ⟨e, he⟩
+    have h (i : Fin U.size) : Nonempty (BoundQuiver.Iso (U.component i).rep (V.component (e i)).rep) :=
+      (proposition6_14 (U.component i) (V.component (e i))).mpr (he i)
+    obtain ⟨uv⟩ := decomposition_sum_iso (fun i => (U.component i).rep) (fun j => (V.component j).rep)
+      e (fun i => (h i).some)
+    obtain ⟨mv⟩ := decomposition_iso_trans f uv
+    obtain ⟨vn⟩ := decomposition_iso_symm g
+    exact decomposition_iso_trans mv vn
+
+private theorem spread_boundary_summands
+    (single : ∀ (I : Spread Grade2) (hI : FiniteRep (I.module k)),
+      ∃ C : BoundaryComponent k, Nonempty (BoundQuiver.Iso (boundaryOf (I.module k) hI.1) C.rep))
+    (M : Rep2 k) (hM : FiniteRep M) {m : ℕ} (I : Fin m → Spread Grade2)
+    (e : M ≅ ∐ fun i => (I i).module k) :
+    ∃ (h : ∀ i, FiniteRep ((I i).module k)) (c : Fin m → BoundaryComponent k),
+      (∀ i, Nonempty (BoundQuiver.Iso (boundaryOf ((I i).module k) (h i).1) (c i).rep)) ∧
+      Nonempty (BoundQuiver.Iso (boundaryOf M hM.1) (BoundaryFamily.rep ⟨m, c⟩)) := by
+  let D (i : Fin m) := (I i).module k
+  have hD : FiniteRep (∐ D) := spread_finite_of_mono e.inv hM
+  have h (i : Fin m) : FiniteRep (D i) := spread_finite_of_mono (Sigma.ι D i) hD
+  choose c hc using fun i : Fin m => single (I i) (h i)
+  obtain ⟨g⟩ := (spread_boundary_iso_iff M (∐ D) hM.1 hD.1).mp (boundaryIso _ _ e)
+  obtain ⟨s⟩ := spread_boundary_sum D (fun i => (h i).1) hD.1
+  obtain ⟨s'⟩ := decomposition_iso_symm s
+  obtain ⟨p⟩ := decomposition_iso_trans g s'
+  obtain ⟨q⟩ := decomposition_sum_iso (fun i => boundaryOf (D i) (h i).1)
+    (fun i => (c i).rep) (Equiv.refl _) (fun i => (hc i).some)
+  exact ⟨h, c, hc, decomposition_iso_trans p q⟩
+
+private theorem corollaryG_of_single
+    (single : ∀ (I : Spread Grade2) (hI : FiniteRep (I.module k)),
+      ∃ C : BoundaryComponent k, Nonempty (BoundQuiver.Iso (boundaryOf (I.module k) hI.1) C.rep))
+    (M N : Rep2 k) (hM : FiniteRep M) (hN : FiniteRep N)
+    (sM : SpreadDecomposition M) (sN : SpreadDecomposition N) :
+    (Nonempty (M ≅ N) ↔ Nonempty (BoundaryIso (boundary M hM.1) (boundary N hN.1))) ∧
+    (Nonempty (BoundaryIso (boundary M hM.1) (boundary N hN.1)) ↔
+      (boundaryComponents M hM).Equivalent (boundaryComponents N hN)) := by
+  refine ⟨⟨fun ⟨e⟩ => boundaryIso _ _ e, ?_⟩, spread_boundary_components_iff M N hM hN⟩
+  intro h
+  obtain ⟨e⟩ := (spread_boundary_iso_iff M N hM.1 hN.1).mp h
+  obtain ⟨m, I, ⟨f⟩⟩ := sM
+  obtain ⟨n, J, ⟨g⟩⟩ := sN
+  obtain ⟨hI, cI, hcI, hI'⟩ := spread_boundary_summands single M hM I f
+  obtain ⟨hJ, cJ, hcJ, ⟨hJ'⟩⟩ := spread_boundary_summands single N hN J g
+  obtain ⟨b, hb⟩ := (theoremF M hM).2 ⟨m, cI⟩ ⟨n, cJ⟩ hI' (decomposition_iso_trans e hJ')
+  have eq (i : Fin m) : I i = J (b i) := by
+    obtain ⟨u⟩ := hcI i
+    obtain ⟨v⟩ := hcJ (b i)
+    obtain ⟨v'⟩ := decomposition_iso_symm v
+    obtain ⟨w⟩ := (proposition6_14 (cI i) (cJ (b i))).mpr (hb i)
+    obtain ⟨uw⟩ := decomposition_iso_trans u w
+    exact spread_boundary_injective (I i) (J (b i)) (hI i) (hJ (b i)) (decomposition_iso_trans uw v')
+  let T (i : Fin m) : (I i).module k ≅ (J (b i)).module k := eqToIso (congrArg (fun S : Spread Grade2 => S.module k) (eq i))
+  exact ⟨f ≪≫ Sigma.mapIso T ≪≫ Sigma.reindex b (fun j => (J j).module k) ≪≫ g.symm⟩
+
+
+
 /-- Corollary G, pp. 7–8 and 31. Boundaries and their components classify finite spread sums. -/
 theorem corollaryG (M N : Rep2 k) (hM : FiniteRep M) (hN : FiniteRep N)
     (sM : SpreadDecomposition M) (sN : SpreadDecomposition N) :
     (Nonempty (M ≅ N) ↔ Nonempty (BoundaryIso (boundary M hM.1) (boundary N hN.1))) ∧
     (Nonempty (BoundaryIso (boundary M hM.1) (boundary N hN.1)) ↔
       (boundaryComponents M hM).Equivalent (boundaryComponents N hN)) := by
-  sorry
+  exact corollaryG_of_single (fun I h => by obtain ⟨C, _, _, e⟩ := spread_boundary_component I h; exact ⟨C, e⟩) M N hM hN sM sN
 
 end P2505_13412
