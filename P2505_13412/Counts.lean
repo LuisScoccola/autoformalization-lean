@@ -44,11 +44,18 @@ private theorem finrank_additive {C : Type*} [Category C] [Preadditive C] [HasBi
   change (Module.finrank k (F.obj X × F.obj Y) : ℤ) = _
   rw [Module.finrank_prod, Nat.cast_add]
 
-private theorem range_rank_additive {C : Type*} [Category C] [Preadditive C] [HasBinaryBiproducts C]
-    {F G : C ⥤ ModuleCat k} [G.Additive] (α : F ⟶ G)
-    (hα : ∀ X, Module.Finite k (α.app X).hom.range) :
-    ∃ N : AdditiveInvariant C ℤ, ∀ X, N.value X = (Module.finrank k (α.app X).hom.range : ℤ) := by
-  let R : C ⥤ ModuleCat k := {
+private theorem diagram_rank_functor {J : Type} [SmallCategory J] (j : J) :
+    ∃ R : (J ⥤ ModuleCat.{0} k) ⥤ ModuleCat.{0} k, R.Additive ∧
+      ∀ M, R.obj M = ModuleCat.of k (limitToColimit M j).hom.range := by
+  let G : (J ⥤ ModuleCat.{0} k) ⥤ ModuleCat.{0} k := colim
+  let F : (J ⥤ ModuleCat.{0} k) ⥤ ModuleCat.{0} k := lim
+  let α : F ⟶ G := {
+    app M := limitToColimit M j
+    naturality M N f := by
+      change limMap f ≫ limit.π N j ≫ colimit.ι N j =
+        (limit.π M j ≫ colimit.ι M j) ≫ colimMap f
+      rw [limMap_π_assoc, Category.assoc, ι_colimMap] }
+  let R : (J ⥤ ModuleCat.{0} k) ⥤ ModuleCat.{0} k := {
     obj X := ModuleCat.of k (α.app X).hom.range
     map {X Y} f := ModuleCat.ofHom (((G.map f).hom.comp (α.app X).hom.range.subtype).codRestrict _ (by
       intro x
@@ -69,42 +76,49 @@ private theorem range_rank_additive {C : Type*} [Category C] [Preadditive C] [Ha
       intro x
       apply Subtype.ext
       exact congrArg (fun t : G.obj X ⟶ G.obj Z => t.hom x.val) (G.map_comp f g) }
-  let : R.Additive := ⟨by
+  let : G.Additive := ⟨by
     intro X Y f g
-    apply ModuleCat.hom_ext
-    apply LinearMap.ext
-    intro x
-    apply Subtype.ext
-    exact congrArg (fun t : G.obj X ⟶ G.obj Y => t.hom x.val) (G.map_add (f := f) (g := g))⟩
-  exact finrank_additive R hα
-
-private theorem spread_rank_component (S : Spread P) : ∃ N : AdditiveInvariant (FinRepCat P k) ℤ,
-    ∀ M, N.value M = spreadRank (toAmbient M) S := by
-  let : (colim : (S.set ⥤ ModuleCat k) ⥤ _).Additive := ⟨by
-    intro F G f g
     change colimMap (f + g) = colimMap f + colimMap g
     apply colimit.hom_ext
-    intro j
+    intro q
     simp only [ι_colimMap, Preadditive.comp_add, NatTrans.app_add, Preadditive.add_comp]⟩
-  let j : S.set := ⟨S.connected.1.choose, S.connected.1.choose_spec⟩
-  let C : (lim : (S.set ⥤ ModuleCat k) ⥤ _) ⟶ colim := {
-    app F := limitToColimit F j
-    naturality F G f := by
-      change limMap f ≫ limit.π G j ≫ colimit.ι G j =
-        (limit.π F j ≫ colimit.ι F j) ≫ colimMap f
-      rw [limMap_π_assoc, Category.assoc, ι_colimMap] }
-  let B : FinRepCat P k ⥤ PMod P k :=
-    (Functor.whiskeringRight P (FGModuleCat k) (ModuleCat k)).obj (forget₂ _ _)
-  let L := (Functor.whiskeringLeft S.set P (ModuleCat k)).obj
-    (⟨Subtype.val, fun _ _ h => h⟩ : S.set →o P).monotone.functor
-  let F := B ⋙ L
-  let : (F ⋙ (colim : (S.set ⥤ ModuleCat k) ⥤ _)).Additive := inferInstance
-  refine range_rank_additive (F.whiskerLeft C) (fun M => ?_)
-  let F := restrictSupport S (toAmbient M)
-  let : Module.Finite k (F.obj j) := (M.obj j.val).property
-  change Module.Finite k (((colimit.ι F j).hom.comp (limit.π F j).hom).range)
+  refine ⟨R, ⟨?_⟩, fun _ => rfl⟩
+  intro X Y f g
+  apply ModuleCat.hom_ext
+  apply LinearMap.ext
+  intro x
+  apply Subtype.ext
+  exact congrArg (fun t : G.obj X ⟶ G.obj Y => t.hom x.val) (G.map_add (f := f) (g := g))
+
+private theorem diagram_rank_finite {J : Type} [Category J] (M : J ⥤ ModuleCat k) (j : J)
+    [Module.Finite k (M.obj j)] : Module.Finite k (limitToColimit M j).hom.range := by
+  change Module.Finite k (((colimit.ι M j).hom.comp (limit.π M j).hom).range)
   rw [LinearMap.range_comp]
   infer_instance
+
+private theorem restriction_rank_additive {J : Type} [PartialOrder J] (f : J →o P) (j : J) :
+    ∃ N : AdditiveInvariant (FinRepCat P k) ℤ, ∀ M,
+      N.value M = (Module.finrank k (limitToColimit (pullbackRep f (toAmbient M)) j).hom.range : ℤ) := by
+  obtain ⟨R, hR, hobj⟩ := diagram_rank_functor (k := k) j
+  let : R.Additive := hR
+  let B : FinRepCat P k ⥤ PMod P k :=
+    (Functor.whiskeringRight P (FGModuleCat k) (ModuleCat k)).obj (forget₂ _ _)
+  let L := (Functor.whiskeringLeft J P (ModuleCat k)).obj f.monotone.functor
+  have hfinite (M : FinRepCat P k) : Module.Finite k ((B ⋙ L ⋙ R).obj M) := by
+    let F := pullbackRep f (toAmbient M)
+    change Module.Finite k (R.obj F)
+    rw [hobj]
+    let : Module.Finite k (F.obj j) := (M.obj (f j)).property
+    exact diagram_rank_finite F j
+  obtain ⟨N, hN⟩ := finrank_additive (B ⋙ L ⋙ R) hfinite
+  refine ⟨N, fun M => (hN M).trans ?_⟩
+  change (Module.finrank k (R.obj (pullbackRep f (toAmbient M))) : ℤ) = _
+  rw [hobj]
+
+private theorem spread_rank_component (S : Spread P) : ∃ N : AdditiveInvariant (FinRepCat P k) ℤ,
+    ∀ M, N.value M = spreadRank (toAmbient M) S :=
+  restriction_rank_additive (⟨Subtype.val, fun _ _ h => h⟩ : S.set →o P)
+    ⟨S.connected.1.choose, S.connected.1.choose_spec⟩
 
 /-- Definition 3.12 and Proposition 3.13, pp. 16–17. Generalized ranks are additive. -/
 theorem spreadRank_additive {I : Type} (S : I → Spread P) :
@@ -547,12 +561,332 @@ private theorem hook_isBasis [Finite P] :
   rw [Module.finrank_zero_of_subsingleton]
   rfl
 
+private theorem finrank_map_biproduct {C : Type*} [Category C] [Preadditive C] [HasFiniteBiproducts C]
+    (F : C ⥤ ModuleCat k) [F.Additive] {J : Type} [Fintype J] (X : J → C)
+    (hX : ∀ j, Module.Finite k (F.obj (X j))) :
+    (Module.finrank k (F.obj (⨁ X)) : ℤ) = ∑ j, (Module.finrank k (F.obj (X j)) : ℤ) := by
+  let := hX
+  let : PreservesBiproductsOfShape J F := (F.preservesFiniteBiproductsOfAdditive).preserves
+  let e := F.mapBiproduct X ≪≫ biproduct.isoProduct (F.obj ∘ X) ≪≫ ModuleCat.piIsoPi (F.obj ∘ X)
+  rw [e.toLinearEquiv.finrank_eq]
+  change (Module.finrank k (∀ j, F.obj (X j)) : ℤ) = _
+  rw [Module.finrank_pi_fintype, Nat.cast_sum]
+
+private theorem pfd_hom_finite [Finite P] {X Y : PMod P k} (hX : PFD X) (hY : PFD Y) :
+    Module.Finite k (X ⟶ Y) :=
+  ambient_hom_finite (liftFinite X hX) (liftFinite Y hY)
+
+private theorem spread_eq_of_iso {S T : Spread P} (e : S.module k ≅ T.module k) : S = T := by
+  have inc {U V : Spread P} (u : U.module k ≅ V.module k) : U.set ⊆ V.set := by
+    intro x hx
+    by_contra hy
+    have hm : (1 : k) ∈ U.toConvexSupport.value k x := by
+      rw [ConvexSupport.value, ite_eq_left hx]
+      exact Submodule.mem_top
+    let one : U.toConvexSupport.value k x := ⟨1, hm⟩
+    have h := V.toConvexSupport.value_coe_eq_zero hy ((u.app x).hom.hom one)
+    have hz : (u.app x).hom.hom one = 0 := Subtype.ext h
+    have he := (u.app x).toLinearEquiv.injective (hz.trans (map_zero _).symm)
+    exact one_ne_zero (congrArg Subtype.val he)
+  exact spread_set_injective (Set.Subset.antisymm (inc e) (inc e.symm))
+
+private theorem spread_localEnd (S : Spread P) : IsLocalRing (End (S.module k)) := by
+  have h (a : k) : (algebraMap k (End (S.module k)) a).asHom = a • 𝟙 (S.module k) := by
+    rw [Algebra.algebraMap_eq_smul_one]
+    rfl
+  have b := spread_end_scalar (k := k) S
+  have hb : Function.Bijective (algebraMap k (End (S.module k))) := by
+    refine ⟨fun a c hac => b.1 ((h a).symm.trans ((congrArg End.asHom hac).trans (h c))), fun f => ?_⟩
+    obtain ⟨a, ha⟩ := b.2 f.asHom
+    exact ⟨a, End.ext ((h a).trans ha)⟩
+  exact (RingEquiv.ofBijective _ hb).isLocalRing
+
+private theorem spread_sum_pfd [Finite P] {M : PMod P k} (hM : SpreadSum M) : PFD M := by
+  obtain ⟨m, T, ⟨e⟩⟩ := hM
+  let X (j : Fin m) := (T j).toSpread.module k
+  let : HasFiniteBiproducts (PMod P k) := HasFiniteBiproducts.of_hasFiniteProducts
+  intro a
+  let F := (evaluation P (ModuleCat k)).obj a
+  let E := e ≪≫ (biproduct.isoCoproduct X).symm
+  let : PreservesBiproductsOfShape (Fin m) F := (F.preservesFiniteBiproductsOfAdditive).preserves
+  let i := F.mapIso E ≪≫ F.mapBiproduct X ≪≫ biproduct.isoProduct (F.obj ∘ X) ≪≫
+    ModuleCat.piIsoPi (F.obj ∘ X)
+  let (j : Fin m) : Module.Finite k (F.obj (X j)) := (spreadBasis k (T j).toSpread |>.obj a).property
+  exact (inferInstance : Module.Finite k (∀ j, F.obj (X j))).equiv i.toLinearEquiv.symm
+
+private theorem spread_projective_sum [Finite P] {M : PMod P k} (hM : (spreadExact P k).Projective M) :
+    SpreadSum M := by
+  let : Finite (Spread P) := Finite.of_injective _ spread_set_injective
+  let : Fintype (Spread P) := Fintype.ofFinite _
+  let hF (T : Spread P) : Module.Finite k (T.module k ⟶ M) :=
+    pfd_hom_finite (fun a => (spreadBasis k T |>.obj a).property) ((finite_fp_iff_pfd _).mp hM.1)
+  let n (T : Spread P) := Module.finrank k (T.module k ⟶ M)
+  let b (T : Spread P) := Module.finBasis k (T.module k ⟶ M)
+  let J := Σ T : Spread P, Fin (n T)
+  let W (j : J) := j.1.module k
+  let X := ∐ W
+  let q : X ⟶ M := Sigma.desc fun j => b j.1 j.2
+  have hq (T : Spread P) (f : T.module k ⟶ M) : ∃ g : T.module k ⟶ X, g ≫ q = f := by
+    refine ⟨∑ j : Fin (n T), ((b T).repr f j) • Sigma.ι W ⟨T, j⟩, ?_⟩
+    rw [Preadditive.sum_comp]
+    simpa only [Linear.smul_comp, q, Sigma.ι_comp_desc] using (b T).sum_repr f
+  have hX : SpreadSum X := by
+    let e := Fintype.equivFin J
+    let U (j : Fin (Fintype.card J)) : FPSpread P k :=
+      ⟨(e.symm j).1, (finite_fp_iff_pfd _).mpr fun p => (spreadBasis k (e.symm j).1 |>.obj p).property⟩
+    exact ⟨_, U, ⟨(Sigma.reindex e.symm W).symm⟩⟩
+  have hXf := spread_sum_pfd hX
+  let : Epi q := by
+    rw [NatTrans.epi_iff_epi_app]
+    intro a
+    apply (ModuleCat.epi_iff_surjective _).mpr
+    intro v
+    let H : Hook P := ⟨a, ⊤, WithTop.coe_lt_top a⟩
+    let S : Spread P := ⟨H.convexSupport, ⟨⟨a, H.birth_mem⟩, fun x y => by
+      apply Relation.ReflTransGen.tail (b := ⟨a, H.birth_mem⟩)
+      · exact Relation.ReflTransGen.single (Or.inr x.property.1)
+      · exact Or.inl y.property.1⟩⟩
+    obtain ⟨f, hf⟩ := exists_hook_desc H v (fun _ h => (WithTop.top_ne_coe h).elim)
+    obtain ⟨g, hg⟩ := hq S f
+    let one : (S.module k).obj a := ⟨1, hook_one_mem H⟩
+    exact ⟨(g.app a).hom one,
+      (congrArg (fun t : S.module k ⟶ M => (t.app a).hom one) hg).trans hf⟩
+  have hK : PFD (kernel q) := fun a => by
+    let := hXf a
+    exact Module.Finite.of_injective ((kernel.ι q).app a).hom
+      ((ModuleCat.mono_iff_injective _).mp inferInstance)
+  let S := ShortComplex.mk (kernel.ι q) q (kernel.condition q)
+  have hs : spreadExact P k S := ⟨(finite_fp_iff_pfd _).mpr hK, (finite_fp_iff_pfd _).mpr hXf,
+    hM.1, ⟨ShortComplex.exact_kernel q⟩, fun T => hq T.toSpread⟩
+  obtain ⟨s, h⟩ := hM.2 S hs (𝟙 M)
+  exact (spreadDecomposable_iff_spreadSum _).mp ⟨X, s, q, hX, h⟩
+
+private theorem spread_dimHom_iso (T : Spread P) {M N : PMod P k} (e : M ≅ N) :
+    dimHom (T.module k) M = dimHom (T.module k) N :=
+  congrArg (fun n : ℕ => (n : ℤ))
+    (((linearCoyoneda k (PMod P k)).obj (Opposite.op (T.module k))).mapIso e).toLinearEquiv.finrank_eq
+
+private theorem spread_dimHom_exact [Finite P] (T : Spread P) {S : ShortComplex (PMod P k)}
+    [Mono S.f] (h : IsLimit (KernelFork.ofι S.f S.zero)) (h₂ : PFD S.X₂) :
+    (Module.finrank k (Linear.rightComp k (T.module k) S.g).range : ℤ) +
+      dimHom (T.module k) S.X₁ = dimHom (T.module k) S.X₂ := by
+  let : Module.Finite k (T.module k ⟶ S.X₂) :=
+    pfd_hom_finite (fun a => (spreadBasis k T |>.obj a).property) h₂
+  let f := Linear.rightComp k (T.module k) S.f
+  let g := Linear.rightComp k (T.module k) S.g
+  have hi : Function.Injective f := fun _ _ hfg => (cancel_mono S.f).mp hfg
+  have he : f.range = g.ker := by
+    ext a
+    constructor
+    · rintro ⟨b, rfl⟩
+      change (b ≫ S.f) ≫ S.g = 0
+      rw [Category.assoc, S.zero, comp_zero]
+    · intro ha
+      change a ≫ S.g = 0 at ha
+      obtain ⟨b, hb⟩ := KernelFork.IsLimit.lift' h a ha
+      exact ⟨b, hb⟩
+  have hdim : Module.finrank k g.ker = Module.finrank k (T.module k ⟶ S.X₁) := by
+    rw [← he, ← (LinearEquiv.ofInjective f hi).finrank_eq]
+  have hd := g.finrank_range_add_finrank_ker
+  rw [hdim] at hd
+  change (Module.finrank k g.range : ℤ) + (Module.finrank k (T.module k ⟶ S.X₁) : ℤ) =
+    (Module.finrank k (T.module k ⟶ S.X₂) : ℤ)
+  exact_mod_cast hd
+
+private theorem spread_rank_of_sum [Finite P] {M : PMod P k} (hM : SpreadSum M)
+    (B : AddSubgroup (Spread P → ℤ))
+    (hB : ∀ S : Spread P, (fun T : Spread P => dimHom (T.module k) (S.module k)) ∈ B) :
+    (fun T : Spread P => dimHom (T.module k) M) ∈ B := by
+  obtain ⟨m, S, ⟨e⟩⟩ := hM
+  let W (j : Fin m) := (S j).toSpread.module k
+  let : HasFiniteBiproducts (PMod P k) := HasFiniteBiproducts.of_hasFiniteProducts
+  have he : (fun T : Spread P => dimHom (T.module k) M) =
+      ∑ j : Fin m, fun T : Spread P => dimHom (T.module k) (W j) := by
+    funext T
+    rw [Finset.sum_apply, spread_dimHom_iso T (e ≪≫ (biproduct.isoCoproduct W).symm)]
+    let F := (linearCoyoneda k (PMod P k)).obj (Opposite.op (T.module k))
+    exact finrank_map_biproduct F W (fun j =>
+      pfd_hom_finite (fun a => (spreadBasis k T |>.obj a).property)
+        (fun a => (spreadBasis k (S j).toSpread |>.obj a).property))
+  rw [he]
+  exact B.sum_mem fun j _ => hB (S j).toSpread
+
+private theorem spread_rank_in_span [Finite P] {M : PMod P k} (hM : PFD M)
+    (B : AddSubgroup (Spread P → ℤ))
+    (hB : ∀ S : Spread P, (fun T : Spread P => dimHom (T.module k) (S.module k)) ∈ B) :
+    (fun T : Spread P => dimHom (T.module k) M) ∈ B := by
+  obtain ⟨d, R, hR⟩ := finite_spread_resolution M ((finite_fp_iff_pfd _).mpr hM)
+  have ht (j : ℕ) : (fun T : Spread P => dimHom (T.module k) (R.term j)) ∈ B :=
+    spread_rank_of_sum (spread_projective_sum (R.projective j)) B hB
+  have hs (j : ℕ) (hj : d < j) : IsZero (R.syzygy j) := by
+    let h := (R.exact j).2.2.2.1
+    let : Epi (R.quotient j) := h.epi_g
+    apply (IsZero.iff_id_eq_zero _).mpr
+    apply (cancel_epi (R.quotient j)).mp
+    rw [Category.comp_id, comp_zero]
+    exact (hR j hj).eq_of_src _ _
+  have hr (j : ℕ) (hj : (fun T : Spread P => dimHom (T.module k) (R.syzygy (j + 1))) ∈ B) :
+      (fun T : Spread P => dimHom (T.module k) (R.syzygy j)) ∈ B := by
+    have he : (fun T : Spread P => dimHom (T.module k) (R.syzygy j)) =
+        (fun T : Spread P => dimHom (T.module k) (R.term j)) -
+          (fun T : Spread P => dimHom (T.module k) (R.syzygy (j + 1))) := by
+      funext T
+      let S := ShortComplex.mk (R.inclusion j) (R.quotient j) (R.zero j)
+      have h : spreadExact P k S := R.exact j
+      let U : FPSpread P k := ⟨T,
+        (finite_fp_iff_pfd _).mpr fun a => (spreadBasis k T |>.obj a).property⟩
+      have hsurj : Function.Surjective (Linear.rightComp k (T.module k) (R.quotient j)) :=
+        h.2.2.2.2 U
+      let : Mono S.f := h.2.2.2.1.mono_f
+      have hd := spread_dimHom_exact T h.2.2.2.1.fIsKernel ((finite_fp_iff_pfd _).mp h.2.1)
+      rw [LinearMap.range_eq_top.mpr hsurj, finrank_top] at hd
+      change dimHom (T.module k) (R.syzygy j) + dimHom (T.module k) (R.syzygy (j + 1)) =
+        dimHom (T.module k) (R.term j) at hd
+      change dimHom (T.module k) (R.syzygy j) = dimHom (T.module k) (R.term j) -
+        dimHom (T.module k) (R.syzygy (j + 1))
+      omega
+    rw [he]
+    exact B.sub_mem (ht j) hj
+  have hz : (fun T : Spread P => dimHom (T.module k) (R.syzygy (d + 1))) = 0 := by
+    funext T
+    let : Subsingleton (T.module k ⟶ R.syzygy (d + 1)) := ⟨(hs _ (by omega)).eq_of_tgt⟩
+    simp [dimHom, Module.finrank_zero_of_subsingleton]
+  have hl (n : ℕ) (hn : n ≤ d + 1) :
+      (fun T : Spread P => dimHom (T.module k) (R.syzygy (d + 1 - n))) ∈ B := by
+    induction n with
+    | zero => simpa only [Nat.sub_zero, hz] using B.zero_mem
+    | succ n ih =>
+      apply hr
+      rw [show d + 1 - (n + 1) + 1 = d + 1 - n by omega]
+      exact ih (by omega)
+  have h0 := hl (d + 1) le_rfl
+  rw [Nat.sub_self] at h0
+  convert h0 using 1
+  funext T
+  exact (spread_dimHom_iso T R.start).symm
+
+private theorem spread_radical_selector [Finite P] (S : Spread P)
+    (B : AddSubgroup (Spread P → ℤ))
+    (hB : ∀ S : Spread P, (fun T : Spread P => dimHom (T.module k) (S.module k)) ∈ B) :
+    (fun T : Spread P => if T = S then 1 else 0) ∈ B := by
+  obtain ⟨ρ, hρ⟩ := exists_spread_radical_approximation (k := k) S
+  have hsource := (spreadDecomposable_iff_spreadSum _).mp hρ.1.1
+  have hPFD := spread_sum_pfd hsource
+  have hK : PFD (kernel ρ) := fun a => by
+    let : Module.Finite k ((spreadRadicalSource k S).obj a) := hPFD a
+    exact Module.Finite.of_injective ((kernel.ι ρ).app a).hom
+      ((ModuleCat.mono_iff_injective _).mp inferInstance)
+  have hleft (T : Spread P) :
+      (Module.finrank k (Linear.rightComp k (T.module k) ρ).range : ℤ) +
+        dimHom (T.module k) (kernel ρ) = dimHom (T.module k) (spreadRadicalSource k S) := by
+    exact spread_dimHom_exact T (S := ShortComplex.mk (kernel.ι ρ) ρ (kernel.condition ρ))
+      (kernelIsKernel ρ) hPFD
+  have hdelta (T : Spread P) : dimHom (T.module k) (S.module k) -
+      (Module.finrank k (Linear.rightComp k (T.module k) ρ).range : ℤ) = if T = S then 1 else 0 := by
+    let : IsLocalRing (End (T.module k)) := spread_localEnd T
+    let : IsLocalRing (End (S.module k)) := spread_localEnd S
+    by_cases h : T = S
+    · subst T
+      rw [ite_eq_left rfl]
+      let e : k →ₗ[k] (S.module k ⟶ S.module k) := LinearMap.toSpanSingleton k _ (𝟙 _)
+      have he : Function.Bijective e := spread_end_scalar S
+      have hn : dimHom (S.module k) (S.module k) = 1 := by
+        change (Module.finrank k (S.module k ⟶ S.module k) : ℤ) = 1
+        rw [← (LinearEquiv.ofBijective e he).finrank_eq, Module.finrank_self]
+        rfl
+      have hz : Linear.rightComp k (S.module k) ρ = 0 := by
+        apply LinearMap.ext
+        intro a
+        change a ≫ ρ = 0
+        obtain ⟨t, ht⟩ := (spread_end_scalar (k := k) S).surjective (a ≫ ρ)
+        change t • 𝟙 (S.module k) = a ≫ ρ at ht
+        by_contra hn
+        have ht0 : t ≠ 0 := fun h => hn (ht.symm.trans (h ▸ zero_smul _ _))
+        let b := t⁻¹ • a
+        have hb : b ≫ ρ = 𝟙 _ := by
+          rw [show b = t⁻¹ • a from rfl, Linear.smul_comp, ← ht, smul_smul,
+            inv_mul_cancel₀ ht0, one_smul]
+        let : IsIso (𝟙 _ - ρ ≫ b) := hρ.1.2.2.1 b
+        have h0 : ρ = 0 := (cancel_epi (𝟙 _ - ρ ≫ b)).mp (by
+          rw [Preadditive.sub_comp, Category.id_comp, Category.assoc, hb, Category.comp_id,
+            sub_self, comp_zero])
+        exact hn (by rw [h0, comp_zero])
+      rw [hn, hz, LinearMap.range_zero, finrank_bot]
+      rfl
+    · rw [ite_eq_right h]
+      let U : FPSpread P k := ⟨T,
+        (finite_fp_iff_pfd _).mpr fun a => (spreadBasis k T |>.obj a).property⟩
+      have hu : SpreadDecomposable (T.module k) := (spreadDecomposable_iff_spreadSum _).mpr
+        ⟨1, fun _ => U, ⟨(coproductUniqueIso (fun _ : Fin 1 => T.module k)).symm⟩⟩
+      have hs : Function.Surjective (Linear.rightComp k (T.module k) ρ) := by
+        intro a
+        exact hρ.1.2.2.2 _ hu a ((radical_iff_not_isIso a).mpr fun hi =>
+          h (spread_eq_of_iso (asIso a)))
+      rw [LinearMap.range_eq_top.mpr hs, finrank_top]
+      exact sub_self _
+  have he : (fun T : Spread P => if T = S then 1 else 0) =
+      ((fun T : Spread P => dimHom (T.module k) (S.module k)) -
+        (fun T : Spread P => dimHom (T.module k) (spreadRadicalSource k S))) +
+        (fun T : Spread P => dimHom (T.module k) (kernel ρ)) := by
+    funext T
+    have hl := hleft T
+    have hd := hdelta T
+    change (if T = S then 1 else 0) = (dimHom (T.module k) (S.module k) -
+      dimHom (T.module k) (spreadRadicalSource k S)) + dimHom (T.module k) (kernel ρ)
+    omega
+  rw [he]
+  exact B.add_mem (B.sub_mem (hB S) (spread_rank_of_sum hsource B hB)) (spread_rank_in_span hK B hB)
+
+private theorem spread_hom_isBasis [Finite P] :
+    (dimHomInvariant (spreadBasis (P := P) k)).IsBasis (spreadBasis k) := by
+  let : Finite (Spread P) := Finite.of_injective _ spread_set_injective
+  let : Fintype (Spread P) := Fintype.ofFinite _
+  let α := dimHomInvariant (spreadBasis (P := P) k)
+  let L : Module.End ℤ (Spread P → ℤ) := {
+    toFun c T := ∑ S, c S * dimHom (T.module k) (S.module k)
+    map_add' c d := by funext T; simp [add_mul, Finset.sum_add_distrib]
+    map_smul' n c := by funext T; simp [mul_assoc, Finset.mul_sum] }
+  let B := L.range.toAddSubgroup
+  have hB (S : Spread P) : (fun T : Spread P => dimHom (T.module k) (S.module k)) ∈ B := by
+    refine ⟨fun T => if S = T then 1 else 0, ?_⟩
+    funext T
+    change (∑ U, (if S = U then (1 : ℤ) else 0) * _) = _
+    simp [ite_mul]
+  have hs : Function.Surjective L := by
+    intro f
+    change f ∈ B
+    have he : f = ∑ S : Spread P, f S • (fun T : Spread P => if T = S then (1 : ℤ) else 0) := by
+      funext T
+      simp [Finset.sum_apply]
+    rw [he]
+    exact B.sum_mem fun S _ => B.zsmul_mem (spread_radical_selector S B hB) _
+  have hi := Module.End.injective_of_surjective ℤ (Spread P → ℤ) hs
+  have hcomb (c : Spread P →₀ ℤ) : invariantCombination α (spreadBasis k) c = L c := by
+    funext T
+    unfold invariantCombination
+    rw [Finsupp.sum_fintype _ _ (fun _ => zero_zsmul _), Finset.sum_apply]
+    apply Finset.sum_congr rfl
+    intro S _
+    change c S • α.value (spreadBasis k S) T = c S * _
+    rw [show α.value (spreadBasis k S) T = dimHom (T.module k) (S.module k) from
+      (dimHom_additive (spreadBasis (P := P) k)).choose_spec _ _]
+    rfl
+  intro M
+  obtain ⟨c, hc⟩ := hs (α.value M)
+  refine ⟨Finsupp.equivFunOnFinite.symm c, ?_, ?_⟩
+  · change invariantCombination α (spreadBasis k) (Finsupp.equivFunOnFinite.symm c) = α.value M
+    rw [hcomb]
+    exact hc
+  · intro d hd
+    rw [hcomb] at hd
+    apply Finsupp.equivFunOnFinite.injective
+    exact hi (hd.trans hc.symm)
+
 /-- Corollary 3.15(3–4), p. 17. Finite hook and spread resolutions give bases for Hom ranks. -/
 theorem hom_bases [Finite P] :
     (dimHomInvariant (hookBasis (P := P) k)).IsBasis (hookBasis k) ∧
       (dimHomInvariant (spreadBasis (P := P) k)).IsBasis (spreadBasis k) := by
-  refine ⟨hook_isBasis, ?_⟩
-  sorry
+  exact ⟨hook_isBasis, spread_hom_isBasis⟩
 
 def countGeneralizedDiagram [Finite P] (M : FinRepCat P k) : ℤ :=
   basisCount (spreadRankInvariant (fun S : Spread P => S)) (spreadBasis k) (proposition3_13 _ fun _ _ h => h) M
@@ -865,12 +1199,235 @@ private theorem full_rank_splits {J : Type} [Category J] (M : J ⥤ ModuleCat k)
   rw [hc, hd]
   exact mul_one _
 
+private theorem rank_comparison_connected {J : Type} [PartialOrder J]
+    (hJ : ∀ a b : J, Relation.ReflTransGen (fun x y : J => x ≤ y ∨ y ≤ x) a b)
+    (M : PMod J k) (a b : J) : limitToColimit M a = limitToColimit M b := by
+  have edge {x y : J} (f : x ⟶ y) : limitToColimit M x = limitToColimit M y := by
+    unfold limitToColimit
+    rw [← colimit.w M f, ← Category.assoc, limit.w]
+  induction hJ a b with
+  | refl => rfl
+  | tail _ h ih => exact ih.trans (h.elim (fun h => edge (homOfLE h)) (fun h => (edge (homOfLE h)).symm))
+
+private theorem rank_with_endpoints {J : Type} [Category J] (M : J ⥤ ModuleCat k)
+    {l r : J} (hl : IsInitial l) (hr : IsTerminal r) (f : l ⟶ r) :
+    Module.finrank k (limitToColimit M l).hom.range = Module.finrank k (M.map f).hom.range := by
+  have : IsIso (limit.π M l) := isIso_π_of_isInitial hl M
+  have : IsIso (colimit.ι M r) := isIso_ι_of_isTerminal hr M
+  let e := (asIso (limit.π M l)).toLinearEquiv
+  let g := (asIso (colimit.ι M r)).toLinearEquiv
+  have hc : limitToColimit M l = limit.π M l ≫ M.map f ≫ colimit.ι M r := by
+    unfold limitToColimit
+    rw [colimit.w]
+  change Module.finrank k (limitToColimit M l).hom.range = _
+  rw [hc]
+  change Module.finrank k ((g.toLinearMap.comp (M.map f).hom).comp e.toLinearMap).range = _
+  rw [LinearMap.range_comp_of_range_eq_top _ e.range, LinearMap.range_comp, g.finrank_map_eq]
+
+private theorem rank_const {J : Type} [Category J] (j : J) :
+    Module.finrank k (limitToColimit ((Functor.const J).obj (ModuleCat.of k k)) j).hom.range = 1 := by
+  let K := ModuleCat.of k k
+  let C := (Functor.const J).obj K
+  let c : Cone C := { pt := K, π := 𝟙 C }
+  let d : Cocone C := { pt := K, ι := 𝟙 C }
+  have hp : Function.Surjective (limit.π C j).hom := fun x =>
+    ⟨(limit.lift C c).hom x, congrArg (fun f : K ⟶ K => f.hom x) (limit.lift_π c j)⟩
+  have hi : Function.Injective (colimit.ι C j).hom := by
+    intro x y h
+    have he (z : K) : (colimit.desc C d).hom ((colimit.ι C j).hom z) = z :=
+      congrArg (fun f : K ⟶ K => f.hom z) (colimit.ι_desc d j)
+    exact (he x).symm.trans ((congrArg (colimit.desc C d).hom h).trans (he y))
+  change Module.finrank k ((colimit.ι C j).hom.comp (limit.π C j).hom).range = 1
+  rw [LinearMap.range_comp_of_range_eq_top _ (LinearMap.range_eq_top.mpr hp),
+    ← (LinearEquiv.ofInjective _ hi).finrank_eq]
+  exact Module.finrank_self k
+
+private theorem indecomposable_split_iso {C : Type*} [Category C] [Abelian C] {X Y : C}
+    (hY : Indecomposable Y) (hX : ¬ IsZero X) {i : X ⟶ Y} {p : Y ⟶ X} (hp : i ≫ p = 𝟙 X) :
+    IsIso i := by
+  letI : IsSplitMono i := IsSplitMono.mk' ⟨p, hp⟩
+  have hb := isBilimitBinaryBiconeOfIsSplitMonoOfCokernel (cokernelIsCokernel i)
+  have hz := (hY.2 _ _ (biprod.uniqueUpToIso _ _ hb)).resolve_left hX
+  letI : Epi i := Preadditive.epi_of_isZero_cokernel i hz
+  exact isIso_of_mono_of_epi i
+
+private theorem rank_decomposition {J : Type} [PartialOrder J] {M : PMod J k} (hM : PFD M)
+    (D : IndecomposableDecomposition M) [Finite D.Index] (a : J)
+    (hJ : ∀ u v : J, Relation.ReflTransGen (fun x y : J => x ≤ y ∨ y ≤ x) u v) :
+    (Module.finrank k (limitToColimit M a).hom.range : ℤ) =
+      Nat.card {i : D.Index // Nonempty (D.summand i ≅ (Functor.const J).obj (ModuleCat.of k k))} := by
+  let : HasFiniteBiproducts (PMod J k) := HasFiniteBiproducts.of_hasFiniteProducts
+  letI := Fintype.ofFinite D.Index
+  let e := D.decomposition.some ≪≫ (biproduct.isoCoproduct D.summand).symm
+  obtain ⟨R, hR, hobj⟩ := diagram_rank_functor (k := k) a
+  let : R.Additive := hR
+  have hfR (X : PMod J k) : Module.finrank k (R.obj X) =
+      Module.finrank k (limitToColimit X a).hom.range := by rw [hobj]
+  have hd (i : D.Index) : Module.Finite k ((D.summand i).obj a) := by
+    letI := hM a
+    let i' := biproduct.ι D.summand i ≫ e.inv
+    let p' := e.hom ≫ biproduct.π D.summand i
+    have h : i' ≫ p' = 𝟙 _ := by simp [i', p']
+    have hi : Function.LeftInverse (p'.app a).hom (i'.app a).hom := fun x =>
+      congrArg (fun f : D.summand i ⟶ D.summand i => (f.app a).hom x) h
+    exact Module.Finite.of_injective (i'.app a).hom hi.injective
+  have hD (i : D.Index) : Module.Finite k (R.obj (D.summand i)) := by
+    rw [hobj]
+    let := hd i
+    exact diagram_rank_finite (D.summand i) a
+  rw [← hfR, (R.mapIso e).toLinearEquiv.finrank_eq, finrank_map_biproduct R D.summand hD]
+  let C := (Functor.const J).obj (ModuleCat.of k k)
+  have hz : ¬ IsZero C := by
+    intro h
+    have he := congrArg (fun f : C ⟶ C => (f.app a).hom (show C.obj a from (1 : k)))
+      ((IsZero.iff_id_eq_zero C).mp h)
+    exact one_ne_zero (show (1 : k) = 0 from he)
+  have hf (i : D.Index) : (Module.finrank k (R.obj (D.summand i)) : ℤ) =
+      if Nonempty (D.summand i ≅ C) then 1 else 0 := by
+    split_ifs with h
+    · rw [(R.mapIso h.some).toLinearEquiv.finrank_eq, hfR, rank_const]
+      rfl
+    · have he : limitToColimit (D.summand i) a = 0 := by
+        by_contra hn
+        obtain ⟨u, v, hv⟩ := full_rank_splits _ a (fun q => rank_comparison_connected hJ _ q a) hn
+        letI := indecomposable_split_iso (D.indecomposable i) hz hv
+        exact h ⟨(asIso u).symm⟩
+      rw [hfR, he, ModuleCat.hom_zero, LinearMap.range_zero, finrank_bot]
+      rfl
+  simp only [hf, ← Finset.sum_filter, Finset.sum_const, nsmul_eq_mul, mul_one]
+  rw [Nat.card_eq_fintype_card, Fintype.card_subtype]
+
+private theorem convex_const_iso {J : Type} [PartialOrder J] (f : J →o P) (U : ConvexSupport P)
+    (h : ∀ j, f j ∈ U.set) :
+    Nonempty (pullbackRep f (U.module k) ≅ (Functor.const J).obj (ModuleCat.of k k)) :=
+  ⟨NatIso.ofComponents (fun j => (LinearEquiv.ofBijective (U.value k (f j)).subtype
+    ⟨Subtype.val_injective, fun x => ⟨⟨x, by
+      rw [show U.value k (f j) = ⊤ from ite_eq_left (h j)]
+      exact Submodule.mem_top⟩, rfl⟩⟩).toModuleIso) (by
+    intro i j g
+    apply ModuleCat.hom_ext
+    apply LinearMap.ext
+    intro x
+    change U.value k (f i) at x
+    change ((U.map (f.monotone.functor.map g)).hom x : k) = (x : k)
+    rw [U.map_coe]
+    split_ifs with h'
+    · rfl
+    · exact (h' (h j)).elim)⟩
+
 /-- Proposition 3.18, p. 17. Each of the three compressed multiplicities has the spread basis and refines rank. -/
 theorem proposition3_18 (W : GridWindow) (kind : CompressionKind) :
     ∃ α : AdditiveInvariant (WindowRep W k) (Spread W.grades → ℤ),
       (∀ M I, α.value M I = compressedMultiplicity kind I M) ∧ α.IsBasis (spreadBasis k) ∧
       α.Finer (spreadRankInvariant (Segment.spread (P := W.grades))) := by
-  sorry
+  let T (I : Spread W.grades) := compressionVertices kind I
+  let f (I : Spread W.grades) : T I →o W.grades := ⟨Subtype.val, fun _ _ h => h⟩
+  let a (I : Spread W.grades) : T I := ⟨(compression_connected kind I).1.choose,
+    (compression_connected kind I).1.choose_spec⟩
+  choose N hN using fun I => restriction_rank_additive (k := k) (f I) (a I)
+  let α : AdditiveInvariant (WindowRep W k) (Spread W.grades → ℤ) :=
+    ⟨fun M I => (N I).value M, fun e => funext fun I => (N I).iso e,
+      fun M M' => funext fun I => (N I).add M M'⟩
+  have ha (M : WindowRep W k) (I : Spread W.grades) :
+      α.value M I = (Module.finrank k (limitToColimit (compressedRestriction kind I M) (a I)).hom.range : ℤ) :=
+    hN I M
+  have hcmp (I : Spread W.grades) (M : WindowRep W k) (j j' : T I) :
+      limitToColimit (compressedRestriction kind I M) j =
+        limitToColimit (compressedRestriction kind I M) j' :=
+    rank_comparison_connected (compression_connected kind I).2 _ _ _
+  refine ⟨α, ?_, ?_, ?_⟩
+  · intro M I
+    rw [ha]
+    let F := compressedRestriction kind I M
+    let E := compressed_decomposition kind I M
+    let D := E.choose
+    letI : Finite D.Index := E.choose_spec
+    let C := (Functor.const (T I)).obj (ModuleCat.of k k)
+    change (Module.finrank k (limitToColimit F (a I)).hom.range : ℤ) =
+      Nat.card {i : D.Index // Nonempty (D.summand i ≅ compressedRestriction kind I (spreadBasis k I))}
+    have hF : PFD F := fun p => (M.obj p.val).property
+    rw [rank_decomposition hF D (a I) (compression_connected kind I).2]
+    obtain ⟨e⟩ : Nonempty (compressedRestriction kind I (spreadBasis k I) ≅ C) :=
+      convex_const_iso (f I) I.toConvexSupport fun j => compression_subset kind I j.property
+    exact congrArg (fun n : ℕ => (n : ℤ)) (Nat.card_congr (Equiv.subtypeEquivRight fun i =>
+      ⟨fun h => ⟨h.some ≪≫ e.symm⟩, fun h => ⟨h.some ≪≫ e⟩⟩))
+  · have hb (I J : Spread W.grades) : α.value (spreadBasis k J) I = if I.set ⊆ J.set then 1 else 0 := by
+      rw [ha]
+      let M := spreadBasis k J
+      let F := compressedRestriction kind I M
+      change (Module.finrank k (limitToColimit F (a I)).hom.range : ℤ) = _
+      by_cases h : I.set ⊆ J.set
+      · rw [if_pos h]
+        obtain ⟨e⟩ : Nonempty (F ≅ (Functor.const (T I)).obj (ModuleCat.of k k)) :=
+          convex_const_iso (f I) J.toConvexSupport fun j => h (compression_subset kind I j.property)
+        obtain ⟨R, _, hobj⟩ := diagram_rank_functor (k := k) (a I)
+        have he (X : PMod (T I) k) : Module.finrank k (R.obj X) =
+            Module.finrank k (limitToColimit X (a I)).hom.range := by rw [hobj]
+        have hconst := (he F).symm.trans ((R.mapIso e).toLinearEquiv.finrank_eq.trans (he _))
+        rw [hconst, rank_const]
+        rfl
+      · rw [if_neg h]
+        have hb : ¬ (compressionVertices kind I ⊆ J.set) := by
+          intro H
+          apply h
+          intro p hp
+          obtain ⟨l, r, hl, hr⟩ := compression_bounds kind I hp
+          exact J.convex (H l.property) (H r.property) hl hr
+        obtain ⟨p, hp, hJ⟩ := Set.not_subset.mp hb
+        let b : T I := ⟨p, hp⟩
+        have hz : IsZero (F.obj b) := ModuleCat.isZero_iff_subsingleton.mpr (by
+          change Subsingleton (J.toConvexSupport.value k p)
+          rw [show J.toConvexSupport.value k p = ⊥ from ite_eq_right hJ]
+          infer_instance)
+        change (Module.finrank k ((limitToColimit F (a I)).hom.range) : ℤ) = _
+        rw [hcmp I M (a I) b, limitToColimit, hz.eq_of_tgt (limit.π F b) 0, zero_comp,
+          ModuleCat.hom_zero, LinearMap.range_zero, finrank_bot]
+        rfl
+    letI : PartialOrder (Spread W.grades) := PartialOrder.lift (fun I : Spread W.grades => I.set)
+      spread_set_injective
+    letI : Finite (Spread W.grades) := Finite.of_injective _ spread_set_injective
+    letI : Fintype (Spread W.grades) := Fintype.ofFinite _
+    intro M
+    have hcomb (c : Spread W.grades →₀ ℤ) (I : Spread W.grades) :
+        invariantCombination α (spreadBasis k) c I = ∑ J, if I ≤ J then c J else 0 := by
+      unfold invariantCombination
+      rw [Finsupp.sum_fintype _ _ (fun _ => zero_zsmul _)]
+      simp only [Finset.sum_apply]
+      apply Finset.sum_congr rfl
+      intro J _
+      change c J • α.value (spreadBasis k J) I = _
+      rw [hb]
+      change c J • (if I ≤ J then (1 : ℤ) else 0) = _
+      split <;> simp_all
+    obtain ⟨c, hc, hu⟩ := upper_sum_coordinates (α.value M)
+    refine ⟨Finsupp.equivFunOnFinite.symm c, funext fun I => (hcomb _ I).trans (hc I), ?_⟩
+    intro d hd
+    apply DFunLike.ext
+    intro I
+    exact congrFun (hu d fun J => (hcomb d J).symm.trans (congrFun hd J)) I
+  · have hs (S : Segment W.grades) (M : WindowRep W k) :
+        α.value M S.spread = spreadRank (toAmbient M) S.spread := by
+      rw [ha, spreadRank_segment]
+      let F := compressedRestriction kind S.spread M
+      have hl : S.left ∈ sourceSinkVertices S.spread :=
+        ⟨⟨le_rfl, S.le⟩, Or.inl fun _ hq hn => hn.not_ge hq.1⟩
+      have hr : S.right ∈ sourceSinkVertices S.spread :=
+        ⟨⟨S.le, le_rfl⟩, Or.inr fun _ hq hn => hn.not_ge hq.2⟩
+      let l : T S.spread := ⟨S.left, sourceSink_subset kind S.spread hl⟩
+      let r : T S.spread := ⟨S.right, sourceSink_subset kind S.spread hr⟩
+      let u : l ⟶ r := homOfLE S.le
+      have il : IsInitial l := IsInitial.ofUniqueHom
+        (fun j => homOfLE (compression_subset kind S.spread j.property).1) (fun _ _ => Subsingleton.elim _ _)
+      have tr : IsTerminal r := IsTerminal.ofUniqueHom
+        (fun j => homOfLE (compression_subset kind S.spread j.property).2) (fun _ _ => Subsingleton.elim _ _)
+      change (Module.finrank k (limitToColimit F (a S.spread)).hom.range : ℤ) =
+        Module.finrank k (F.map u).hom.range
+      rw [hcmp S.spread M (a S.spread) l]
+      exact congrArg (fun n : ℕ => (n : ℤ)) (rank_with_endpoints F il tr u)
+    intro X Y h
+    funext S
+    simp only [spreadRankInvariant, (spreadRank_additive _).choose_spec]
+    rw [← hs S X, ← hs S Y, h]
 
 def countIntervalReplacement (W : GridWindow) (kind : CompressionKind) (M : WindowRep W k) : ℤ :=
   basisCount (proposition3_18 (k := k) W kind).choose (spreadBasis k)
