@@ -1,3 +1,4 @@
+import P2505_13412.BandRealization
 import P2505_13412.BoundaryCycles
 import P2505_13412.Slices
 
@@ -614,7 +615,7 @@ theorem proposition6_15 (M : Rep2 k) (hM : FiniteRep M) (W : BoundQuiver.PathWor
 /-- Proposition 6.16, p. 31. Every finite band lies in the essential image of the admissible boundaries. -/
 theorem proposition6_16 (C : BoundaryComponent k) :
     ∃ (B : Boundary k) (hB : B.Admissible), Nonempty (BoundQuiver.Iso (boundaryRepresentation B hB) C.rep) := by
-  sorry
+  exact cycleBandRealizable (curveCycle C.curve) C.coefficients
 
 structure BoundaryFamily (k : Type) [Field k] where
   size : ℕ
