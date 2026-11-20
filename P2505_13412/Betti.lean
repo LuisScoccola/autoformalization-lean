@@ -65,10 +65,390 @@ def koszulBetti (M : Rep2 k) (i : ℕ) (p : Grade2) : ℕ :=
   | 2 => Module.finrank k (koszulD2 M p).ker
   | _ + 3 => 0
 
+private theorem square_submodule_finrank {V : Type} [AddCommGroup V] [Module k V]
+    {A B : Submodule k V} (h : A = B) : Module.finrank k A = Module.finrank k B :=
+  congrArg (fun S : Submodule k V => Module.finrank k S) h
+
+private theorem square_app_kernel_range {A B : Rep2 k} (f : A ⟶ B) (p : Grade2) :
+    ((kernel.ι f).app p).hom.range = (f.app p).hom.ker := by
+  let E := (evaluation Grade2 (ModuleCat k)).obj p
+  let i : (kernel f).obj p ≅ ModuleCat.of k (f.app p).hom.ker :=
+    PreservesKernel.iso E f ≪≫ ModuleCat.kernelIsoKer (f.app p)
+  have h : i.inv ≫ (kernel.ι f).app p = ModuleCat.ofHom (f.app p).hom.ker.subtype := by
+    change ((PreservesKernel.iso E f ≪≫ _).inv) ≫ E.map (kernel.ι f) = _
+    rw [Iso.trans_inv, Category.assoc, PreservesKernel.iso_inv_ι]
+    exact ModuleCat.kernelIsoKer_inv_kernel_ι (f.app p)
+  have hh := congrArg ModuleCat.Hom.hom h
+  change ((kernel.ι f).app p).hom.comp i.inv.hom = (f.app p).hom.ker.subtype at hh
+  have hi : i.inv.hom.range = ⊤ := LinearMap.range_eq_top.mpr i.toLinearEquiv.symm.surjective
+  rw [← Submodule.range_subtype (f.app p).hom.ker, ← hh,
+    LinearMap.range_comp_of_range_eq_top _ hi]
+
+private theorem koszul_d1_natural {A B : Rep2 k} (f : A ⟶ B) (r : Grade2) :
+    (f.app r).hom.comp (koszulD1 A r) = (koszulD1 B r).comp
+      (((f.app (northwest r)).hom).prodMap ((f.app (southeast r)).hom)) := by
+  apply LinearMap.ext
+  rintro ⟨u, v⟩
+  change (f.app r).hom (_ + _) = _ + _
+  exact (map_add _ _ _).trans (congrArg₂ (· + ·) (naturality_apply f _ _) (naturality_apply f _ _))
+
+private theorem koszul_d2_natural {A B : Rep2 k} (f : A ⟶ B) (r : Grade2) :
+    (((f.app (northwest r)).hom).prodMap ((f.app (southeast r)).hom)).comp (koszulD2 A r) =
+      (koszulD2 B r).comp (f.app (southwest r)).hom := by
+  apply LinearMap.ext
+  intro u
+  apply Prod.ext
+  · exact naturality_apply f _ u
+  · change (f.app (southeast r)).hom (-_) = -_
+    exact (map_neg _ _).trans (congrArg Neg.neg (naturality_apply f _ u))
+
+private theorem koszul_free_rad {I : Type} (g : I → Grade2) (r : Grade2)
+    (v : (free k I g).obj r) :
+    v ∈ (koszulD1 (free k I g) r).range ↔ ∀ i, g i = r → v.val i = 0 := by
+  let P := free k I g
+  let X := ((xMap P).app r).hom
+  let Y := ((yMap P).app r).hom
+  constructor
+  · rintro ⟨⟨u, w⟩, rfl⟩ i hi
+    change u.val i + w.val i = 0
+    have hu := (Finsupp.mem_supported' _ _).mp u.property i (by
+      change ¬ g i ≤ northwest r
+      rw [hi]
+      intro h
+      have := h.1
+      change r.1 ≤ r.1 - 1 at this
+      omega)
+    have hw := (Finsupp.mem_supported' _ _).mp w.property i (by
+      change ¬ g i ≤ southeast r
+      rw [hi]
+      intro h
+      have := h.2
+      change r.2 ≤ r.2 - 1 at this
+      omega)
+    rw [hu, hw, add_zero]
+  · intro hv
+    refine mem_of_gens_supp (𝟙 P) r _ v fun i hi hvi => ?_
+    have hne : g i ≠ r := fun h => hvi (hv i h)
+    have hs : g i ≤ northwest r ∨ g i ≤ southeast r := by
+      change (g i).1 ≤ r.1 - 1 ∧ (g i).2 ≤ r.2 - 0 ∨ (g i).1 ≤ r.1 - 0 ∧ (g i).2 ≤ r.2 - 1
+      have := hi.1
+      have := hi.2
+      by_contra! h
+      exact hne (Prod.ext (by omega) (by omega))
+    rw [show (koszulD1 P r).range = X.range ⊔ Y.range from LinearMap.range_coprod _ _]
+    rcases hs with h | h
+    · apply le_sup_left (a := X.range) (b := Y.range)
+      refine ⟨(P.map (homOfLE h)).hom (gen I g i), ?_⟩
+      apply Subtype.ext
+      rfl
+    · apply le_sup_right (a := X.range) (b := Y.range)
+      refine ⟨(P.map (homOfLE h)).hom (gen I g i), ?_⟩
+      apply Subtype.ext
+      rfl
+
+private theorem koszul_free_zero {I : Type} [Finite I] (g : I → Grade2) (r : Grade2) :
+    koszulBetti (free k I g) 0 r = fiberCard g r := by
+  let S : Set I := {i | g i = r}
+  let F : (free k I g).obj r →ₗ[k] (S →₀ k) :=
+    (Finsupp.lsubtypeDomain (R := k) (M := k) S).comp
+    (Finsupp.supported k k {i | g i ≤ r}).subtype
+  have hs : Function.Surjective F := by
+    intro w
+    let e := Finsupp.supportedEquivFinsupp (M := k) (R := k) S
+    let v := e.symm w
+    refine ⟨⟨v.val, fun i hi => le_of_eq (v.property hi)⟩, ?_⟩
+    exact e.apply_symm_apply w
+  have hk : F.ker = (koszulD1 (free k I g) r).range := by
+    ext v
+    rw [LinearMap.mem_ker, koszul_free_rad]
+    constructor
+    · intro hv i hi
+      exact congrArg (fun f : S →₀ k => f ⟨i, hi⟩) hv
+    · intro hv
+      ext i
+      exact hv i.val i.property
+  have h := (F.quotKerEquivOfSurjective hs).finrank_eq
+  rw [hk] at h
+  change Module.finrank k ((free k I g).obj r ⧸ (koszulD1 (free k I g) r).range) = _
+  let : Fintype S := Fintype.ofFinite S
+  exact h.trans ((Module.finrank_finsupp_self k).trans Nat.card_eq_fintype_card.symm)
+
+private theorem koszul_cover_zero {M : Rep2 k} {I : Type} {g : I → Grade2}
+    (f : free k I g ⟶ M) (hf : IsCover f) (r : Grade2) : koszulBetti M 0 r = fiberCard g r := by
+  let : Finite I := hf.1
+  let P := free k I g
+  let A := (koszulD1 P r).range
+  let B := (koszulD1 M r).range
+  have hs (s : Grade2) : Function.Surjective (f.app s).hom := LinearMap.range_eq_top.mp (hf.2.1 s)
+  have hD (u : P.obj (northwest r)) (v : P.obj (southeast r)) :
+      (f.app r).hom (koszulD1 P r (u, v)) =
+        koszulD1 M r ((f.app (northwest r)).hom u, (f.app (southeast r)).hom v) :=
+    LinearMap.congr_fun (koszul_d1_natural f r) (u, v)
+  have hc : A ≤ B.comap (f.app r).hom := by
+    rintro _ ⟨⟨u, v⟩, rfl⟩
+    exact ⟨_, (hD u v).symm⟩
+  have hk : B.comap (f.app r).hom ≤ A := by
+    rintro z ⟨⟨u, v⟩, huv⟩
+    obtain ⟨a, ha⟩ := hs (northwest r) u
+    obtain ⟨b, hb⟩ := hs (southeast r) v
+    let w := koszulD1 P r (a, b)
+    have hw : (f.app r).hom w = (f.app r).hom z := by rw [hD, ha, hb]; exact huv
+    have hzw : z - w ∈ A := by
+      apply (koszul_free_rad g r _).mpr
+      intro i hi
+      exact ker_le_rad hf i r hi (z - w) (by rw [map_sub, hw, sub_self])
+    simpa only [sub_add_cancel] using A.add_mem hzw (show w ∈ A from ⟨(a, b), rfl⟩)
+  let q := B.mkQ.comp (f.app r).hom
+  have hq : q.ker = A := by
+    rw [LinearMap.ker_comp, Submodule.ker_mkQ]
+    exact le_antisymm hk hc
+  have he := (q.quotKerEquivOfSurjective (B.mkQ_surjective.comp (hs r))).finrank_eq
+  rw [hq] at he
+  exact he.symm.trans (koszul_free_zero g r)
+
+private theorem koszul_free_exact {I : Type} (g : I → Grade2) (r : Grade2) :
+    (koszulD2 (free k I g) r).range = (koszulD1 (free k I g) r).ker := by
+  let P := free k I g
+  apply le_antisymm (LinearMap.range_le_ker_iff.mpr (koszulD1_comp_D2 P r))
+  rintro ⟨u, v⟩ h
+  have huv : u.val = -v.val := by
+    have hw : koszulD1 P r (u, v) = 0 := h
+    have h' := congrArg (fun w : P.obj r => w.val) hw
+    change u.val + v.val = 0 at h'
+    exact eq_neg_of_add_eq_zero_left h'
+  have hs : u.val ∈ Finsupp.supported k k {j | g j ≤ southwest r} := by
+    intro j hj
+    have hu : g j ≤ northwest r := u.property hj
+    have hv : g j ≤ southeast r := v.property (Finsupp.mem_support_iff.mpr (fun h0 =>
+      (Finsupp.mem_support_iff.mp hj) (by rw [huv]; change -(v.val j) = 0; rw [h0, neg_zero])))
+    exact ⟨hu.1, hv.2⟩
+  refine ⟨⟨u.val, hs⟩, Prod.ext (Subtype.ext rfl) (Subtype.ext ?_)⟩
+  change -u.val = v.val
+  simpa only [neg_neg] using congrArg Neg.neg huv
+
+private theorem koszul_d2_inj_of_mono_free {M : Rep2 k} {I : Type} {g : I → Grade2}
+    (f : M ⟶ free k I g) [Mono f] (r : Grade2) : Function.Injective (koszulD2 M r) := by
+  intro a b h
+  let p := (f.app (southwest r)).hom
+  have hp : Function.Injective p := (ModuleCat.mono_iff_injective _).mp inferInstance
+  apply hp
+  apply Subtype.ext
+  have h' := congrArg Prod.fst (congrArg (fun w =>
+    ((f.app (northwest r)).hom.prodMap (f.app (southeast r)).hom) w) h)
+  have hn := LinearMap.congr_fun (koszul_d2_natural f r)
+  have hh : (koszulD2 (free k I g) r (p a)).1 = (koszulD2 (free k I g) r (p b)).1 :=
+    (congrArg Prod.fst (hn a)).symm.trans (h'.trans (congrArg Prod.fst (hn b)))
+  exact congrArg (fun w : northwestFiber (free k I g) r => w.val) hh
+
+private theorem koszul_two_of_mono_free {M : Rep2 k} {I : Type} {g : I → Grade2}
+    (f : M ⟶ free k I g) [Mono f] (r : Grade2) : koszulBetti M 2 r = 0 := by
+  change Module.finrank k (koszulD2 M r).ker = 0
+  rw [LinearMap.ker_eq_bot.mpr (koszul_d2_inj_of_mono_free f r)]
+  exact Module.finrank_zero_of_subsingleton
+
+private theorem koszul_one_dim (M : Rep2 k) (hM : PFD M) (r : Grade2) :
+    koszulBetti M 1 r + Module.finrank k (koszulD2 M r).range =
+      Module.finrank k (koszulD1 M r).ker := by
+  let : Module.Finite k (northwestFiber M r) := hM (northwest r)
+  let : Module.Finite k (southeastFiber M r) := hM (southeast r)
+  let D := (koszulD1 M r).ker
+  have hle : (koszulD2 M r).range ≤ D := LinearMap.range_le_ker_iff.mpr (koszulD1_comp_D2 M r)
+  have hm : (koszulH1 M r).map D.subtype = (koszulD2 M r).range :=
+    Submodule.map_comap_eq_of_le (by rw [Submodule.range_subtype]; exact hle)
+  have h := (Submodule.equivMapOfInjective D.subtype Subtype.val_injective (koszulH1 M r)).finrank_eq.trans
+    (square_submodule_finrank hm)
+  rw [← h]
+  exact (koszulH1 M r).finrank_quotient_add_finrank
+
+private theorem koszul_euler (M : Rep2 k) (hM : PFD M) (r : Grade2) :
+    koszulBetti M 0 r + Module.finrank k (northwestFiber M r × southeastFiber M r) + koszulBetti M 2 r =
+      koszulBetti M 1 r + Module.finrank k (southwestFiber M r) + Module.finrank k (M.obj r) := by
+  let : Module.Finite k (M.obj r) := hM r
+  let : Module.Finite k (northwestFiber M r) := hM (northwest r)
+  let : Module.Finite k (southeastFiber M r) := hM (southeast r)
+  let : Module.Finite k (southwestFiber M r) := hM (southwest r)
+  have h0 : koszulBetti M 0 r + Module.finrank k (koszulD1 M r).range = Module.finrank k (M.obj r) :=
+    (koszulD1 M r).range.finrank_quotient_add_finrank
+  have h1 := koszul_one_dim M hM r
+  have hr1 := (koszulD1 M r).finrank_range_add_finrank_ker
+  have hr2 : Module.finrank k (koszulD2 M r).range + koszulBetti M 2 r = Module.finrank k (southwestFiber M r) :=
+    (koszulD2 M r).finrank_range_add_finrank_ker
+  omega
+
+private theorem koszul_shift_cover {M : Rep2 k} {I : Type} {g : I → Grade2}
+    (f : free k I g ⟶ M) (hf : IsCover f) (r : Grade2) :
+    koszulBetti M 1 r = koszulBetti (kernel f) 0 r ∧
+      koszulBetti M 2 r = koszulBetti (kernel f) 1 r := by
+  let : Finite I := hf.1
+  let P := free k I g
+  let K := kernel f
+  let ι := kernel.ι f
+  have hP (s : Grade2) : Module.Finite k (P.obj s) :=
+    inferInstanceAs (Module.Finite k (Finsupp.supported k k {i | g i ≤ s}))
+  have hfs (s : Grade2) : Function.Surjective (f.app s).hom := LinearMap.range_eq_top.mp (hf.2.1 s)
+  have hι (s : Grade2) : Function.Injective (ι.app s).hom := (ModuleCat.mono_iff_injective _).mp inferInstance
+  have hK (s : Grade2) : Module.Finite k (K.obj s) := Module.Finite.of_injective _ (hι s)
+  have hM (s : Grade2) : Module.Finite k (M.obj s) := Module.Finite.of_surjective _ (hfs s)
+  have hd (s : Grade2) : Module.finrank k (M.obj s) + Module.finrank k (K.obj s) =
+      Module.finrank k (P.obj s) := by
+    have he := (f.app s).hom.finrank_range_add_finrank_ker
+    rw [LinearMap.range_eq_top.mpr (hfs s), finrank_top, ← square_app_kernel_range] at he
+    rw [← (LinearEquiv.ofInjective _ (hι s)).finrank_eq] at he
+    exact he
+  let F := (f.app (northwest r)).hom.prodMap (f.app (southeast r)).hom
+  let T := (ι.app (northwest r)).hom.prodMap (ι.app (southeast r)).hom
+  have hT : Function.Injective T := fun x y h => Prod.ext
+    (hι (northwest r) (congrArg Prod.fst h)) (hι (southeast r) (congrArg Prod.snd h))
+  have hTF : T.range = F.ker := by
+    dsimp only [T, F]
+    rw [LinearMap.range_prodMap, LinearMap.ker_prodMap, square_app_kernel_range, square_app_kernel_range]
+  let fZ := F.comp (koszulD1 P r).ker.subtype
+  have hfZ : fZ.range = (koszulD2 M r).range := by
+    rw [LinearMap.range_comp, Submodule.range_subtype, ← koszul_free_exact, ← LinearMap.range_comp]
+    rw [koszul_d2_natural f r, LinearMap.range_comp_of_range_eq_top _ (LinearMap.range_eq_top.mpr (hfs _))]
+  let S := (koszulD1 K r).ker
+  let iZ : S →ₗ[k] (koszulD1 P r).ker := (T.comp S.subtype).codRestrict _ (fun z => by
+    have hn : (ι.app r).hom (koszulD1 K r z.val) = koszulD1 P r (T z.val) :=
+      LinearMap.congr_fun (koszul_d1_natural ι r) z.val
+    change koszulD1 P r (T z.val) = 0
+    rw [← hn, show koszulD1 K r z.val = 0 from z.property, map_zero])
+  have hiZ : Function.Injective iZ := fun x y h => Subtype.ext (hT (congrArg Subtype.val h))
+  have hiZr : iZ.range = fZ.ker := by
+    ext z
+    constructor
+    · rintro ⟨x, rfl⟩
+      change T x.val ∈ F.ker
+      rw [← hTF]
+      exact ⟨_, rfl⟩
+    · intro hz
+      have hz' : z.val ∈ F.ker := hz
+      rw [← hTF] at hz'
+      obtain ⟨v, hv⟩ := hz'
+      have h : v ∈ S := by
+        change koszulD1 K r v = 0
+        apply hι r
+        have hn : (ι.app r).hom (koszulD1 K r v) = koszulD1 P r (T v) :=
+          LinearMap.congr_fun (koszul_d1_natural ι r) v
+        rw [map_zero, hn, hv]
+        exact z.property
+      exact ⟨⟨v, h⟩, Subtype.ext hv⟩
+  have heP : (koszulD2 P r).range = (koszulD1 P r).ker := koszul_free_exact g r
+  have h1P : koszulBetti P 1 r = 0 := by
+    have h := koszul_one_dim P hP r
+    rw [heP] at h
+    omega
+  have h2P := koszul_two_of_mono_free (𝟙 P) r
+  have h2K := koszul_two_of_mono_free ι r
+  have hz2 : Module.finrank k (koszulD2 M r).range + koszulBetti M 2 r =
+      Module.finrank k (southwestFiber M r) := (koszulD2 M r).finrank_range_add_finrank_ker
+  have hzr := fZ.finrank_range_add_finrank_ker
+  rw [hfZ, ← hiZr, ← (LinearEquiv.ofInjective iZ hiZ).finrank_eq, ← heP] at hzr
+  have hP2 : Module.finrank k (koszulD2 P r).range = Module.finrank k (southwestFiber P r) := by
+    change Module.finrank k (koszulD2 P r).ker = 0 at h2P
+    simpa only [h2P, add_zero] using (koszulD2 P r).finrank_range_add_finrank_ker
+  have hK2 : Module.finrank k (koszulD2 K r).range = Module.finrank k (southwestFiber K r) := by
+    change Module.finrank k (koszulD2 K r).ker = 0 at h2K
+    simpa only [h2K, add_zero] using (koszulD2 K r).finrank_range_add_finrank_ker
+  have hshift : koszulBetti M 2 r = koszulBetti K 1 r := by
+    have h : koszulBetti K 1 r + Module.finrank k (southwestFiber K r) =
+        Module.finrank k (koszulD1 K r).ker := by rw [← hK2]; exact koszul_one_dim K hK r
+    have hs : Module.finrank k (southwestFiber M r) + Module.finrank k (southwestFiber K r) =
+        Module.finrank k (southwestFiber P r) := hd (southwest r)
+    have hz : Module.finrank k (koszulD2 M r).range + Module.finrank k (koszulD1 K r).ker =
+        Module.finrank k (southwestFiber P r) := hzr.trans hP2
+    clear * - h hs hz hz2
+    omega
+  refine ⟨?_, hshift⟩
+  have hEP := koszul_euler P hP r
+  have hEK := koszul_euler K hK r
+  have hEM := koszul_euler M hM r
+  have h0 : koszulBetti M 0 r = koszulBetti P 0 r :=
+    (koszul_cover_zero f hf r).trans (koszul_free_zero g r).symm
+  have h2P' : koszulBetti P 2 r = 0 := h2P
+  have h2K' : koszulBetti K 2 r = 0 := h2K
+  simp only [Module.finrank_prod] at hEP hEK hEM
+  have hn := hd (northwest r)
+  have he := hd (southeast r)
+  have hw := hd (southwest r)
+  have hr := hd r
+  change Module.finrank k (northwestFiber M r) + Module.finrank k (northwestFiber K r) =
+    Module.finrank k (northwestFiber P r) at hn
+  change Module.finrank k (southeastFiber M r) + Module.finrank k (southeastFiber K r) =
+    Module.finrank k (southeastFiber P r) at he
+  change Module.finrank k (southwestFiber M r) + Module.finrank k (southwestFiber K r) =
+    Module.finrank k (southwestFiber P r) at hw
+  change koszulBetti M 1 r = koszulBetti K 0 r
+  omega
+
+private theorem koszul_tail {M : Rep2 k} (C : Resolution M) (n : ℕ) (hC : C.IsMinRes (n + 1)) :
+    ∃ C' : Resolution (kernel C.ε), C'.IsMinRes n ∧
+      ∀ i r, fiberCard (C'.g i) r = fiberCard (C.g (i + 1)) r := by
+  have hcomp : C.d 0 ≫ C.ε = 0 := by
+    apply NatTrans.ext
+    funext r
+    apply ModuleCat.hom_ext
+    apply LinearMap.ext
+    intro x
+    change (C.ε.app r).hom (((C.d 0).app r).hom x) = 0
+    have hm : ((C.d 0).app r).hom x ∈ ((C.d 0).app r).hom.range := ⟨x, rfl⟩
+    rw [(hC.2.2 0 (by omega)).2.1 r] at hm
+    exact (mem_kerAt_zero C r _).mp hm
+  let ι := kernel.ι C.ε
+  let ε := kernel.lift C.ε (C.d 0) hcomp
+  have hε : ε ≫ ι = C.d 0 := kernel.lift_ι _ _ _
+  have hι (r : Grade2) : Function.Injective (ι.app r).hom := (ModuleCat.mono_iff_injective _).mp inferInstance
+  have hker (r : Grade2) : (ε.app r).hom.ker = ((C.d 0).app r).hom.ker := by
+    ext x
+    change (ε.app r).hom x = 0 ↔ ((C.d 0).app r).hom x = 0
+    rw [← comp_eq_apply hε r x, ← map_zero (ι.app r).hom]
+    exact (hι r).eq_iff.symm
+  have hc (r : Grade2) : (ι.app r).hom.range = C.kerAt 0 r := square_app_kernel_range C.ε r
+  let C' : Resolution (kernel C.ε) := ⟨fun i => C.I (i + 1), fun i => C.g (i + 1), ε, fun i => C.d (i + 1)⟩
+  refine ⟨C', ⟨fun i hi => hC.1 _ (by omega), ?_, ?_⟩, fun _ _ => rfl⟩
+  · obtain ⟨hfin, hcov, hmin⟩ := hC.2.2 0 (by omega)
+    refine ⟨hfin, ?_, ?_⟩
+    · intro r
+      apply LinearMap.range_eq_top.mpr
+      intro y
+      have hy : (ι.app r).hom y ∈ ((C.d 0).app r).hom.range := by
+        rw [hcov r, ← hc r]
+        exact ⟨y, rfl⟩
+      obtain ⟨x, hx⟩ := hy
+      exact ⟨x, hι r ((comp_eq_apply hε r x).trans hx)⟩
+    · intro J _ h π hπ
+      apply hmin J h (π ≫ ι)
+      intro r
+      change ((ι.app r).hom.comp (π.app r).hom).range = C.kerAt 0 r
+      rw [LinearMap.range_comp_of_range_eq_top _ (hπ r), hc]
+  · intro i hi
+    cases i with
+    | zero =>
+      have hh : C'.kerAt 0 = C.kerAt 1 := funext hker
+      change IsMinCover (C.d 1) (C'.kerAt 0)
+      rw [hh]
+      exact hC.2.2 1 (by omega)
+    | succ i => exact hC.2.2 (i + 2) (by omega)
+
 /-- Section 2.4, p. 11. Local Koszul homology computes the generator multiplicities of a minimal free resolution. -/
 theorem koszul_eq_minimal_generators (M : Rep2 k) (C : Resolution M) (n i : ℕ) (hC : C.IsMinRes n) (hi : i ≤ n)
     (p : Grade2) : koszulBetti M i p = fiberCard (C.g i) p := by
-  sorry
+  induction i generalizing M n with
+  | zero => exact koszul_cover_zero C.ε hC.2.1 p
+  | succ i ih =>
+    cases n with
+    | zero => omega
+    | succ n =>
+      obtain ⟨C', hC', hg⟩ := koszul_tail C n hC
+      rw [← hg i p, ← ih (kernel C.ε) C' n hC' (by omega)]
+      cases i with
+      | zero => exact (koszul_shift_cover C.ε hC.2.1 p).1
+      | succ i =>
+        cases i with
+        | zero => exact (koszul_shift_cover C.ε hC.2.1 p).2
+        | succ i =>
+          cases i with
+          | zero => exact (koszul_two_of_mono_free (kernel.ι C.ε) p).symm
+          | succ i => rfl
 
 abbrev UnitSquare := Fin 2 × Fin 2
 
@@ -189,10 +569,6 @@ private theorem coproduct_coordinates {P I : Type} [PartialOrder P] [Finite I]
     LinearMap.congr_fun (congrArg ModuleCat.Hom.hom (hc p i)) w
   rw [happ, happ]
   exact naturality_apply (ρ i) r z
-
-private theorem square_submodule_finrank {V : Type} [AddCommGroup V] [Module k V]
-    {A B : Submodule k V} (h : A = B) : Module.finrank k A = Module.finrank k B :=
-  congrArg (fun S : Submodule k V => Module.finrank k S) h
 
 private theorem square_support_finrank (J : SquareKind) (q : UnitSquare) :
     Module.finrank k ((J.rep k).obj q) = if q ∈ J.vertices then 1 else 0 := by
@@ -1041,21 +1417,6 @@ private theorem square_app_cokernel_ker {A B : Rep2 k} (f : A ⟶ B) (p : Grade2
   have hi : i.hom.hom.ker = ⊥ := LinearMap.ker_eq_bot.mpr i.toLinearEquiv.injective
   rw [← Submodule.ker_mkQ (f.app p).hom.range, ← hh, LinearMap.ker_comp_of_ker_eq_bot _ hi]
 
-private theorem square_app_kernel_range {A B : Rep2 k} (f : A ⟶ B) (p : Grade2) :
-    ((kernel.ι f).app p).hom.range = (f.app p).hom.ker := by
-  let E := (evaluation Grade2 (ModuleCat k)).obj p
-  let i : (kernel f).obj p ≅ ModuleCat.of k (f.app p).hom.ker :=
-    PreservesKernel.iso E f ≪≫ ModuleCat.kernelIsoKer (f.app p)
-  have h : i.inv ≫ (kernel.ι f).app p = ModuleCat.ofHom (f.app p).hom.ker.subtype := by
-    change ((PreservesKernel.iso E f ≪≫ _).inv) ≫ E.map (kernel.ι f) = _
-    rw [Iso.trans_inv, Category.assoc, PreservesKernel.iso_inv_ι]
-    exact ModuleCat.kernelIsoKer_inv_kernel_ι (f.app p)
-  have hh := congrArg ModuleCat.Hom.hom h
-  change ((kernel.ι f).app p).hom.comp i.inv.hom = (f.app p).hom.ker.subtype at hh
-  have hi : i.inv.hom.range = ⊤ := LinearMap.range_eq_top.mpr i.toLinearEquiv.symm.surjective
-  rw [← Submodule.range_subtype (f.app p).hom.ker, ← hh,
-    LinearMap.range_comp_of_range_eq_top _ hi]
-
 private theorem square_quotient_rank {X Y X' Y' : Type}
     [AddCommGroup X] [Module k X] [AddCommGroup Y] [Module k Y] [Module.Finite k Y]
     [AddCommGroup X'] [Module k X'] [AddCommGroup Y'] [Module k Y']
@@ -1343,11 +1704,332 @@ theorem lemmaB_7 {M N : Rep2 k} (hM : FinitelyGenerated M) (f : M ⟶ N) [Epi f]
   exact ENat.card_le_card_of_injective (f := F) fun _ _ h =>
     Subtype.ext (show _ from congrArg (fun q => q.1) h)
 
+private theorem kernel_coefficient_map {I J : Type} {a : I → Grade2} {b : J → Grade2}
+    (f : free k I a ⟶ free k J b) (T : Grade2) (ha : ∀ j, a j ≤ T) :
+    ∃ F : (I →₀ k) →ₗ[k] (J →₀ k), ∀ r (v : (free k I a).obj r),
+      F v.val = ((f.app r).hom v).val := by
+  let U := Finsupp.supported k k {j | a j ≤ T}
+  let H : (I →₀ k) →ₗ[k] U := LinearMap.id.codRestrict U (fun _ _ _ => ha _)
+  let F := ((Finsupp.supported k k {j | b j ≤ T}).subtype.comp (f.app T).hom).comp H
+  refine ⟨F, fun r v => ?_⟩
+  let hT : T ≤ r ⊔ T := le_sup_right
+  let hr : r ≤ r ⊔ T := le_sup_left
+  let w := ((free k I a).map (homOfLE hT)).hom (H v.val)
+  have hw : w = ((free k I a).map (homOfLE hr)).hom v := Subtype.ext rfl
+  have h₁ := congrArg Subtype.val (naturality_apply f (homOfLE hT) (H v.val))
+  have h₂ := congrArg Subtype.val (naturality_apply f (homOfLE hr) v)
+  exact h₁.symm.trans ((congrArg (fun x => ((f.app (r ⊔ T)).hom x).val) hw).trans h₂)
+
+private theorem kernel_coefficient_inf {I : Type} (a : I → Grade2) (r s : Grade2) :
+    Finsupp.supported k k {j | a j ≤ r ⊓ s} =
+      Finsupp.supported k k {j | a j ≤ r} ⊓ Finsupp.supported k k {j | a j ≤ s} := by
+  rw [show {i | a i ≤ r ⊓ s} = {i | a i ≤ r} ∩ {i | a i ≤ s} from Set.ext fun i => by
+    change a i ≤ r ⊓ s ↔ a i ≤ r ∧ a i ≤ s
+    exact le_inf_iff]
+  exact Finsupp.supported_inter _ _
+
+private theorem kernel_coefficient_range {I J : Type} {a : I → Grade2} {b : J → Grade2}
+    (f : free k I a ⟶ free k J b) (F : (I →₀ k) →ₗ[k] (J →₀ k))
+    (hF : ∀ r (v : (free k I a).obj r), F v.val = ((f.app r).hom v).val) (r : Grade2) :
+    ((Finsupp.supported k k {j | a j ≤ r}).subtype.comp ((kernel.ι f).app r).hom).range =
+      F.ker ⊓ Finsupp.supported k k {j | a j ≤ r} := by
+  ext w
+  constructor
+  · rintro ⟨v, rfl⟩
+    let u := ((kernel.ι f).app r).hom v
+    have hu : u ∈ ((kernel.ι f).app r).hom.range := ⟨v, rfl⟩
+    rw [square_app_kernel_range] at hu
+    exact ⟨by change F u.val = 0; rw [hF, LinearMap.mem_ker.mp hu]; rfl, u.property⟩
+  · rintro ⟨hw, hs⟩
+    let u : (free k I a).obj r := ⟨w, hs⟩
+    have hu : u ∈ (f.app r).hom.ker := LinearMap.mem_ker.mpr (Subtype.ext ((hF r u).symm.trans hw))
+    rw [← square_app_kernel_range] at hu
+    obtain ⟨v, hv⟩ := hu
+    exact ⟨v, congrArg Subtype.val hv⟩
+
+private theorem koszul_kernel_dimension {V : Type} [AddCommGroup V] [Module k V]
+    [Module.Finite k V] (M : Rep2 k) (K : Grade2 → Submodule k V)
+    (e : ∀ r, M.obj r ≃ₗ[k] K r)
+    (he : ∀ ⦃r s⦄ (h : r ≤ s) (v : M.obj r),
+      (e s ((M.map (homOfLE h)).hom v)).val = (e r v).val)
+    (hi : ∀ r s, K (r ⊓ s) = K r ⊓ K s) (r : Grade2) :
+    koszulBetti M 0 r + Module.finrank k (K (northwest r)) + Module.finrank k (K (southeast r)) =
+      Module.finrank k (K r) + Module.finrank k (K (southwest r)) := by
+  let A := K (northwest r)
+  let B := K (southeast r)
+  let D := koszulD1 M r
+  let g := (K r).subtype.comp (e r).toLinearMap
+  have hg : Function.Injective g := Subtype.val_injective.comp (e r).injective
+  have hD : D.range.map g = A ⊔ B := by
+    ext w
+    rw [Submodule.mem_sup]
+    constructor
+    · rintro ⟨_, ⟨⟨u, v⟩, rfl⟩, rfl⟩
+      refine ⟨(e _ u).val, (e _ u).property, (e _ v).val, (e _ v).property, ?_⟩
+      rw [show D (u, v) = (M.map (homOfLE (sub_le_self r xGrade_nonneg))).hom u +
+        (M.map (homOfLE (sub_le_self r yGrade_nonneg))).hom v from rfl, g.map_add]
+      exact congrArg₂ (· + ·) (he _ u).symm (he _ v).symm
+    · rintro ⟨u, hu, v, hv, rfl⟩
+      obtain ⟨a, ha⟩ := (e (northwest r)).surjective ⟨u, hu⟩
+      obtain ⟨b, hb⟩ := (e (southeast r)).surjective ⟨v, hv⟩
+      refine ⟨D (a, b), ⟨(a, b), rfl⟩, ?_⟩
+      rw [show D (a, b) = (M.map (homOfLE (sub_le_self r xGrade_nonneg))).hom a +
+        (M.map (homOfLE (sub_le_self r yGrade_nonneg))).hom b from rfl, g.map_add]
+      exact congrArg₂ (· + ·) ((he _ a).trans (congrArg Subtype.val ha))
+        ((he _ b).trans (congrArg Subtype.val hb))
+  have hf : Module.finrank k D.range = Module.finrank k (A ⊔ B : Submodule k V) :=
+    (Submodule.equivMapOfInjective g hg D.range).finrank_eq.trans (square_submodule_finrank hD)
+  have hsw : northwest r ⊓ southeast r = southwest r := by
+    apply Prod.ext
+    · change min (r.1 - 1) (r.1 - 0) = r.1 - 1
+      rw [min_eq_left (by omega)]
+    · change min (r.2 - 0) (r.2 - 1) = r.2 - 1
+      rw [min_eq_right (by omega)]
+  have hs := Submodule.finrank_sup_add_finrank_inf_eq A B
+  have hAB : A ⊓ B = K (southwest r) := (hi _ _).symm.trans (congrArg K hsw)
+  rw [hAB] at hs
+  let : Module.Finite k (M.obj r) := Module.Finite.of_injective g hg
+  have hd := D.range.finrank_quotient_add_finrank
+  rw [hf, (e r).finrank_eq] at hd
+  change Module.finrank k (M.obj r ⧸ D.range) + Module.finrank k A + Module.finrank k B = _
+  omega
+
+private theorem sum_grid_differences (B D : ℕ → ℕ → ℕ)
+    (hx : ∀ y, D 0 y = 0) (hy : ∀ x, D x 0 = 0)
+    (h : ∀ x y, B x y + D x (y + 1) + D (x + 1) y = D (x + 1) (y + 1) + D x y)
+    (X Y : ℕ) : ∑ x ∈ Finset.range X, ∑ y ∈ Finset.range Y, B x y = D X Y := by
+  have hrow (x y : ℕ) : (∑ j ∈ Finset.range y, (B x j : ℤ)) = (D (x + 1) y : ℤ) - D x y := by
+    induction y with
+    | zero => simp [hy]
+    | succ y ih =>
+      rw [Finset.sum_range_succ, ih]
+      have := h x y
+      omega
+  have hsum (x : ℕ) : (∑ i ∈ Finset.range x, ∑ j ∈ Finset.range Y, (B i j : ℤ)) = D x Y := by
+    induction x with
+    | zero => simp [hx]
+    | succ x ih => rw [Finset.sum_range_succ, ih, hrow]; omega
+  exact_mod_cast hsum X
+
+private theorem finitelyGenerated_of_box (M : Rep2 k) (L T : Grade2) (hLT : L ≤ T) (hfin : PFD M)
+    (hzero : ∀ r, ¬ L ≤ r → ∀ v : M.obj r, v = 0)
+    (hsur : ∀ r, Function.Surjective (M.map (homOfLE (inf_le_left : r ⊓ T ≤ r))).hom) :
+    FinitelyGenerated M := by
+  let R := (Finset.Icc L T : Finset Grade2)
+  let B (r : Grade2) : Module.Basis (Fin (Module.finrank k (M.obj r))) k (M.obj r) :=
+    letI := hfin r
+    Module.finBasis k (M.obj r)
+  let I := Σ (r : R), Fin (Module.finrank k (M.obj (r : Grade2)))
+  let d : Fin (Fintype.card I) ≃ I := (Fintype.equivFin I).symm
+  let a (j : Fin (Fintype.card I)) := ((d j).1 : Grade2)
+  let v (j : Fin (Fintype.card I)) : M.obj (a j) := B _ (d j).2
+  let π := freeDesc M a v
+  refine ⟨Fintype.card I, a, π, (NatTrans.epi_iff_epi_app π).mpr fun r =>
+    (ModuleCat.epi_iff_surjective _).mpr ?_⟩
+  intro w
+  by_cases hr : L ≤ r
+  · let s : R := ⟨r ⊓ T, Finset.mem_Icc.mpr ⟨le_inf hr hLT, inf_le_right⟩⟩
+    let u : (s : Grade2) ≤ r := inf_le_left
+    obtain ⟨z, rfl⟩ := hsur r w
+    let D := (π.app r).hom.range
+    have hspan : Submodule.span k (Set.range (B (s : Grade2))) ≤
+        D.comap (M.map (homOfLE u)).hom := by
+      apply Submodule.span_le.mpr
+      rintro _ ⟨i, rfl⟩
+      let j := d.symm ⟨s, i⟩
+      have hj : d j = ⟨s, i⟩ := d.apply_symm_apply _
+      have he (e : I) (h : (e.1 : Grade2) ≤ r) (hh : e = ⟨s, i⟩) :
+          (M.map (homOfLE h)).hom (B (e.1 : Grade2) e.2) = (M.map (homOfLE u)).hom (B _ i) := by
+        subst e
+        rfl
+      let h : a j ≤ r := by
+        change ((d j).1 : Grade2) ≤ r
+        rw [hj]
+        exact u
+      refine ⟨((free k (Fin (Fintype.card I)) a).map (homOfLE h)).hom (gen _ a j), ?_⟩
+      rw [app_map_gen, freeDesc_gen]
+      exact he (d j) h hj
+    rw [(B (s : Grade2)).span_eq] at hspan
+    exact hspan (Submodule.mem_top (R := k))
+  · exact ⟨0, (map_zero _).trans (hzero r hr w).symm⟩
+
+private theorem koszul_zero_of_surjective_step (M : Rep2 k) (r : Grade2)
+    (h : Function.Surjective ((xMap M).app r).hom ∨ Function.Surjective ((yMap M).app r).hom) :
+    koszulBetti M 0 r = 0 := by
+  have hD : (koszulD1 M r).range = ⊤ := by
+    change (((xMap M).app r).hom.coprod ((yMap M).app r).hom).range = ⊤
+    rw [LinearMap.range_coprod]
+    rcases h with h | h
+    · rw [LinearMap.range_eq_top.mpr h, top_sup_eq]
+    · rw [LinearMap.range_eq_top.mpr h, sup_top_eq]
+  change Module.finrank k (M.obj r ⧸ (koszulD1 M r).range) = 0
+  rw [hD]
+  exact Module.finrank_zero_of_subsingleton
+
+private theorem fiber_map_surjective_of_equal_coefficients {V : Type} [AddCommGroup V] [Module k V]
+    (M : Rep2 k) (K : Grade2 → Submodule k V) (e : ∀ r, M.obj r ≃ₗ[k] K r)
+    (he : ∀ ⦃r s⦄ (h : r ≤ s) (v : M.obj r),
+      (e s ((M.map (homOfLE h)).hom v)).val = (e r v).val)
+    {r s : Grade2} (h : r ≤ s) (hK : K r = K s) :
+    Function.Surjective (M.map (homOfLE h)).hom := by
+  intro v
+  let w := (e r).symm ⟨(e s v).val, by rw [hK]; exact (e s v).property⟩
+  refine ⟨w, (e s).injective (Subtype.ext ((he h w).trans ?_))⟩
+  exact congrArg Subtype.val ((e r).apply_symm_apply _)
+
+private theorem enat_card_beta_grid (B : Grade2 → ℕ) (L T : Grade2)
+    (hs : ∀ r, 0 < B r → L ≤ r ∧ r ≤ T) :
+    ENat.card {q : Grade2 × ℕ // q.2 < B q.1} ≤
+      ((∑ i ∈ Finset.range ((T.1 - L.1).toNat + 1),
+        ∑ j ∈ Finset.range ((T.2 - L.2).toNat + 1), B (L.1 + i, L.2 + j) : ℕ) : ℕ∞) := by
+  let X := (T.1 - L.1).toNat + 1
+  let Y := (T.2 - L.2).toNat + 1
+  let R (i : Fin X × Fin Y) : Grade2 := (L.1 + i.1.val, L.2 + i.2.val)
+  let J := Σ i : Fin X × Fin Y, Fin (B (R i))
+  have hf (q : {q : Grade2 × ℕ // q.2 < B q.1}) : ∃ i : Fin X × Fin Y, R i = q.1.1 := by
+    obtain ⟨⟨h₁, h₂⟩, h₃, h₄⟩ := hs q.1.1 (Nat.zero_lt_of_lt q.2)
+    have hi : (q.1.1.1 - L.1).toNat < X := by dsimp [X]; omega
+    have hj : (q.1.1.2 - L.2).toNat < Y := by dsimp [Y]; omega
+    refine ⟨(⟨_, hi⟩, ⟨_, hj⟩), Prod.ext ?_ ?_⟩
+    · change L.1 + ((q.1.1.1 - L.1).toNat : ℤ) = q.1.1.1
+      omega
+    · change L.2 + ((q.1.1.2 - L.2).toNat : ℤ) = q.1.1.2
+      omega
+  let F (q : {q : Grade2 × ℕ // q.2 < B q.1}) : J :=
+    ⟨(hf q).choose, ⟨q.1.2, by rw [(hf q).choose_spec]; exact q.property⟩⟩
+  have hF : Function.Injective F := by
+    intro q r h
+    apply Subtype.ext
+    refine Prod.ext ?_ (congrArg (fun j : J => j.2.val) h)
+    exact (hf q).choose_spec.symm.trans
+      ((congrArg (fun j : J => R j.1) h).trans (hf r).choose_spec)
+  have h := ENat.card_le_card_of_injective hF
+  rw [ENat.card_eq_coe_fintype_card (α := J), Fintype.card_sigma, Fintype.sum_prod_type] at h
+  simp only [Fintype.card_fin, R] at h
+  apply h.trans_eq
+  congr 1
+  rw [Fin.sum_univ_eq_sum_range (fun i => ∑ j : Fin Y, B (L.1 + i, L.2 + j)) X]
+  exact Finset.sum_congr rfl fun i _ => Fin.sum_univ_eq_sum_range (fun j => B (L.1 + i, L.2 + j)) Y
+
 /-- Lemma B.8, p. 39. The kernel of a map of finite free modules needs at most as many generators as its domain. -/
 theorem lemmaB_8 {p q : ℕ} (a : Fin p → Grade2) (b : Fin q → Grade2)
     (f : free k (Fin p) a ⟶ free k (Fin q) b) :
     FinitelyGenerated (kernel f) ∧ totalKoszulBetti (kernel f) 0 ≤ p := by
-  sorry
+  obtain ⟨L, hL⟩ := (Set.finite_range a).bddBelow
+  obtain ⟨U, hU⟩ := (Set.finite_range a).bddAbove
+  let T := U ⊔ L
+  have hLT : L ≤ T := le_sup_right
+  have hl j : L ≤ a j := hL (Set.mem_range_self j)
+  have ht j : a j ≤ T := le_trans (hU (Set.mem_range_self j)) le_sup_left
+  obtain ⟨F, hF⟩ := kernel_coefficient_map f T ht
+  let S (r : Grade2) := Finsupp.supported k k {j | a j ≤ r}
+  let K (r : Grade2) := F.ker ⊓ S r
+  let M := kernel f
+  let g (r : Grade2) := (S r).subtype.comp ((kernel.ι f).app r).hom
+  have hg (r : Grade2) : Function.Injective (g r) :=
+    Subtype.val_injective.comp ((ModuleCat.mono_iff_injective _).mp (inferInstanceAs (Mono ((kernel.ι f).app r))))
+  have hgr (r : Grade2) : (g r).range = K r := kernel_coefficient_range f F hF r
+  let e (r : Grade2) : M.obj r ≃ₗ[k] K r := (LinearEquiv.ofInjective (g r) (hg r)).trans
+    (LinearEquiv.ofEq _ _ (hgr r))
+  have he ⦃r s : Grade2⦄ (h : r ≤ s) (v : M.obj r) :
+      (e s ((M.map (homOfLE h)).hom v)).val = (e r v).val :=
+    congrArg Subtype.val (naturality_apply (kernel.ι f) (homOfLE h) v)
+  have hI (r s : Grade2) : K (r ⊓ s) = K r ⊓ K s := by
+    dsimp [K, S]
+    rw [kernel_coefficient_inf]
+    ac_rfl
+  have hZ (r : Grade2) (hr : ¬ L ≤ r) : K r = ⊥ := by
+    apply bot_unique
+    intro v hv
+    change v = 0
+    ext j
+    by_contra hj
+    exact hr ((hl j).trans (hv.2 (Finsupp.mem_support_iff.mpr hj)))
+  have hzero (r : Grade2) (hr : ¬ L ≤ r) (v : M.obj r) : v = 0 := by
+    apply (e r).injective
+    apply Subtype.ext
+    have h : (e r v).val ∈ (⊥ : Submodule k (Fin p →₀ k)) :=
+      (hZ r hr).le (e r v).property
+    exact (show (e r v).val = 0 from h).trans (congrArg Subtype.val ((e r).map_zero)).symm
+  have hK (r s : Grade2) (h : {j | a j ≤ r} = {j | a j ≤ s}) : K r = K s :=
+    congrArg (fun z => F.ker ⊓ Finsupp.supported k k z) h
+  have hcap (r : Grade2) : K (r ⊓ T) = K r := by
+    apply hK
+    ext j
+    change a j ≤ r ⊓ T ↔ a j ≤ r
+    exact ⟨fun h => (le_inf_iff.mp h).1, fun h => le_inf h (ht j)⟩
+  have hfin : PFD M := fun r => Module.Finite.of_injective (g r) (hg r)
+  refine ⟨finitelyGenerated_of_box M L T hLT hfin hzero fun r =>
+    fiber_map_surjective_of_equal_coefficients M K e he inf_le_left (hcap r), ?_⟩
+  have hbx (r : Grade2) (hr : T.1 < r.1) : K (northwest r) = K r := by
+    apply hK
+    ext j
+    change ((a j).1 ≤ r.1 - 1 ∧ (a j).2 ≤ r.2 - 0) ↔ ((a j).1 ≤ r.1 ∧ (a j).2 ≤ r.2)
+    have hj := (ht j).1
+    omega
+  have hby (r : Grade2) (hr : T.2 < r.2) : K (southeast r) = K r := by
+    apply hK
+    ext j
+    change ((a j).1 ≤ r.1 - 0 ∧ (a j).2 ≤ r.2 - 1) ↔ ((a j).1 ≤ r.1 ∧ (a j).2 ≤ r.2)
+    have hj := (ht j).2
+    omega
+  have hB (r : Grade2) (hr : 0 < koszulBetti M 0 r) : L ≤ r ∧ r ≤ T := by
+    constructor
+    · by_contra hh
+      let : Subsingleton (M.obj r) := ⟨fun v w => (hzero r hh v).trans (hzero r hh w).symm⟩
+      have h := koszul_zero_of_surjective_step M r (Or.inl fun v => ⟨0, Subsingleton.elim _ _⟩)
+      omega
+    · constructor
+      · by_contra! h
+        have hh := koszul_zero_of_surjective_step M r (Or.inl
+          (fiber_map_surjective_of_equal_coefficients M K e he (sub_le_self r xGrade_nonneg) (hbx r h)))
+        omega
+      · by_contra! h
+        have hh := koszul_zero_of_surjective_step M r (Or.inr
+          (fiber_map_surjective_of_equal_coefficients M K e he (sub_le_self r yGrade_nonneg) (hby r h)))
+        omega
+  let X := (T.1 - L.1).toNat + 1
+  let Y := (T.2 - L.2).toNat + 1
+  let D (i j : ℕ) := Module.finrank k (K (L.1 - 1 + i, L.2 - 1 + j))
+  have hDx (j : ℕ) : D 0 j = 0 := by
+    change Module.finrank k (K _) = 0
+    rw [hZ _ (fun h => by have := h.1; change L.1 ≤ L.1 - 1 + (0 : ℕ) at this; omega)]
+    exact Module.finrank_zero_of_subsingleton
+  have hDy (i : ℕ) : D i 0 = 0 := by
+    change Module.finrank k (K _) = 0
+    rw [hZ _ (fun h => by have := h.2; change L.2 ≤ L.2 - 1 + (0 : ℕ) at this; omega)]
+    exact Module.finrank_zero_of_subsingleton
+  have hD (i j : ℕ) := koszul_kernel_dimension M K e he hI (L.1 + (i : ℤ), L.2 + (j : ℤ))
+  have hsum := sum_grid_differences (fun i j => koszulBetti M 0 (L.1 + i, L.2 + j)) D hDx hDy
+    (by
+      intro i j
+      let r : Grade2 := (L.1 + (i : ℤ), L.2 + (j : ℤ))
+      have h₁ : (L.1 - 1 + (i : ℤ), L.2 - 1 + ((j + 1 : ℕ) : ℤ)) = northwest r := by
+        apply Prod.ext <;> dsimp [r, northwest, xGrade] <;> omega
+      have h₂ : (L.1 - 1 + ((i + 1 : ℕ) : ℤ), L.2 - 1 + (j : ℤ)) = southeast r := by
+        apply Prod.ext <;> dsimp [r, southeast, yGrade] <;> omega
+      have h₃ : (L.1 - 1 + ((i + 1 : ℕ) : ℤ), L.2 - 1 + ((j + 1 : ℕ) : ℤ)) = r := by
+        apply Prod.ext <;> dsimp [r] <;> omega
+      have h₄ : (L.1 - 1 + (i : ℤ), L.2 - 1 + (j : ℤ)) = southwest r := by
+        apply Prod.ext <;> dsimp [r, southwest, xyGrade] <;> omega
+      dsimp only [D]
+      rw [h₁, h₂, h₃, h₄]
+      exact hD i j) X Y
+  have hDT : D X Y = Module.finrank k (K T) := by
+    have hx := hLT.1
+    have hy := hLT.2
+    have h : (L.1 - 1 + (X : ℤ), L.2 - 1 + (Y : ℤ)) = T := by
+      apply Prod.ext <;> dsimp [X, Y] <;> omega
+    exact congrArg (fun r => Module.finrank k (K r)) h
+  have hdim : Module.finrank k (K T) ≤ p := by
+    calc
+      _ ≤ Module.finrank k (Fin p →₀ k) := (K T).finrank_le
+      _ = p := by simp
+  change ENat.card {q : Grade2 × ℕ // q.2 < koszulBetti M 0 q.1} ≤ _
+  apply (enat_card_beta_grid _ L T hB).trans
+  change ((∑ i ∈ Finset.range X, ∑ j ∈ Finset.range Y, koszulBetti M 0 (L.1 + i, L.2 + j) : ℕ) : ℕ∞) ≤ _
+  rw [hsum, hDT]
+  exact_mod_cast hdim
 
 private theorem convex_corner_of_lowerBound (C : SpreadCurve) (b : Grade2)
     (hb : ∀ q ∈ C.toSpread.set, b ≤ q) : ∃ p, C.HasCorner .convex p := by
