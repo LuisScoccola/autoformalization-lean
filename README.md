@@ -14,7 +14,7 @@ Lean formalizations of papers by Luis Scoccola.
 | [P2208_00300](P2208_00300/README.md) | Magnus Bakke Botnan, Steffen Oppermann, Steve Oudot, Luis Scoccola, *On the bottleneck stability of rank decompositions of multi-parameter persistence modules* ([arXiv:2208.00300](https://arxiv.org/abs/2208.00300v3), 2022) | 24,293 | 841/841 | 0 | 10/10 | 10 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
 | [P2211_15306](P2211_15306/README.md) | Ulrich Bauer, Luis Scoccola, *Multi-Parameter Persistence Modules are Generically Indecomposable* ([arXiv:2211.15306](https://arxiv.org/abs/2211.15306v3), 2022) | 9,707 | 318/318 | 0 | 6/6 | 2 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
 | [P2506_01828](P2506_01828/README.md) | Benjamin Blanchette, Justin Desrochers, Eric J. Hanson, Luis Scoccola, *Stabilization of the Spread-Global Dimension* ([arXiv:2506.01828](https://arxiv.org/abs/2506.01828v2), 2025) | 113,921 | 40176/40176 | 0 | 7/7 | 5 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
-| [P2505_13412](P2505_13412/README.md) | Thomas Brüstle, Steve Oudot, Luis Scoccola, Hugh Thomas, *Counts and end-curves in two-parameter persistence* ([arXiv:2505.13412](https://arxiv.org/abs/2505.13412v2), 2025) | 21,107 | 807/829 | 1 | 0/8 | 13 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
+| [P2505_13412](P2505_13412/README.md) | Thomas Brüstle, Steve Oudot, Luis Scoccola, Hugh Thomas, *Counts and end-curves in two-parameter persistence* ([arXiv:2505.13412](https://arxiv.org/abs/2505.13412v2), 2025) | 28,593 | 1265/1265 | 0 | 8/8 | 13 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
 
 <!-- END GENERATED: projects -->
 
