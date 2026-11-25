@@ -13,13 +13,13 @@ experiments of Section 4 and Appendices C and D.
 
 | Result | Lean | Open `sorry` declarations | Status |
 |:---|:---|---:|:---|
-| Theorem 1 (1.) (Hilbert measure stability) | `theorem1_hilbert` | 1 | open (contains `sorry`) |
-| Theorem 1 (2.) (Euler measure stability) | `theorem1_euler` | 1 | open (contains `sorry`) |
-| Lemma 1 (Euler measure formula) | `lemma1` | 1 | open (contains `sorry`) |
-| Proposition 3 (Hilbert decomposition signed measure) | `proposition3` | 1 | open (contains `sorry`) |
-| Theorem 2 (convolution stability) | `theorem2` | 1 | open (contains `sorry`) |
-| Theorem 3 (sliced Wasserstein stability) | `theorem3_stability` | 1 | open (contains `sorry`) |
-| Theorem 3 (sliced Wasserstein kernel, corrected) | `theorem3_kernel` | 1 | open (contains `sorry`) |
+| Theorem 1 (1.) (Hilbert measure stability) | `theorem1_hilbert` | 0 | **proved** |
+| Theorem 1 (2.) (Euler measure stability) | `theorem1_euler` | 0 | **proved** |
+| Lemma 1 (Euler measure formula) | `lemma1` | 0 | **proved** |
+| Proposition 3 (Hilbert decomposition signed measure) | `proposition3` | 0 | **proved** |
+| Theorem 2 (convolution stability) | `theorem2` | 0 | **proved** |
+| Theorem 3 (sliced Wasserstein stability) | `theorem3_stability` | 0 | **proved** |
+| Theorem 3 (sliced Wasserstein kernel, corrected) | `theorem3_kernel` | 0 | **proved** |
 
 *Open `sorry` declarations* counts distinct declarations in this project that contain `sorry`
 and are reached through the result's statement or proof, including the result itself when it
@@ -34,8 +34,8 @@ contains `sorry`. A **proved** result uses only `propext`,
 
 | Severity | Where | Kind | Lean | Status | Note |
 |:---|:---|:---|:---|:---|:---|
-| high | — | error | [`theorem3_kernel`](Sliced.lean#L33) | open (`sorry`) | The source claims `‖Φ(μ) - Φ(ν)‖ ≤ 2 SW^α(μ, ν)`. The proof shows `‖Φ(μ) - Φ(ν)‖² = 2 - 2 k_SW^α(μ, ν) ≤ 2 SW^α(μ, ν)`, with the square that the source omits. `theorem3_printed_counterexample` refutes the printed bound. |
-| medium | — | proof gap | [`proposition4`](Convolution.lean#L27) | open (`sorry`) | The proof computes `‖K‖₂² = 1 / (π^{n/2} det(Σ)^{1/2})`, but the value is `1 / (2^n π^{n/2} det(Σ)^{1/2})`. The same factor `2^n` is missing from `⟨K_y, K_z⟩`. The best constant is `2^{n/2}` times smaller, so the printed constant remains valid. |
+| high | — | error | [`theorem3_kernel`](Sliced.lean#L563) | formalized | The source claims `‖Φ(μ) - Φ(ν)‖ ≤ 2 SW^α(μ, ν)`. The proof shows `‖Φ(μ) - Φ(ν)‖² = 2 - 2 k_SW^α(μ, ν) ≤ 2 SW^α(μ, ν)`, with the square that the source omits. `theorem3_printed_counterexample` refutes the printed bound. |
+| medium | — | proof gap | [`proposition4`](Convolution.lean#L210) | formalized | The proof computes `‖K‖₂² = 1 / (π^{n/2} det(Σ)^{1/2})`, but the value is `1 / (2^n π^{n/2} det(Σ)^{1/2})`. The same factor `2^n` is missing from `⟨K_y, K_z⟩`. The best constant is `2^{n/2}` times smaller, so the printed constant remains valid. |
 
 *Severity*: **high** means the printed statement is false or needs an unstated assumption;
 **medium** means the statement is right but its proof is wrong, incomplete or missing;
@@ -59,14 +59,14 @@ _No changes recorded yet._
 | Prefix | File | Lines | Statements | Defs | Types | `sorry`s | Max statement DAG (statement) | Max proof DAG (proof) | Max proof dependency footprint | Theorems with `sorry` |
 |:---|:---|---:|---:|---:|---:|---:|:---|:---|:---|:---|
 |  | [Basic.lean](Basic.lean) | 113 | 0 | 21 | 0 | 0 | 114 (<code>IsKernelFunction._proof_1</code>) | 134 (<code>IsKernelFunction._proof_1</code>) | — | — |
-|  | [Convolution.lean](Convolution.lean) | 46 | 3 | 0 | 0 | 3 | 1,080 (<code>proposition4</code>) | 1,145 (<code>proposition4</code>) | — | <code>proposition4</code>, <code>proposition5</code>, <code>theorem2</code> |
-|  | [HilbertMeasure.lean](HilbertMeasure.lean) | 65 | 7 | 0 | 0 | 7 | 133 (<code>proposition2</code>) | 202 (<code>proposition2</code>) | — | <code>example4</code>, <code>hilbertMeasure_spec</code>, <code>lemma3</code>, <code>lemma4</code>, <code>lemma5</code>, <code>proposition2</code>, <code>proposition3</code> |
-|  | [PointMeasures.lean](PointMeasures.lean) | 46 | 4 | 0 | 0 | 4 | 191 (<code>proposition1</code>) | 261 (<code>proposition1</code>) | — | <code>proposition1</code>, <code>proposition1_line</code>, <code>remark1_mono</code>, <code>remark1_one</code> |
-|  | [Simplicial.lean](Simplicial.lean) | 39 | 3 | 0 | 0 | 3 | 165 (<code>euler_characteristic</code>) | 233 (<code>euler_characteristic</code>) | — | <code>euler_characteristic</code>, <code>lemma1</code>, <code>lemma2</code> |
-|  | [Sliced.lean](Sliced.lean) | 57 | 4 | 0 | 0 | 4 | 355 (<code>theorem3_kernel</code>) | 420 (<code>theorem3_kernel</code>) | — | <code>lemma6</code>, <code>theorem3_kernel</code>, <code>theorem3_printed_counterexample</code>, <code>theorem3_stability</code> |
-|  | [Stability.lean](Stability.lean) | 39 | 3 | 0 | 0 | 3 | 164 (<code>theorem1_hilbert</code>) | 229 (<code>theorem1_hilbert</code>) | — | <code>presentation_stability</code>, <code>theorem1_euler</code>, <code>theorem1_hilbert</code> |
+|  | [Convolution.lean](Convolution.lean) | 410 | 8 | 0 | 0 | 0 | 1,080 (<code>proposition4</code>) | 25,269 (<code>proposition4</code>) | [<code>gaussian_quadratic_integral</code>](Convolution.lean#L169) | — |
+|  | [HilbertMeasure.lean](HilbertMeasure.lean) | 437 | 24 | 0 | 0 | 0 | 271 (<code>P2208_00300.rankAt.eq_1</code>) | 7,131 (<code>rank_interval_sum</code>) | [<code>example4</code>](HilbertMeasure.lean#L230) | — |
+|  | [PointMeasures.lean](PointMeasures.lean) | 349 | 10 | 0 | 0 | 0 | 222 (<code>atom_matrix</code>) | 5,159 (<code>atom_matrix</code>) | [<code>assignment_lower</code>](PointMeasures.lean#L193) | — |
+|  | [Simplicial.lean](Simplicial.lean) | 267 | 7 | 0 | 0 | 0 | 1,029 (<code>shortComplex_finrank._proof_1_1</code>) | 7,467 (<code>euler_characteristic</code>) | [<code>lemma2</code>](Simplicial.lean#L108) | — |
+|  | [Sliced.lean](Sliced.lean) | 731 | 31 | 0 | 0 | 0 | 409 (<code>jordan_dirac_sub</code>) | 11,711 (<code>theorem3_printed_counterexample</code>) | [<code>real_abs_cnd</code>](Sliced.lean#L352) | — |
+|  | [Stability.lean](Stability.lean) | 470 | 20 | 0 | 0 | 0 | 877 (<code>diff_grid_natural</code>) | 6,380 (<code>filtration_interpolation</code>) | [<code>finite_kernel_displacement</code>](Stability.lean#L201) | — |
 |  | [P2306_03801.lean](../P2306_03801.lean) | 7 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **412** | **24** | **21** | **0** | **24** | **1,080** (<code>proposition4</code>) | **1,145** (<code>proposition4</code>) | | |
+| **Total / maximum** | | **2,784** | **100** | **21** | **0** | **0** | **1,080** (<code>proposition4</code>) | **25,269** (<code>proposition4</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.
