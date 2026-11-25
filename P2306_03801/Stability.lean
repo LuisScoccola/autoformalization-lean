@@ -198,6 +198,217 @@ private theorem filtration_interpolation
     simp [L, v]
   simpa only [hzero, hone] using split _ 0 1 le_rfl zero_lt_one le_rfl rfl
 
+private theorem finite_kernel_displacement {I J : Type} [Fintype I] [Finite J]
+    {g : I → Grade n} {h : J → Grade n}
+    (f : free k I g ⟶ free k J h) (hn : n ≤ 2) (X : GridFunction n) :
+    ∃ (r : ℕ) (b : Fin r → Grade n) (_ : Limits.kernel f ≅ free k (Fin r) b),
+      X.displacement b ≤ X.displacement g := by
+  have hproj : IsProjFin (Limits.kernel f) := by
+    run_tac
+      let name := (`_private.P2112_11901.WassersteinStability).num 0 ++ `P2112_11901.kernelFreeSmall
+      let id := Lean.mkIdent name
+      let hn := Lean.mkIdent `hn
+      let f := Lean.mkIdent `f
+      Lean.Elab.Tactic.evalTactic (← `(tactic| exact $id $hn $f))
+  obtain ⟨r, b, ⟨e⟩⟩ := hproj
+  refine ⟨r, b, e, ?_⟩
+  run_tac
+    let pre := (`_private.P2112_11901.WassersteinStability).num 0
+    let disp := Lean.mkIdent (pre ++ `P2112_11901.coordinateDisplacement)
+    let mult := Lean.mkIdent (pre ++ `P2112_11901.coordinateMultiplicity)
+    let X := Lean.mkIdent `X
+    let f := Lean.mkIdent `f
+    let e := Lean.mkIdent `e
+    Lean.Elab.Tactic.evalTactic (← `(tactic| exact $disp $X ($mult $f $e)))
+
+private theorem chain_grid_iso
+    (a b : SimplicialFiltration S (Grade n)) (X : GridFunction n)
+    (hX : ∀ σ, X.apply (a.grade σ) = b.grade σ) (j : ℕ) :
+    ∃ e : b.chain k j ≅ X.regrade (a.chain k j),
+      ∀ x y, ((e.hom.app x).hom y).val = y.val := by
+  have adj (σ : S.Simp j) (x : Grade n) : b.simpGrade j σ ≤ x ↔ a.simpGrade j σ ≤ X.pullback x := by
+    change b.grade σ.val ≤ x ↔ a.grade σ.val ≤ X.pullback x
+    rw [← hX σ.val]
+    exact ⟨fun h l => (X.adjunction l _ _).mp (h l), fun h l => (X.adjunction l _ _).mpr (h l)⟩
+  refine ⟨NatIso.ofComponents (fun r =>
+    { hom := ModuleCat.ofHom (Submodule.inclusion (Finsupp.supported_mono
+        (fun σ hσ => (adj σ r).mp hσ)))
+      inv := ModuleCat.ofHom (Submodule.inclusion (Finsupp.supported_mono
+        (fun σ hσ => (adj σ r).mpr hσ)))
+      hom_inv_id := by ext y; exact Subtype.ext rfl
+      inv_hom_id := by ext y; exact Subtype.ext rfl }) (by
+      intro r s f
+      ext y
+      exact Subtype.ext rfl), fun _ _ => rfl⟩
+
+private theorem diff_grid_natural
+    (a b : SimplicialFiltration S (Grade n)) (X : GridFunction n)
+    (hX : ∀ σ, X.apply (a.grade σ) = b.grade σ) (j : ℕ)
+    (e : b.chain k j ≅ X.regrade (a.chain k j))
+    (d : b.chain k (j + 1) ≅ X.regrade (a.chain k (j + 1)))
+    (he : ∀ x y, ((e.hom.app x).hom y).val = y.val)
+    (hd : ∀ x y, ((d.hom.app x).hom y).val = y.val) :
+    b.diff k j ≫ e.hom = d.hom ≫ X.regradeMap (a.diff k j) := by
+  apply free_hom_ext
+  intro σ
+  let x := b.simpGrade (j + 1) σ
+  have hx : a.simpGrade (j + 1) σ ≤ X.pullback x := by
+    intro l
+    apply (X.adjunction l _ _).mp
+    rw [show X.coord l (a.simpGrade (j + 1) σ l) = x l from congrFun (hX σ.val) l]
+  have hgen : (d.hom.app x).hom (gen (S.Simp (j + 1)) (b.simpGrade (j + 1)) σ) =
+      ((a.chain k (j + 1)).map (homOfLE hx)).hom (gen _ (a.simpGrade (j + 1)) σ) :=
+    Subtype.ext (hd x _)
+  change (e.hom.app x).hom (((b.diff k j).app x).hom
+    (gen (S.Simp (j + 1)) (b.simpGrade (j + 1)) σ)) =
+    ((a.diff k j).app (X.pullback x)).hom
+      ((d.hom.app x).hom (gen (S.Simp (j + 1)) (b.simpGrade (j + 1)) σ))
+  rw [hgen]
+  erw [app_map_gen (a.diff k j) σ hx]
+  apply Subtype.ext
+  rw [he]
+  unfold SimplicialFiltration.diff
+  erw [freeDesc_gen, freeDesc_gen]
+  erw [map_sum]
+  change (Finsupp.supported k k {i | b.simpGrade j i ≤ x}).subtype _ =
+    (Finsupp.supported k k {i | a.simpGrade j i ≤ X.pullback x}).subtype _
+  erw [map_sum, map_sum]
+  apply Finset.sum_congr rfl
+  intro v _
+  erw [map_smul]
+
+private theorem homology_grid_iso
+    (a b : SimplicialFiltration S (Grade n)) (X : GridFunction n)
+    (hX : ∀ σ, X.apply (a.grade σ) = b.grade σ) (i : ℕ) :
+    Nonempty (b.homology k i ≅ X.regrade (a.homology k i)) := by
+  choose e he using fun j => chain_grid_iso (k := k) a b X hX j
+  let F := (Functor.whiskeringLeft (Grade n) (Grade n) (ModuleCat k)).obj
+    X.pullback.monotone.functor
+  have hcomm (l m : ℕ) : (b.complex k).d l m ≫ (e m).hom =
+      (e l).hom ≫ F.map ((a.complex k).d l m) := by
+    by_cases h : l = m + 1
+    · subst l
+      simp only [SimplicialFiltration.complex, ChainComplex.of_d]
+      exact diff_grid_natural a b X hX m (e m) (e (m + 1)) (he m) (he (m + 1))
+    · simp [SimplicialFiltration.complex, ChainComplex.of_d_ne _ _ h]
+      exact (Limits.comp_zero (f := (e l).hom)).symm
+  let T := (a.complex k).sc i
+  let U := (b.complex k).sc i
+  let R : U ≅ T.map F := ShortComplex.isoMk (e _) (e i) (e _) (hcomm _ _).symm (hcomm _ _).symm
+  exact ⟨(ShortComplex.homologyFunctor (PM n k)).mapIso R ≪≫ T.mapHomologyIso F⟩
+
+private theorem matrix_of_relation {r c : ℕ} (L : Labels n r c)
+    (q : free k (Fin c) L.col ⟶ free k (Fin r) L.row) :
+    ∃ (A : Matrix (Fin r) (Fin c) k) (H : L.Homogeneous A), L.relation A H = q := by
+  let v (j : Fin c) := (q.app (L.col j)).hom (gen (Fin c) L.col j)
+  let A : Matrix (Fin r) (Fin c) k := fun i j => (v j).val i
+  have H : L.Homogeneous A := fun i j h =>
+    (v j).property (Finsupp.mem_support_iff.mpr h)
+  refine ⟨A, H, ?_⟩
+  apply free_hom_ext
+  intro j
+  unfold Labels.relation freeMap
+  erw [freeDesc_gen]
+  apply Subtype.ext
+  ext i
+  simp [A, v]
+
+private theorem shortComplex_free_presentation {r c : ℕ} (T : ShortComplex (PM n k))
+    (L : Labels n r c) (e : T.cycles ≅ free k (Fin r) L.row)
+    (d : free k (Fin c) L.col ≅ T.X₁) :
+    ∃ A : Matrix (Fin r) (Fin c) k, L.Presents A T.homology := by
+  let q := d.hom ≫ T.toCycles ≫ e.hom
+  let π := e.inv ≫ T.homologyπ
+  obtain ⟨A, H, hA⟩ := matrix_of_relation L q
+  refine ⟨A, H, π, ?_, ?_⟩
+  · intro x
+    exact (ModuleCat.epi_iff_surjective _).mp inferInstance
+  · intro x
+    rw [hA]
+    let C := ShortComplex.mk T.toCycles T.homologyπ T.toCycles_comp_homologyπ
+    have hC : C.Exact := C.exact_of_g_is_cokernel T.homologyIsCokernel
+    let ev := (evaluation (Grade n) (ModuleCat k)).obj x
+    have he : LinearMap.range (T.toCycles.app x).hom = LinearMap.ker (T.homologyπ.app x).hom :=
+      (hC.map ev).moduleCat_range_eq_ker
+    let E := (e.app x).toLinearEquiv
+    let D := (d.app x).toLinearEquiv
+    ext y
+    change (∃ z, E ((T.toCycles.app x).hom (D z)) = y) ↔
+      (T.homologyπ.app x).hom (E.symm y) = 0
+    change _ ↔ E.symm y ∈ LinearMap.ker (T.homologyπ.app x).hom
+    rw [← he]
+    constructor
+    · rintro ⟨z, rfl⟩
+      exact ⟨D z, (E.symm_apply_apply _).symm⟩
+    · rintro ⟨z, hz⟩
+      exact ⟨D.symm z, by rw [D.apply_symm_apply, hz, E.apply_symm_apply]⟩
+
+private theorem simp_displacement {a b : SimplicialFiltration S (Grade n)} (i : ℕ)
+    (X : GridFunction n) (hX : ∀ σ, X.apply (a.grade σ) = b.grade σ) :
+    ((X.displacement (a.simpGrade i) + X.displacement (a.simpGrade (i + 1)) : ℝ≥0) : ℝ≥0∞) ≤
+      filtrationDist a b := by
+  let w (σ : S.Simplex) := (l1 (a.grade σ) (b.grade σ) : ℝ≥0∞)
+  have ht (j : ℕ) : (X.displacement (a.simpGrade j) : ℝ≥0∞) =
+      ∑ σ ∈ Finset.univ.filter (fun σ : S.Simplex => σ.val.card = j + 1), w σ := by
+    simp only [GridFunction.displacement, ENNReal.ofNNReal_finsetSum, SimplicialFiltration.simpGrade, hX]
+    simpa only [Finset.subtype_univ] using
+      (Finset.sum_subtype_eq_sum_filter (s := Finset.univ)
+        (p := fun σ : S.Simplex => σ.val.card = j + 1) w)
+  have hdisj : Disjoint (Finset.univ.filter fun σ : S.Simplex => σ.val.card = i + 1)
+      (Finset.univ.filter fun σ : S.Simplex => σ.val.card = i + 1 + 1) := by
+    apply Finset.disjoint_left.mpr
+    intro σ h1 h2
+    have q1 := (Finset.mem_filter.mp h1).2
+    have q2 := (Finset.mem_filter.mp h2).2
+    omega
+  rw [ENNReal.coe_add, ht, ht, ← Finset.sum_union hdisj]
+  exact Finset.sum_le_sum_of_subset (Finset.subset_univ _)
+
+private theorem presents_of_module_iso {r c : ℕ} {A : Matrix (Fin r) (Fin c) k}
+    {L : Labels n r c} {M N : PM n k} (h : L.Presents A M) (e : M ≅ N) : L.Presents A N := by
+  obtain ⟨H, π, hs, he⟩ := h
+  refine ⟨H, π ≫ e.hom, fun x => (e.app x).toLinearEquiv.surjective.comp (hs x), ?_⟩
+  intro x
+  rw [he x]
+  ext y
+  change (π.app x).hom y = 0 ↔ (e.app x).toLinearEquiv ((π.app x).hom y) = 0
+  exact ((e.app x).toLinearEquiv.map_eq_zero_iff).symm
+
+private theorem compatible_filtration_stability (hn : n ≤ 2)
+    (a b : SimplicialFiltration S (Grade n)) (hab : Compatible a.grade b.grade) (i : ℕ) :
+    presentationDist (a.homology k i) (b.homology k i) ≤ filtrationDist a b := by
+  obtain ⟨X, hX⟩ := lemma6_9 hab
+  let T := (a.complex k).sc i
+  let j := (ComplexShape.down ℕ).next i
+  let f : free k (S.Simp i) (a.simpGrade i) ⟶ free k (S.Simp j) (a.simpGrade j) := T.g
+  obtain ⟨r, v, e, hcost⟩ := finite_kernel_displacement f hn X
+  let c := Fintype.card (S.Simp (i + 1))
+  let η : S.Simp (i + 1) ≃ Fin c := Fintype.equivFin _
+  let L : Labels n r c := ⟨v, a.simpGrade (i + 1) ∘ η.symm⟩
+  have hreindex : Nonempty (free k (Fin c) L.col ≅ a.chain k (i + 1)) := by
+    run_tac
+      let id := Lean.mkIdent ((`_private.P2112_11901.Betti).num 0 ++ `P2112_11901.free_reindex)
+      let η := Lean.mkIdent `η
+      Lean.Elab.Tactic.evalTactic (← `(tactic| exact $id ($η:ident).symm (fun _ => rfl)))
+  obtain ⟨d⟩ := hreindex
+  have ha : T.X₁ = a.chain k (i + 1) := by
+    change (a.complex k).X ((ComplexShape.down ℕ).prev i) = a.chain k (i + 1)
+    rw [ChainComplex.prev]
+    rfl
+  obtain ⟨A, hA⟩ := shortComplex_free_presentation T L (T.cyclesIsoKernel ≪≫ e) (d ≪≫ eqToIso ha.symm)
+  obtain ⟨eh⟩ := homology_grid_iso (k := k) a b X hX i
+  have hB : (X.mapLabels L).Presents A (b.homology k i) :=
+    presents_of_module_iso (regrade_presents X L A hA) eh.symm
+  have hc : X.displacement L.col = X.displacement (a.simpGrade (i + 1)) := by
+    unfold GridFunction.displacement
+    exact Fintype.sum_equiv η.symm _ _ fun _ => rfl
+  refine ((presentationDist_isExtendedPseudodistance n k).2 _ _).trans
+    (iInf_le_of_le r (iInf_le_of_le c (iInf_le_of_le A (iInf_le_of_le L
+      (iInf_le_of_le (X.mapLabels L) (iInf_le_of_le hA (iInf_le_of_le hB ?_)))))))
+  change ((X.displacement v + X.displacement L.col : ℝ≥0) : ℝ≥0∞) ≤ filtrationDist a b
+  rw [hc]
+  exact (ENNReal.coe_le_coe.mpr (add_le_add hcost le_rfl)).trans (simp_displacement i X hX)
+
 /-- Appendix A.6, p. 18, cited as [9, Theorem 1.9 (i)] for `p = 1`
 (`2106.13589_lp-presentation-distances.pdf`, p. 8). Sublevel homology is 1-stable in the
 presentation distance of 2112.11901 Definition 6.5 for one and two parameters. -/
@@ -209,7 +420,8 @@ theorem presentation_stability (hn : n = 1 ∨ n = 2) (f g : SimplicialFiltratio
   apply filtration_interpolation d ⟨⟨fun _ => hd.1.1 _, fun _ _ => hd.1.2 _ _⟩,
     fun _ _ _ => hd.2 _ _ _⟩ _ f g
   intro a b hab
-  sorry
+  have hn' : n ≤ 2 := by rcases hn with h | h <;> omega
+  exact compatible_filtration_stability (k := k) hn' a b hab i
 
 /-- Theorem 1 (1.), p. 6, and Appendix A.6, p. 18. The Hilbert decomposition signed measures are
 stable for one and two parameters. Results used: `presentation_stability`, 2112.11901
