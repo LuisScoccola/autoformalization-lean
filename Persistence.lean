@@ -9,3 +9,4 @@ import Persistence.Modules
 import Persistence.Rank
 import Persistence.Relative
 import Persistence.Spread
+import Persistence.Simplicial

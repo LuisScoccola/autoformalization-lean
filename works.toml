@@ -304,3 +304,38 @@ name = "P2505_13412.theoremF"
 [[P2505_13412.main]]
 label = "Corollary G (classification of finite spread sums)"
 name = "P2505_13412.corollaryG"
+
+[P2306_03801]
+title = "Stable Vectorization of Multiparameter Persistent Homology using Signed Barcodes as Measures"
+author = "David Loiseaux, Luis Scoccola, Mathieu Carrière, Magnus Bakke Botnan, Steve Oudot"
+kind = "[arXiv:2306.03801](https://arxiv.org/abs/2306.03801v2)"
+year = 2023
+namespace = "P2306_03801"
+
+[[P2306_03801.main]]
+label = "Theorem 1 (1.) (Hilbert measure stability)"
+name = "P2306_03801.theorem1_hilbert"
+
+[[P2306_03801.main]]
+label = "Theorem 1 (2.) (Euler measure stability)"
+name = "P2306_03801.theorem1_euler"
+
+[[P2306_03801.main]]
+label = "Lemma 1 (Euler measure formula)"
+name = "P2306_03801.lemma1"
+
+[[P2306_03801.main]]
+label = "Proposition 3 (Hilbert decomposition signed measure)"
+name = "P2306_03801.proposition3"
+
+[[P2306_03801.main]]
+label = "Theorem 2 (convolution stability)"
+name = "P2306_03801.theorem2"
+
+[[P2306_03801.main]]
+label = "Theorem 3 (sliced Wasserstein stability)"
+name = "P2306_03801.theorem3_stability"
+
+[[P2306_03801.main]]
+label = "Theorem 3 (sliced Wasserstein kernel, corrected)"
+name = "P2306_03801.theorem3_kernel"
