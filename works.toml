@@ -339,3 +339,4 @@ name = "P2306_03801.theorem3_stability"
 [[P2306_03801.main]]
 label = "Theorem 3 (sliced Wasserstein kernel, corrected)"
 name = "P2306_03801.theorem3_kernel"
+
