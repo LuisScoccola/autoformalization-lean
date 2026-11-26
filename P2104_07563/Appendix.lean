@@ -484,6 +484,252 @@ private theorem trace_idempotent (P : Matrix n n ℝ) (hP : P * P = P) : P.trace
   change LinearMap.trace ℝ (n → ℝ) P.toLin' = (P.rank : ℝ) at he
   simpa only [Matrix.trace_toLin'_eq] using he
 
+private theorem gr_trace (P : Matrix n n ℝ) (hP : P ∈ Gr d n) : P.trace = d := by
+  obtain ⟨_, hi, hr⟩ := hP
+  rw [trace_idempotent P hi, hr]
+
+private theorem gr_frob_sq (P : Matrix n n ℝ) (hP : P ∈ Gr d n) : frob P ^ 2 = d := by
+  have htr := gr_trace P hP
+  obtain ⟨ht, hi, _⟩ := hP
+  rw [frob_sq, ht, hi, htr]
+
+private theorem gr_diag_bounds (P : Matrix n n ℝ) (hP : P ∈ Gr d n) (i : n) :
+    0 ≤ P i i ∧ P i i ≤ 1 := by
+  obtain ⟨ht, hi, _⟩ := hP
+  have hp : P.PosSemidef := by
+    simpa only [conjTranspose_eq_transpose_of_trivial, ht, hi] using posSemidef_conjTranspose_mul_self P
+  have hrow : (∑ k, P i k ^ 2) = P i i := by
+    have hh : (P * Pᵀ) i i = P i i := by rw [ht, hi]
+    simpa only [Matrix.mul_apply, transpose_apply, pow_two] using hh
+  have hsq : P i i ^ 2 ≤ P i i := by
+    calc
+      _ ≤ ∑ k, P i k ^ 2 := Finset.single_le_sum (fun k _ => sq_nonneg (P i k)) (Finset.mem_univ i)
+      _ = _ := hrow
+  refine ⟨hp.diag_nonneg, ?_⟩
+  by_contra! hn
+  nlinarith [mul_pos (sub_pos.mpr hn) (zero_lt_one.trans hn)]
+
+private theorem gr_conj (U P : Matrix n n ℝ) (hU : Uᵀ * U = 1) (hP : P ∈ Gr d n) :
+    U * P * Uᵀ ∈ Gr d n := by
+  obtain ⟨ht, hi, hr⟩ := hP
+  have hm : (U * P * Uᵀ) * (U * P * Uᵀ) = U * P * Uᵀ := by
+    simp only [Matrix.mul_assoc]
+    rw [← Matrix.mul_assoc Uᵀ U, hU, Matrix.one_mul, ← Matrix.mul_assoc P P, hi]
+  refine ⟨?_, hm, ?_⟩
+  · rw [transpose_mul, transpose_mul, transpose_transpose, ht, Matrix.mul_assoc]
+  · have hh : (U * P * Uᵀ).trace = P.trace := by
+      rw [trace_mul_comm, ← Matrix.mul_assoc, hU, Matrix.one_mul]
+    rw [trace_idempotent _ hm, trace_idempotent _ hi, hr] at hh
+    exact_mod_cast hh
+
+private theorem gr_conj_cancel (U P : Matrix n n ℝ) (hU : Uᵀ * U = 1) :
+    Uᵀ * (U * P * Uᵀ) * U = P := by
+  simp only [Matrix.mul_assoc]
+  simp only [← Matrix.mul_assoc Uᵀ U, hU, Matrix.one_mul, Matrix.mul_one]
+
+private theorem diagonal_trace_pair (l : n → ℝ) (P : Matrix n n ℝ) :
+    (diagonal l * P).trace = ∑ i, l i * P i i := by
+  simp [Matrix.trace, Matrix.diag, diagonal_mul]
+
+private theorem gr_indicator_sum (s : Finset n) :
+    ∑ i, (s : Set n).indicator (1 : n → ℝ) i = (s.card : ℝ) := by
+  simp [Set.indicator_apply]
+
+private theorem gr_indicator_mem (s : Finset n) (hs : s.card = d) :
+    diagonal ((s : Set n).indicator (1 : n → ℝ)) ∈ Gr d n := by
+  let D := diagonal ((s : Set n).indicator (1 : n → ℝ))
+  have hm : D * D = D := by
+    dsimp only [D]
+    rw [diagonal_mul_diagonal]
+    congr 1
+    funext i
+    by_cases h : i ∈ s <;> simp [h]
+  refine ⟨diagonal_transpose _, hm, ?_⟩
+  have hh := trace_idempotent _ hm
+  rw [trace_diagonal, gr_indicator_sum, hs] at hh
+  exact_mod_cast hh.symm
+
+private theorem gr_eq_diag_of_indicator (s : Finset n) (P : Matrix n n ℝ) (hP : P ∈ Gr d n)
+    (hdiag : ∀ i, P i i = (s : Set n).indicator (1 : n → ℝ) i) :
+    P = diagonal ((s : Set n).indicator (1 : n → ℝ)) := by
+  obtain ⟨ht, hi, _⟩ := hP
+  ext i j
+  by_cases hij : i = j
+  · subst j
+    simp [hdiag]
+  · have hrow : (∑ k, P i k ^ 2) = P i i := by
+      have hh : (P * Pᵀ) i i = P i i := by rw [ht, hi]
+      simpa only [Matrix.mul_apply, transpose_apply, pow_two] using hh
+    have he : P i i ^ 2 = P i i := by
+      rw [hdiag]
+      by_cases h : i ∈ s <;> simp [h]
+    have hz : ∑ k ∈ (Finset.univ.erase i), P i k ^ 2 = 0 := by
+      have hh := Finset.sum_erase_add Finset.univ (fun k => P i k ^ 2) (Finset.mem_univ i)
+      rw [hrow, he] at hh
+      linarith
+    have hj := (Finset.sum_eq_zero_iff_of_nonneg (fun k _ => sq_nonneg (P i k))).mp hz j
+      (Finset.mem_erase.mpr ⟨Ne.symm hij, Finset.mem_univ j⟩)
+    simp [Matrix.diagonal_apply_ne _ hij, sq_eq_zero_iff.mp hj]
+
+private theorem gr_top_set (l : n → ℝ) (hd : d ≤ Fintype.card n) :
+    ∃ s : Finset n, s.card = d ∧ ∀ i ∈ s, ∀ j ∉ s, l j ≤ l i := by
+  obtain ⟨t, _, ht⟩ := Finset.exists_subset_card_eq (s := (Finset.univ : Finset n)) (by simpa using hd)
+  obtain ⟨s, hs, hmax⟩ := Finset.exists_max_image ((Finset.univ : Finset n).powersetCard d)
+    (fun s => ∑ i ∈ s, l i) ⟨t, Finset.mem_powersetCard.mpr ⟨Finset.subset_univ t, ht⟩⟩
+  have hcard := (Finset.mem_powersetCard.mp hs).2
+  refine ⟨s, hcard, fun i hi j hj => ?_⟩
+  have hje : j ∉ s.erase i := fun h => hj (Finset.mem_of_mem_erase h)
+  have hsc : (insert j (s.erase i)).card = d := by
+    rw [Finset.card_insert_of_notMem hje, Finset.card_erase_of_mem hi]
+    have hp := Finset.card_pos.mpr ⟨i, hi⟩
+    omega
+  have hh := hmax (insert j (s.erase i))
+    (Finset.mem_powersetCard.mpr ⟨Finset.subset_univ _, hsc⟩)
+  rw [Finset.sum_insert hje, ← Finset.sum_erase_add s l hi] at hh
+  linarith
+
+private theorem gr_threshold (l : n → ℝ) (s : Finset n)
+    (hs : ∀ i ∈ s, ∀ j ∉ s, l j ≤ l i) :
+    ∃ c : ℝ, (∀ i ∈ s, c ≤ l i) ∧ ∀ i ∉ s, l i ≤ c := by
+  by_cases h : s.Nonempty
+  · obtain ⟨i, hi, hmin⟩ := Finset.exists_min_image s l h
+    exact ⟨l i, hmin, hs i hi⟩
+  · refine ⟨∑ i, |l i|, ?_, fun i _ => ?_⟩
+    · intro i hi
+      exact (h ⟨i, hi⟩).elim
+    · exact (le_abs_self _).trans (Finset.single_le_sum (fun j _ => abs_nonneg (l j)) (Finset.mem_univ i))
+
+private theorem gr_weight_diff (l w : n → ℝ) (s : Finset n) (c : ℝ)
+    (hw : ∑ i, w i = (s.card : ℝ)) :
+    (∑ i, l i * (s : Set n).indicator (1 : n → ℝ) i) - (∑ i, l i * w i) =
+      ∑ i, (l i - c) * ((s : Set n).indicator (1 : n → ℝ) i - w i) := by
+  simp only [sub_mul, mul_sub, Finset.sum_sub_distrib, ← Finset.mul_sum, gr_indicator_sum, hw]
+  ring
+
+private theorem gr_weight_nonneg {ι : Type} (l w : ι → ℝ) (s : Finset ι) (c : ℝ)
+    (hc₁ : ∀ i ∈ s, c ≤ l i) (hc₂ : ∀ i ∉ s, l i ≤ c) (hw : ∀ i, 0 ≤ w i ∧ w i ≤ 1)
+    (i : ι) : 0 ≤ (l i - c) * ((s : Set ι).indicator (1 : ι → ℝ) i - w i) := by
+  by_cases hi : i ∈ s
+  · exact mul_nonneg (sub_nonneg.mpr (hc₁ i hi)) (by simpa [Set.indicator_apply, hi] using (hw i).2)
+  · exact mul_nonneg_of_nonpos_of_nonpos (sub_nonpos.mpr (hc₂ i hi))
+      (by simpa [Set.indicator_apply, hi] using (hw i).1)
+
+private theorem gr_weight_max (l w : n → ℝ) (s : Finset n)
+    (hs : ∀ i ∈ s, ∀ j ∉ s, l j ≤ l i) (hw : ∀ i, 0 ≤ w i ∧ w i ≤ 1)
+    (hsum : ∑ i, w i = (s.card : ℝ)) :
+    (∑ i, l i * w i) ≤ ∑ i, l i * (s : Set n).indicator (1 : n → ℝ) i := by
+  obtain ⟨c, hc₁, hc₂⟩ := gr_threshold l s hs
+  apply sub_nonneg.mp
+  rw [gr_weight_diff l w s c hsum]
+  exact Finset.sum_nonneg fun i _ => gr_weight_nonneg l w s c hc₁ hc₂ hw i
+
+private theorem gr_strict_threshold (l : n → ℝ) (s : Finset n)
+    (hs : ∀ i ∈ s, ∀ j ∉ s, l j < l i) :
+    ∃ c : ℝ, (∀ i ∈ s, c < l i) ∧ ∀ i ∉ s, l i < c := by
+  obtain ⟨c, hc₁, hc₂⟩ := gr_threshold l s (fun i hi j hj => (hs i hi j hj).le)
+  by_cases h : (Finset.univ \ s).Nonempty
+  · obtain ⟨j, hj, hmax⟩ := Finset.exists_max_image (Finset.univ \ s) l h
+    have hj' : j ∉ s := (Finset.mem_sdiff.mp hj).2
+    by_cases h' : s.Nonempty
+    · obtain ⟨i, hi, hmin⟩ := Finset.exists_min_image s l h'
+      have hh := hs i hi j hj'
+      refine ⟨(l i + l j) / 2, fun k hk => ?_, fun k hk => ?_⟩
+      · exact (by linarith : (l i + l j) / 2 < l i).trans_le (hmin k hk)
+      · exact (hmax k (Finset.mem_sdiff.mpr ⟨Finset.mem_univ k, hk⟩)).trans_lt (by linarith)
+    · exact ⟨c + 1, fun i hi => (h' ⟨i, hi⟩).elim,
+        fun i hi => (hc₂ i hi).trans_lt (by linarith)⟩
+  · exact ⟨c - 1, fun i hi => (by linarith : c - 1 < c).trans_le (hc₁ i hi),
+      fun i hi => (h ⟨i, Finset.mem_sdiff.mpr ⟨Finset.mem_univ i, hi⟩⟩).elim⟩
+
+private theorem gr_weight_unique (l w : n → ℝ) (s : Finset n)
+    (hs : ∀ i ∈ s, ∀ j ∉ s, l j < l i) (hw : ∀ i, 0 ≤ w i ∧ w i ≤ 1)
+    (hsum : ∑ i, w i = (s.card : ℝ))
+    (he : (∑ i, l i * (s : Set n).indicator (1 : n → ℝ) i) = ∑ i, l i * w i) (i : n) :
+    w i = (s : Set n).indicator (1 : n → ℝ) i := by
+  obtain ⟨c, hc₁, hc₂⟩ := gr_strict_threshold l s hs
+  have hz : ∑ i, (l i - c) * ((s : Set n).indicator (1 : n → ℝ) i - w i) = 0 := by
+    rw [← gr_weight_diff l w s c hsum, he, sub_self]
+  have hh := (Finset.sum_eq_zero_iff_of_nonneg (fun j _ =>
+    gr_weight_nonneg l w s c (fun k hk => (hc₁ k hk).le) (fun k hk => (hc₂ k hk).le) hw j)).mp
+      hz i (Finset.mem_univ i)
+  have hn : l i - c ≠ 0 := by
+    by_cases hi : i ∈ s
+    · exact ne_of_gt (sub_pos.mpr (hc₁ i hi))
+    · exact ne_of_lt (sub_neg.mpr (hc₂ i hi))
+  exact (sub_eq_zero.mp ((mul_eq_zero.mp hh).resolve_left hn)).symm
+
+private theorem gr_cost_diagonalize (A : Matrix n n ℝ) :
+    ∃ U : Matrix n n ℝ, ∃ l : n → ℝ, Uᵀ * U = 1 ∧ ∀ P ∈ Gr d n,
+      frob (A - P) ^ 2 = frob A ^ 2 + d - 2 * ∑ i, l i * (Uᵀ * P * U) i i := by
+  let S := (1 / 2 : ℝ) • (A + Aᵀ)
+  have hS : S.IsHermitian := by
+    change Sᴴ = S
+    rw [conjTranspose_eq_transpose_of_trivial]
+    simp only [S, transpose_smul, transpose_add, transpose_transpose, add_comm Aᵀ A]
+  let u := hS.eigenvectorUnitary
+  let U := (u : Matrix n n ℝ)
+  have hU : Uᵀ * U = 1 := by
+    simpa only [U, star_eq_conjTranspose, conjTranspose_eq_transpose_of_trivial] using
+      Unitary.coe_star_mul_self u
+  have he : S = U * diagonal hS.eigenvalues * Uᵀ := by
+    simpa only [u, U, Unitary.conjStarAlgAut_apply, Matrix.star_eq_conjTranspose,
+      Matrix.conjTranspose_eq_transpose_of_trivial, RCLike.ofReal_real_eq_id, Function.id_comp] using
+      hS.spectral_theorem
+  refine ⟨U, hS.eigenvalues, hU, fun P hP => ?_⟩
+  have hpt := (show Pᵀ = P ∧ P * P = P ∧ P.rank = d from hP).1
+  have hp : (A * P).trace = (Aᵀ * P).trace := by
+    rw [← trace_transpose (A * P), transpose_mul, hpt, trace_mul_comm]
+  have hs : (S * P).trace = (Aᵀ * P).trace := by
+    dsimp only [S]
+    rw [Matrix.smul_mul, Matrix.add_mul, trace_smul, trace_add, hp]
+    change (1 / 2 : ℝ) * ((Aᵀ * P).trace + (Aᵀ * P).trace) = _
+    ring
+  rw [frob_sq_sub, gr_frob_sq P hP, ← hs, congrArg (fun X => (X * P).trace) he]
+  rw [Matrix.mul_assoc (U * Matrix.diagonal hS.eigenvalues) Uᵀ P,
+    trace_mul_comm (U * Matrix.diagonal hS.eigenvalues) (Uᵀ * P),
+    ← Matrix.mul_assoc (Uᵀ * P) U, trace_mul_comm (Uᵀ * P * U), diagonal_trace_pair]
+
+private theorem frob_conj (U P : Matrix n n ℝ) (hU : Uᵀ * U = 1) :
+    frob (U * P * Uᵀ) = frob P := by
+  rw [Matrix.mul_assoc, frob_mul_eq_of_transpose_mul U hU, ← frob_transpose (P * Uᵀ), transpose_mul,
+    transpose_transpose, frob_mul_eq_of_transpose_mul U hU, frob_transpose]
+
+private theorem gr_diagonal_swap (l : n → ℝ) (s : Finset n) (hs : s.card = d)
+    (i j : n) (hi : i ∈ s) (hj : j ∉ s) (he : l i = l j) :
+    ∃ t : Finset n, t.card = d ∧
+      (∑ k, l k * (t : Set n).indicator (1 : n → ℝ) k) =
+        (∑ k, l k * (s : Set n).indicator (1 : n → ℝ) k) ∧
+      frob (diagonal ((s : Set n).indicator (1 : n → ℝ)) - diagonal ((t : Set n).indicator 1)) =
+        Real.sqrt 2 := by
+  let t := insert j (s.erase i)
+  have hij : i ≠ j := fun h => hj (h ▸ hi)
+  have hje : j ∉ s.erase i := fun h => hj (Finset.mem_of_mem_erase h)
+  have ht : t.card = d := by
+    dsimp only [t]
+    rw [Finset.card_insert_of_notMem hje, Finset.card_erase_of_mem hi]
+    have hp := Finset.card_pos.mpr ⟨i, hi⟩
+    omega
+  refine ⟨t, ht, ?_, ?_⟩
+  · have e (v : Finset n) : (∑ k, l k * (v : Set n).indicator (1 : n → ℝ) k) = ∑ k ∈ v, l k := by
+      simp [Set.indicator_apply, mul_ite]
+    rw [e, e]
+    dsimp only [t]
+    rw [Finset.sum_insert hje, ← he, add_comm, Finset.sum_erase_add _ _ hi]
+  · have e (k : n) : (s : Set n).indicator (1 : n → ℝ) k * (t : Set n).indicator 1 k =
+        ((s.erase i : Finset n) : Set n).indicator 1 k := by
+      by_cases hks : k ∈ s
+      · have hkj : k ≠ j := fun h => hj (h ▸ hks)
+        simp [Set.indicator_apply, hks, t, hkj]
+      · simp [Set.indicator_apply, hks]
+    have hh := frob_sq_sub (diagonal ((s : Set n).indicator (1 : n → ℝ)))
+      (diagonal ((t : Set n).indicator 1))
+    rw [gr_frob_sq _ (gr_indicator_mem s hs), gr_frob_sq _ (gr_indicator_mem t ht),
+      diagonal_transpose, diagonal_mul_diagonal, trace_diagonal] at hh
+    simp_rw [e] at hh
+    rw [gr_indicator_sum, Finset.cast_card_erase_of_mem hi, hs] at hh
+    nlinarith [frob_nonneg (diagonal ((s : Set n).indicator (1 : n → ℝ)) - diagonal ((t : Set n).indicator 1)),
+      Real.sq_sqrt (by norm_num : (0 : ℝ) ≤ 2), Real.sqrt_nonneg 2]
+
 open scoped Matrix.Norms.Frobenius in
 private theorem isCompact_gr : IsCompact (Gr d n) := by
   have he : Gr d n = {P : Matrix n n ℝ | Pᵀ = P ∧ P * P = P ∧ P.trace = (d : ℝ)} := by
@@ -549,9 +795,68 @@ theorem lemmaA_11 (A : Matrix n n ℝ) (hA : ∃ P ∈ Gr d n, frob (A - P) < Re
   obtain ⟨P, hP, hmin⟩ := isCompact_gr.exists_isMinOn ⟨P₀, hP₀⟩ hc.continuousOn
   refine ⟨P, ⟨hP, fun Q hQ => hmin hQ⟩, ?_⟩
   intro Q hQ
-  have hPclose := (hmin hP₀).trans_lt hclose
-  have hQclose := (hQ.2 P₀ hP₀).trans_lt hclose
-  sorry
+  obtain ⟨U, l, hU, hcost⟩ := gr_cost_diagonalize (d := d) A
+  have hUt : U * Uᵀ = 1 := mul_eq_one_comm.mp hU
+  have hU' : Uᵀᵀ * Uᵀ = 1 := by rwa [transpose_transpose]
+  obtain ⟨s, hs, horder⟩ := gr_top_set l ((show P₀.rank = d from hP₀.2.2) ▸ P₀.rank_le_card_width)
+  let D := diagonal ((s : Set n).indicator (1 : n → ℝ))
+  let R := U * D * Uᵀ
+  have hD : D ∈ Gr d n := gr_indicator_mem s hs
+  have hR : R ∈ Gr d n := gr_conj U D hU hD
+  have hcostR := hcost R hR
+  change frob (A - R) ^ 2 = frob A ^ 2 + d - 2 * ∑ i, l i * (Uᵀ * (U * D * Uᵀ) * U) i i at hcostR
+  rw [gr_conj_cancel U D hU] at hcostR
+  simp only [D, diagonal_apply_eq] at hcostR
+  have hW (X : Matrix n n ℝ) (hX : X ∈ Gr d n) := gr_conj Uᵀ X hU' hX
+  have hrun (X : Matrix n n ℝ) (hX : X ∈ Gr d n) :
+      ∑ i, (Uᵀ * X * U) i i = (s.card : ℝ) := by
+    rw [hs, ← gr_trace _ (hW X hX), transpose_transpose]
+    rfl
+  have hbnd (X : Matrix n n ℝ) (hX : X ∈ Gr d n) (i : n) :
+      0 ≤ (Uᵀ * X * U) i i ∧ (Uᵀ * X * U) i i ≤ 1 := by
+    simpa only [transpose_transpose] using gr_diag_bounds _ (hW X hX) i
+  have hRmin (X : Matrix n n ℝ) (hX : X ∈ Gr d n) : frob (A - R) ≤ frob (A - X) := by
+    apply frob_le_of_sq_le
+    rw [hcostR, hcost X hX]
+    linarith [gr_weight_max l _ s horder (hbnd X hX) (hrun X hX)]
+  have hstrict (i : n) (hi : i ∈ s) (j : n) (hj : j ∉ s) : l j < l i := by
+    by_contra! h
+    have he : l i = l j := le_antisymm h (horder i hi j hj)
+    obtain ⟨t, ht, htval, htdist⟩ := gr_diagonal_swap l s hs i j hi hj he
+    let E := diagonal ((t : Set n).indicator (1 : n → ℝ))
+    let T := U * E * Uᵀ
+    have hE : E ∈ Gr d n := gr_indicator_mem t ht
+    have hT : T ∈ Gr d n := gr_conj U _ hU hE
+    have hcostT := hcost T hT
+    change frob (A - T) ^ 2 = frob A ^ 2 + d - 2 * ∑ i, l i * (Uᵀ * (U * E * Uᵀ) * U) i i at hcostT
+    rw [gr_conj_cancel U E hU] at hcostT
+    simp only [E, diagonal_apply_eq, htval, ← hcostR] at hcostT
+    have hcloseR := (hRmin P₀ hP₀).trans_lt hclose
+    have hcloseT : frob (A - T) < Real.sqrt 2 / 2 :=
+      (frob_le_of_sq_le _ _ hcostT.le).trans_lt hcloseR
+    have hdist : frob (R - T) = Real.sqrt 2 := by
+      change frob (U * D * Uᵀ - U * E * Uᵀ) = _
+      rw [← Matrix.sub_mul, ← Matrix.mul_sub, frob_conj _ _ hU]
+      exact htdist
+    have htri : frob (R - T) ≤ frob (A - R) + frob (A - T) := by
+      open scoped Matrix.Norms.Frobenius in
+      simp only [frob_eq_norm]
+      rw [norm_sub_rev A R]
+      simpa only [dist_eq_norm] using dist_triangle R A T
+    linarith
+  have huniq (X : Matrix n n ℝ) (hX : X ∈ Gr d n) (hx : frob (A - X) ≤ frob (A - R)) : X = R := by
+    have he := le_antisymm hx (hRmin X hX)
+    have hh := congrArg (fun x : ℝ => x ^ 2) he
+    rw [hcost X hX, hcostR] at hh
+    have hw := gr_weight_unique l _ s hstrict (hbnd X hX) (hrun X hX) (by linarith)
+    have hdiag : Uᵀ * X * U = D := by
+      apply gr_eq_diag_of_indicator s
+      · simpa only [transpose_transpose] using hW X hX
+      · exact hw
+    calc
+      X = Uᵀᵀ * (Uᵀ * X * Uᵀᵀ) * Uᵀ := (gr_conj_cancel Uᵀ X hU').symm
+      _ = R := by rw [transpose_transpose, hdiag]
+  exact (huniq Q hQ.1 (hQ.2 R hR)).trans (huniq P hP (hmin hR)).symm
 
 /-- Proposition A.12. For `ε ≤ √2/2`, the closest-point map `π` is a continuous retraction of
 `Gr(d, n)^ε` onto `Gr(d, n)`, and the straight-line homotopy from the identity to `π` stays in

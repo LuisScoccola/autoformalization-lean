@@ -1199,6 +1199,159 @@ theorem theorem4_21_refine {κ : Type} [Fintype κ] {V : κ → Set B} (hV : ∀
   rw [mul_assoc, two_mul]
   exact hom_trans hmid (hom_mono (hom_symm (lemma4_18 hV ψ hψ ε C D hCc hDc hco)) (thick_mono hle))
 
+private theorem frob_sq_trace {m n : Type} [Fintype m] [Fintype n] (A : Matrix m n ℝ) :
+    frob A ^ 2 = (Aᵀ * A).trace := by
+  unfold frob
+  have hn : 0 ≤ ∑ i, ∑ j, A i j ^ 2 :=
+    Finset.sum_nonneg fun _ _ => Finset.sum_nonneg fun _ _ => sq_nonneg _
+  rw [Real.sq_sqrt hn]
+  simp only [Matrix.trace, Matrix.diag, Matrix.mul_apply, Matrix.transpose_apply, ← pow_two]
+  exact Finset.sum_comm
+
+private theorem frob_pythagoras {m n : Type} [Fintype m] [Fintype n] (A C : Matrix m n ℝ)
+    (h : Aᵀ * C = 0) : frob (A + C) ^ 2 = frob A ^ 2 + frob C ^ 2 := by
+  have h' : Cᵀ * A = 0 := by
+    simpa only [transpose_mul, transpose_transpose, transpose_zero] using congrArg Matrix.transpose h
+  rw [frob_sq_trace, frob_sq_trace A, frob_sq_trace C, transpose_add, Matrix.add_mul,
+    Matrix.mul_add, Matrix.mul_add, h, h', add_zero, zero_add, trace_add]
+
+private theorem trace_projection_rank {n : Type} [Fintype n] (P : Matrix n n ℝ)
+    (hP : P * P = P) : P.trace = P.rank := by
+  have he : IsIdempotentElem (Matrix.toLinAlgEquiv' P) := by
+    change Matrix.toLinAlgEquiv' P * Matrix.toLinAlgEquiv' P = _
+    rw [← map_mul, hP]
+  have ht := LinearMap.IsProj.trace ((LinearMap.isProj_range_iff_isIdempotentElem _).mpr he)
+  change LinearMap.trace ℝ (n → ℝ) P.toLin' = (P.rank : ℝ) at ht
+  simpa only [Matrix.trace_toLin'_eq] using ht
+
+open scoped Matrix.Norms.Frobenius in
+private theorem gr_eq_of_absorb {n : Type} [Fintype n] {P E : Matrix n n ℝ}
+    (hP : P ∈ Gr d n) (hE : E ∈ Gr d n) (he : P * E = E) : P = E := by
+  obtain ⟨hPt, hPP, hPr⟩ := hP
+  obtain ⟨hEt, hEE, hEr⟩ := hE
+  have he' : E * P = E := by simpa only [transpose_mul, hPt, hEt] using congrArg Matrix.transpose he
+  have hn : frob (P - E) ^ 2 = 0 := by
+    rw [frob_sq_trace, transpose_sub, hPt, hEt, Matrix.sub_mul, Matrix.mul_sub, Matrix.mul_sub,
+      hPP, hEE, he, he', sub_self, sub_zero, trace_sub, trace_projection_rank P hPP,
+      trace_projection_rank E hEE, hPr, hEr, sub_self]
+  rw [frob_norm, pow_eq_zero_iff (by decide : 2 ≠ 0), norm_eq_zero, sub_eq_zero] at hn
+  exact hn
+
+private theorem projected_polar_frame {n : Type} [Fintype n] (P : Matrix n n ℝ)
+    (hP : P ∈ Gr d n) (F : Matrix n (Fin d) ℝ) (hF : F ∈ St d n)
+    (hclose : frob (P - proj F) < 1) :
+    (P * F).rank = d ∧ polarQ (P * F) ∈ St d n ∧ proj (polarQ (P * F)) = P ∧
+    frob (polarQ (P * F) - F) ≤ Real.sqrt 2 * frob (P - proj F) := by
+  have hFt : Fᵀ * F = 1 := hF
+  have hPt := hP.1
+  have hPP := hP.2.1
+  let M := P * F
+  have hMF : M - F = (P - proj F) * F := by
+    rw [Matrix.sub_mul, proj, Matrix.mul_assoc F Fᵀ, hFt, Matrix.mul_one]
+  have hres : frob (M - F) ≤ frob (P - proj F) := by
+    rw [hMF, ← frob_transpose ((P - proj F) * F), transpose_mul]
+    exact (lemmaA_5 F hF 0 ((P - proj F)ᵀ)).2.trans_eq (frob_transpose _)
+  have hcomp : frob (Fᵀ * M - 1) ≤ frob (P - proj F) := calc
+    _ = frob (Fᵀ * (M - F)) := by rw [Matrix.mul_sub, hFt]
+    _ ≤ frob (M - F) := (lemmaA_5 F hF 0 _).2
+    _ ≤ _ := hres
+  have hI : (1 : Matrix (Fin d) (Fin d) ℝ) ∈ Orth d := by simp [Orth, St]
+  have hdet : (Fᵀ * M).det ≠ 0 := lemmaA_15 _ _ hI (hcomp.trans_lt hclose)
+  have hfull : (Fᵀ * M).rank = d := by
+    simpa using Matrix.rank_mul_eq_left_of_det_ne_zero _ (1 : Matrix (Fin d) (Fin d) ℝ) hdet
+  have hM : M.rank = d := by
+    apply le_antisymm
+    · simpa only [Fintype.card_fin] using Matrix.rank_le_card_width M
+    · calc
+        d = (Fᵀ * M).rank := hfull.symm
+        _ ≤ M.rank := Matrix.rank_mul_le_right Fᵀ M
+  let Q := polarQ M
+  obtain ⟨hQ, R, hR, hMR⟩ := (corollaryA_4 (n := n) (d := d)).1 M hM
+  have hRu : IsUnit R.det := by
+    apply isUnit_iff_ne_zero.mpr
+    intro hz
+    apply hdet
+    rw [hMR, ← Matrix.mul_assoc, det_mul, hz, mul_zero]
+  have hPM : P * M = M := by rw [show M = P * F from rfl, ← Matrix.mul_assoc, hPP]
+  have hPQ : P * Q = Q := by
+    have he : (P * Q) * R = Q * R := by
+      rw [Matrix.mul_assoc, ← hMR, hPM]
+    have hh := congrArg (fun A : Matrix n (Fin d) ℝ => A * R⁻¹) he
+    simpa only [Matrix.mul_assoc, R.mul_nonsing_inv hRu, Matrix.mul_one] using hh
+  have hproj : proj Q = P := (gr_eq_of_absorb hP (proj_gr hQ) (by
+    rw [proj, ← Matrix.mul_assoc, hPQ])).symm
+  have hgram : Mᵀ * M = Fᵀ * M := by
+    change (P * F)ᵀ * M = Fᵀ * M
+    rw [transpose_mul, hPt, Matrix.mul_assoc, hPM]
+  have hcor : frob (Q - M) ≤ frob (P - proj F) := by
+    rw [frob_sub_comm Q M]
+    exact (lemmaA_8 M Q R hQ hR hMR).trans (hgram ▸ hcomp)
+  have horth : (Q - M)ᵀ * (M - F) = 0 := by
+    have hl : (Q - M)ᵀ * P = (Q - M)ᵀ := by
+      have hx : P * (Q - M) = Q - M := by rw [Matrix.mul_sub, hPQ, hPM]
+      simpa only [transpose_mul, hPt] using congrArg Matrix.transpose hx
+    rw [show M = P * F from rfl, Matrix.mul_sub, ← Matrix.mul_assoc, hl, sub_self]
+  have hs := frob_pythagoras (Q - M) (M - F) horth
+  rw [sub_add_sub_cancel] at hs
+  refine ⟨hM, hQ, hproj, ?_⟩
+  have hs₁ := mul_le_mul hres hres (frob_nonneg _) (frob_nonneg _)
+  have hs₂ := mul_le_mul hcor hcor (frob_nonneg _) (frob_nonneg _)
+  have hs₃ : (Real.sqrt 2 * frob (P - proj F)) ^ 2 = 2 * frob (P - proj F) ^ 2 := by
+    rw [mul_pow, Real.sq_sqrt (by norm_num)]
+  change frob (Q - F) ≤ _
+  nlinarith [frob_nonneg (Q - F), mul_nonneg (Real.sqrt_nonneg 2) (frob_nonneg (P - proj F))]
+
+private theorem closest_le {n : Type} [Fintype n] (A P : Matrix n n ℝ) (hP : P ∈ Gr d n)
+    (h : frob (A - P) < Real.sqrt 2 / 2) : frob (A - gproj d A) ≤ frob (A - P) := by
+  have hex := (lemmaA_11 A ⟨P, hP, h⟩).exists
+  unfold gproj
+  rw [dif_pos hex]
+  exact (Classical.choose_spec hex).2 P hP
+
+private theorem exact_cochain_of_projected_frames {n : Type} [Fintype n]
+    (P : B → Matrix n n ℝ) (Ψ : ι → B → Matrix n (Fin d) ℝ) (hΨ : IsLT U d Ψ)
+    (hp : ∀ i y, y ∈ U i → proj (Ψ i y) = P y) :
+    ∃ Λ : Cochain U d, Λ.IsApproxCocycle 0 ∧ IsWitness U 0 Ψ Λ.Ω := by
+  let W := fun i j y => (Ψ i y)ᵀ * Ψ j y
+  have hT (i j : ι) (y : B) (hy : y ∈ U i ∩ U j) : Ψ i y * W i j y = Ψ j y := by
+    change Ψ i y * ((Ψ i y)ᵀ * Ψ j y) = Ψ j y
+    rw [← Matrix.mul_assoc, ← proj, hp i y hy.1, ← hp j y hy.2, proj,
+      Matrix.mul_assoc, show (Ψ j y)ᵀ * Ψ j y = 1 from (hΨ j).2 y hy.2, Matrix.mul_one]
+  have hc (i j : ι) : ContinuousOn (W i j) (U i ∩ U j) :=
+    continuousOn_mul_rect (continuousOn_transpose ((hΨ i).1.mono inter_subset_left))
+      ((hΨ j).1.mono inter_subset_right)
+  have hO (i j : ι) (y : B) (hy : y ∈ U i ∩ U j) : W i j y ∈ Orth d := by
+    change ((Ψ i y)ᵀ * Ψ j y)ᵀ * W i j y = 1
+    rw [transpose_mul, transpose_transpose, Matrix.mul_assoc, hT i j y hy]
+    exact (hΨ j).2 y hy.2
+  refine ⟨⟨W, hc, hO, fun i j y _ => by simp [W, transpose_mul]⟩, ?_, ?_⟩
+  · intro i j k y hy
+    apply Or.inl
+    change ((Ψ i y)ᵀ * Ψ j y) * W j k y = (Ψ i y)ᵀ * Ψ k y
+    rw [Matrix.mul_assoc, hT j k y ⟨hy.1.2, hy.2⟩]
+  · exact fun i j => ⟨hc i j, fun y hy => ⟨hO i j y hy, Or.inl (hT i j y hy)⟩⟩
+
+open scoped Matrix.Norms.Frobenius in
+private theorem frame_witness_dist {n : Type} [Fintype n] {i j : ι} {y : B}
+    {Φ Ψ : ι → B → Matrix n (Fin d) ℝ} {W V : ι → ι → B → Matrix (Fin d) (Fin d) ℝ}
+    (hΨ : Ψ i y ∈ St d n) (hWV : W i j y ∈ Orth d) (hV : Ψ i y * V i j y = Ψ j y) :
+    frob (W i j y - V i j y) ≤
+      frob (Ψ i y - Φ i y) + frob (Φ i y * W i j y - Φ j y) + frob (Ψ j y - Φ j y) := by
+  have hiso := (lemmaA_5 (Ψ i y) hΨ (W i j y - V i j y) 0).1
+  rw [Matrix.mul_sub, hV] at hiso
+  rw [← hiso]
+  calc
+    _ ≤ frob (Ψ i y * W i j y - Φ i y * W i j y) + frob (Φ i y * W i j y - Ψ j y) := by
+      simp only [frob_norm]; exact norm_sub_le_norm_sub_add_norm_sub _ _ _
+    _ ≤ _ := by
+      rw [← Matrix.sub_mul, frob_mul_orth _ hWV]
+      have ht : frob (Φ i y * W i j y - Ψ j y) ≤
+          frob (Φ i y * W i j y - Φ j y) + frob (Ψ j y - Φ j y) := by
+        rw [frob_sub_comm (Ψ j y), frob_norm, frob_norm, frob_norm]
+        exact norm_sub_le_norm_sub_add_norm_sub _ _ _
+      linarith
+
+set_option maxHeartbeats 800000 in
 /-- Theorem 4.27. For `ε ≤ √2/4`, an `ε`-approximate cocycle is within `9ε` of an exact cocycle
 `Λ` with `cl(Λ) = π_*(cl(Ω))`. -/
 theorem theorem4_27 (hU : ∀ i, IsOpen (U i)) (ϕ : PartitionOfUnity ι B)
@@ -1206,7 +1359,102 @@ theorem theorem4_27 (hU : ∀ i, IsOpen (U i)) (ϕ : PartitionOfUnity ι B)
     (hΩ : Ω.IsApproxCocycle ε) :
     ∃ Λ : Cochain U d, Λ.IsApproxCocycle 0 ∧ dZ U Ω.Ω Λ.Ω ≤ 9 * ε ∧
       ClEq d 0 (cl ϕ Λ) (fun y => gproj d (cl ϕ Ω y)) := by
-  sorry
+  let r := ε.toReal
+  have hr0 : 0 ≤ r := ENNReal.toReal_nonneg
+  have hs0 : 0 ≤ Real.sqrt 2 := Real.sqrt_nonneg _
+  have hsq : Real.sqrt 2 ^ 2 = 2 := Real.sq_sqrt (by norm_num)
+  have hlim : s2 / 4 = ENNReal.ofReal (Real.sqrt 2 / 4) := by
+    rw [ENNReal.ofReal_div_of_pos (by norm_num)]
+    norm_num [s2]
+  have hfin : ε ≠ ⊤ := ne_top_of_le_ne_top (hlim ▸ ENNReal.ofReal_ne_top) hε
+  have hr : ENNReal.ofReal r = ε := ENNReal.ofReal_toReal hfin
+  have hrlim : r ≤ Real.sqrt 2 / 4 := (ENNReal.ofReal_le_ofReal_iff (by positivity)).mp (hr.symm ▸ hlim ▸ hε)
+  have hrad : s2 * ε = ENNReal.ofReal (Real.sqrt 2 * r) := by
+    rw [ENNReal.ofReal_mul hs0, hr]
+    rfl
+  have hwide : s2 * ε + s2 * ε = ENNReal.ofReal (2 * Real.sqrt 2 * r) := by
+    rw [hrad, ← ENNReal.ofReal_add (mul_nonneg hs0 hr0) (mul_nonneg hs0 hr0)]
+    congr 1
+    ring
+  have hlim' : s2 / 2 = ENNReal.ofReal (Real.sqrt 2 / 2) := by
+    rw [ENNReal.ofReal_div_of_pos (by norm_num)]
+    norm_num [s2]
+  have hradle : s2 * ε ≤ s2 / 2 := by
+    rw [hrad, hlim']
+    apply ENNReal.ofReal_le_ofReal
+    calc
+      _ ≤ Real.sqrt 2 * (Real.sqrt 2 / 4) := mul_le_mul_of_nonneg_left hrlim hs0
+      _ = 1 / 2 := by nlinarith
+      _ ≤ _ := by nlinarith [Real.sqrt_nonneg 2]
+  have hwidele : 2 * Real.sqrt 2 * r ≤ 1 := by
+    have h := mul_le_mul_of_nonneg_left hrlim hs0
+    nlinarith
+  let Φ := triv ϕ Ω
+  let A := cl ϕ Ω
+  let P := fun y => gproj d (A y)
+  obtain ⟨hΦ, hW⟩ := lemma4_3 hU ϕ hϕ ε Ω hΩ
+  have happrox : IsApproxLT U d ε Φ := ⟨hΦ, Ω.Ω, hW⟩
+  have hA : IsApproxCl d (s2 * ε) A := lemma4_16 hU ϕ hϕ ε Φ happrox
+  obtain ⟨hgr, hgc, _, _⟩ := propositionA_12 (d := d) (n := ι × Fin d) (s2 * ε) hradle
+  have hP y : P y ∈ Gr d (ι × Fin d) := hgr _ (hA.2 y)
+  have hPc : Continuous P := hgc.comp_continuous hA.1 hA.2
+  have hdelta (i : ι) (y : B) (hy : y ∈ U i) : close (s2 * ε + s2 * ε) (P y) (proj (Φ i y)) := by
+    have h₁ : close (s2 * ε) (A y) (proj (Φ i y)) := av_close_proj ϕ hϕ ε Φ happrox i y hy
+    have hsmall : frob (A y - proj (Φ i y)) < Real.sqrt 2 / 2 := by
+      rcases h₁ with he | he
+      · rw [he, sub_self, frob_zero]; positivity
+      · exact (ENNReal.ofReal_lt_ofReal_iff (by positivity)).mp (hlim' ▸ he.trans_le hradle)
+    have hmin : frob (A y - P y) ≤ frob (A y - proj (Φ i y)) := closest_le _ _
+      (proj_gr ((hΦ i).2 y hy)) hsmall
+    exact close_triangle (close_symm (close_of_frob_le h₁ hmin)) h₁
+  have hbound (i : ι) (y : B) (hy : y ∈ U i) :
+      frob (P y - proj (Φ i y)) < 1 ∧ frob (P y - proj (Φ i y)) ≤ 2 * Real.sqrt 2 * r := by
+    rcases hdelta i y hy with he | he
+    · rw [he, sub_self, frob_zero]
+      exact ⟨zero_lt_one, by positivity⟩
+    · have hl := (ENNReal.ofReal_lt_ofReal_iff_of_nonneg (frob_nonneg _)).mp (hwide ▸ he)
+      exact ⟨hl.trans_le hwidele, hl.le⟩
+  let Ψ := fun i y => polarQ (P y * Φ i y)
+  have hframe (i : ι) (y : B) (hy : y ∈ U i) :=
+    projected_polar_frame (P y) (hP y) (Φ i y) ((hΦ i).2 y hy) (hbound i y hy).1
+  have hΨ : IsLT U d Ψ := fun i => ⟨
+    (corollaryA_4 (n := ι × Fin d) (d := d)).2.comp
+      (continuousOn_mul_rect hPc.continuousOn (hΦ i).1) (fun y hy => (hframe i y hy).1),
+    fun y hy => (hframe i y hy).2.1⟩
+  have hproj (i : ι) (y : B) (hy : y ∈ U i) : proj (Ψ i y) = P y := (hframe i y hy).2.2.1
+  have hfrob (i : ι) (y : B) (hy : y ∈ U i) : frob (Ψ i y - Φ i y) ≤ 4 * r := by
+    refine (hframe i y hy).2.2.2.trans ((mul_le_mul_of_nonneg_left (hbound i y hy).2 hs0).trans_eq ?_)
+    linear_combination (2 * r) * hsq
+  obtain ⟨Λ, hΛ, hΛW⟩ := exact_cochain_of_projected_frames P Ψ hΨ hproj
+  refine ⟨Λ, hΛ, ?_, ?_⟩
+  · refine iSup_le fun i => iSup_le fun j => iSup_le fun y => iSup_le fun (hy : y ∈ U i ∩ U j) => ?_
+    have hV : Ψ i y * Λ.Ω i j y = Ψ j y := by
+      simpa [close] using ((hΛW i j).2 y hy).2
+    have hu : frob (Φ i y * Ω.Ω i j y - Φ j y) ≤ r :=
+      (ENNReal.ofReal_le_iff_le_toReal hfin).mp (close_le ((hW i j).2 y hy).2)
+    have hd := frame_witness_dist (Φ := Φ) (Ψ := Ψ) ((hΨ i).2 y hy.1) (Ω.orth i j y hy) hV
+    have hh : frob (Ω.Ω i j y - Λ.Ω i j y) ≤ 9 * r := by
+      linarith [hfrob i y hy.1, hfrob j y hy.2]
+    have h9 : ENNReal.ofReal (9 * r) = 9 * ε := by
+      rw [ENNReal.ofReal_mul (by norm_num), hr]
+      norm_num
+    exact (ENNReal.ofReal_le_ofReal hh).trans_eq h9
+  · have hav : av ϕ Ψ = P := by
+      funext y
+      change ∑ i, ϕ i y • proj (Ψ i y) = P y
+      calc
+        _ = ∑ i, ϕ i y • P y := by
+          apply Finset.sum_congr rfl
+          intro i _
+          by_cases hy : y ∈ U i
+          · rw [hproj i y hy]
+          · simp [partition_zero ϕ hϕ i y hy]
+        _ = _ := by rw [← Finset.sum_smul, sum_partition, one_smul]
+    obtain ⟨hLT', hW'⟩ := lemma4_3 hU ϕ hϕ 0 Λ hΛ
+    have hh := lemma4_17_homotopy hU ϕ hϕ 0 Λ.Ω (stabLT (triv ϕ Λ)) (stabLT Ψ)
+      (lemma4_12 0 (triv ϕ Λ) Ψ hLT' hΨ Λ.Ω hW' hΛW)
+    change HomotopicIn _ (stab (av ϕ (triv ϕ Λ))) (stab P)
+    simpa only [stab_av, hav, mul_zero] using hh
 
 /-- Lemma 4.29. If `Λ ∈ Z¹_ε` and `d_Z(Λ, Ω) < δ`, then `Ω ∈ Z¹_{ε+3δ}`. -/
 theorem lemma4_29 (ε δ : ℝ≥0∞) (Λ Ω : Cochain U d) (hΛ : Λ.IsApproxCocycle ε)
