@@ -409,3 +409,30 @@ name = "P2406_07224.propositionE_3"
 [[P2406_07224.main]]
 label = "Proposition E.4 (locally Lipschitz objectives)"
 name = "P2406_07224.propositionE_4"
+
+[P2604_07022]
+title = "An Algebraic Introduction to Persistence"
+author = "Ulrich Bauer, Thomas Brüstle, Luis Scoccola"
+kind = "[arXiv:2604.07022](https://arxiv.org/abs/2604.07022)"
+year = 2026
+namespace = "P2604_07022"
+
+[[P2604_07022.main]]
+label = "Theorem A.1 (Möbius homology computes Betti tables)"
+name = "P2604_07022.theoremA_1"
+
+[[P2604_07022.main]]
+label = "Theorem A.2 (Möbius homology of the kernel module computes relative Betti tables)"
+name = "P2604_07022.theoremA_2"
+
+[[P2604_07022.main]]
+label = "Proposition A.11 (dual Möbius homology is Ext into simples)"
+name = "P2604_07022.propositionA_11"
+
+[[P2604_07022.main]]
+label = "Theorem A.20 (additive uniformly continuous maps collapse finite distances)"
+name = "P2604_07022.theoremA_20"
+
+[[P2604_07022.main]]
+label = "Corollary A.22 (no-go stability for additive invariants)"
+name = "P2604_07022.corollaryA_22"
