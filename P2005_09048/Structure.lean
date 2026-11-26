@@ -780,12 +780,315 @@ theorem lemma81 (H : ℝ → Clustering X) (E : ℝ → Clustering Y) (hH : Mono
         (add_le_add_right (le_iSup_of_le τ (le_iSup
           (fun _ : 0 < τ => prFinite (prune H (ENNReal.ofReal τ)) i) hτ)) _)
 
+private theorem pc_U_mono {H : ℝ → Clustering X} (hH : Monotone H) {a b : Cl H}
+    (hab : a.1 ≤ b.1 ∧ a.2.1 ⊆ b.2.1) :
+    PC.U (Quot.mk (pcRel H) a) ⊆ PC.U (Quot.mk (pcRel H) b) := by
+  rintro x ⟨c, hc, hx⟩
+  rcases le_total c.1 a.1 with hca | hac
+  · have h := pcRel_of_quot_eq_le hH hc hca
+    exact ⟨b, rfl, hab.2 (h.2.1 hx)⟩
+  · have h := pcRel_of_quot_eq_le hH hc.symm hac
+    by_cases hcb : c.1 ≤ b.1
+    · exact ⟨b, rfl, (nodeLe_of_common hH ⟨h.1, h.2.1⟩ hab hcb).2 hx⟩
+    · have hbc := nodeLe_of_common hH hab ⟨h.1, h.2.1⟩ (le_of_not_ge hcb)
+      have h' := pcRel_sub hH h (nodeLe_refl a) hab hbc
+      exact ⟨c, hc.trans (Quot.sound h'), hx⟩
+
+private theorem pc_strict_descendant {H : ℝ → Clustering X} (hH : Monotone H)
+    {a d : Cl H} (hs : PC.U (Quot.mk (pcRel H) d) ⊆ PC.U (Quot.mk (pcRel H) a))
+    (hne : Quot.mk (pcRel H) d ≠ Quot.mk (pcRel H) a) : d.1 ≤ a.1 ∧ d.2.1 ⊆ a.2.1 := by
+  obtain ⟨x, hx⟩ := (H d.1).nonempty _ d.2.2
+  obtain ⟨c, hc, hxc⟩ := hs ⟨d, rfl, hx⟩
+  have hdc : d.1 ≤ c.1 := by
+    by_contra! h
+    have hh := pc_U_mono hH (nodeLe_of_point hH h.le hxc hx)
+    exact hne ((lemma110 H hH _ _).2 (hs.antisymm (hc ▸ hh)))
+  have hdc' := nodeLe_of_point hH hdc hx hxc
+  rcases le_total c.1 a.1 with hca | hac
+  · have h := pcRel_of_quot_eq_le hH hc hca
+    exact nodeLe_trans hdc' ⟨h.1, h.2.1⟩
+  · have h := pcRel_of_quot_eq_le hH hc.symm hac
+    by_cases hda : d.1 ≤ a.1
+    · let u : Cl H := ⟨a.1, (nodeUp_exists hH d a.1 hda).choose⟩
+      have hdu : d.1 ≤ u.1 ∧ d.2.1 ⊆ u.2.1 := nodeUp_le hH d a.1 hda
+      have huc := nodeLe_of_common hH hdu hdc' hac
+      have he : u = a := pcRel_uniq h (c := u) (d := a)
+        (show a.1 ≤ u.1 from le_rfl) rfl huc ⟨h.1, h.2.1⟩
+      exact he ▸ hdu
+    · have hda' := le_of_not_ge hda
+      let u : Cl H := ⟨d.1, (nodeUp_exists hH a d.1 hda').choose⟩
+      have hau : a.1 ≤ u.1 ∧ a.2.1 ⊆ u.2.1 := nodeUp_le hH a d.1 hda'
+      have huc := nodeLe_of_common hH hau ⟨h.1, h.2.1⟩ hdc
+      have he : d = u := pcRel_uniq h hda' rfl hdc' huc
+      have had : a.1 ≤ d.1 ∧ a.2.1 ⊆ d.2.1 := he.symm ▸ hau
+      have hrel := pcRel_sub hH h (nodeLe_refl a) had hdc'
+      exact (hne (Quot.sound hrel).symm).elim
+
+private theorem leaf_ancestor_exists {H : ℝ → Clustering X} (hH : Monotone H)
+    (hHf : IsFiniteHC H) (a : Cl H) : ∃ d : Cl H, (Quot.mk (pcRel H) d) ∈ leaves H ∧
+      d.1 ≤ a.1 ∧ d.2.1 ⊆ a.2.1 := by
+  letI : Finite (PC H) := hHf
+  let A : Set (PC H) := {D | ∃ d : Cl H, Quot.mk (pcRel H) d = D ∧
+    d.1 ≤ a.1 ∧ d.2.1 ⊆ a.2.1}
+  obtain ⟨C, ⟨c, hc, hca⟩, hmin⟩ := (Set.toFinite A).exists_minimalFor PC.U A
+    ⟨Quot.mk (pcRel H) a, a, rfl, nodeLe_refl a⟩
+  refine ⟨c, hc.symm ▸ ?_, hca⟩
+  intro D hDC
+  by_contra hne
+  induction D using Quot.inductionOn with
+  | _ d =>
+    have hdc := pc_strict_descendant hH (hc.symm ▸ hDC) (hc.symm ▸ hne)
+    have hdA : Quot.mk (pcRel H) d ∈ A := ⟨d, rfl, nodeLe_trans hdc hca⟩
+    exact hne ((lemma110 H hH _ _).2 (hDC.antisymm (hmin hdA hDC)))
+
+private theorem intervalLength_mono_aux {I K : Set ℝ} (h : I ⊆ K) :
+    intervalLength I ≤ intervalLength K := by
+  classical
+  by_cases hi : I.Nonempty
+  · have hk := hi.mono h
+    by_cases hb : BddAbove K ∧ BddBelow K
+    · rw [intervalLength, if_pos hi, if_pos ⟨hb.1.mono h, hb.2.mono h⟩,
+        intervalLength, if_pos hk, if_pos hb]
+      exact ENNReal.ofReal_le_ofReal (sub_le_sub (csSup_le_csSup hb.1 hi h)
+        (csInf_le_csInf hb.2 hi h))
+    · simp [intervalLength, hk, hb]
+  · simp [intervalLength, hi]
+
+private theorem leaf_barcode_aux {H : ℝ → Clustering X} (hH : Monotone H)
+    (hHf : IsFiniteHC H) : ∃ B : leaves H → Set ℝ, IsBarcode H (leaves H) B ∧
+      (∀ C : leaves H, C.1.life ⊆ B C) ∧
+      ∀ (C : leaves H) {t : ℝ}, t ∈ B C → t ∉ C.1.life →
+        (∀ s ∈ C.1.life, s ≤ t) ∧ ∃ D : leaves H, B D ⊆ Iic t ∧
+          (∀ u ∈ B D, ∃ r ∈ C.1.life, r ≤ u) := by
+  letI : Finite (PC H) := hHf
+  let A (a : Cl H) : Set (leaves H) := {C | ∃ d : Cl H, Quot.mk (pcRel H) d = C.1 ∧
+    d.1 ≤ a.1 ∧ d.2.1 ⊆ a.2.1}
+  let ray (C : leaves H) : Set ℝ := {t | ∃ r ∈ C.1.life, r ≤ t}
+  let R := fun _ _ : leaves H => False
+  letI : WellFounded R := ⟨fun a => Acc.intro a fun _ h => False.elim h⟩
+  let O : LinearOrder (leaves H) := WellFounded.wellOrderExtension R
+  let better (C D : leaves H) := ray D ⊆ ray C ∧ (ray C ⊆ ray D → O.le C D)
+  have anti {C D : leaves H} (hCD : better C D) (hDC : better D C) : C = D :=
+    @le_antisymm _ O.toPartialOrder _ _ (hCD.2 hDC.1) (hDC.2 hCD.1)
+  have ray_total (C D : leaves H) : ray C ⊆ ray D ∨ ray D ⊆ ray C := by
+    by_cases h : ray C ⊆ ray D
+    · exact Or.inl h
+    · change ¬ (∀ t ∈ ray C, t ∈ ray D) at h
+      push Not at h
+      obtain ⟨t, ht, hnt⟩ := h
+      right
+      intro u hu
+      have htu : t ≤ u := by
+        by_contra! hlu
+        obtain ⟨r, hr, hru⟩ := hu
+        exact hnt ⟨r, hr, hru.trans hlu.le⟩
+      obtain ⟨r, hr, hrt⟩ := ht
+      exact ⟨r, hr, hrt.trans htu⟩
+  have choose_win (a : Cl H) : ∃ C ∈ A a, ∀ D ∈ A a, better C D := by
+    obtain ⟨d, hd, hda⟩ := leaf_ancestor_exists hH hHf a
+    have hn : (A a).Nonempty := ⟨⟨Quot.mk (pcRel H) d, hd⟩, d, rfl, hda⟩
+    obtain ⟨C, hC, hmax⟩ := (Set.toFinite (A a)).exists_maximalFor ray (A a) hn
+    let S := {D ∈ A a | ray D = ray C}
+    have hS : S.Nonempty := ⟨C, hC, rfl⟩
+    obtain ⟨E, ⟨hEA, hEC⟩, hmin⟩ := (WellFounded.wellOrderExtension.wellFounded_lt R).has_min S hS
+    refine ⟨E, hEA, fun D hD => ⟨?_, ?_⟩⟩
+    · rw [hEC]
+      rcases ray_total C D with h | h
+      · exact hmax hD h
+      · exact h
+    · intro hED
+      have hCD : ray C ⊆ ray D := hEC ▸ hED
+      exact @le_of_not_gt _ O _ _ (hmin D ⟨hD, (hmax hD hCD).antisymm hCD⟩)
+  choose win hwin hw using choose_win
+  have amono {a b : Cl H} (hab : a.1 ≤ b.1 ∧ a.2.1 ⊆ b.2.1) : A a ⊆ A b := by
+    rintro C ⟨d, hd, hda⟩
+    exact ⟨d, hd, nodeLe_trans hda hab⟩
+  have wins_below {a b : Cl H} (hab : a.1 ≤ b.1 ∧ a.2.1 ⊆ b.2.1)
+      (h : win b ∈ A a) : win a = win b := anti (hw a _ h) (hw b _ (amono hab (hwin a)))
+  have eligible {a e : Cl H} {C : leaves H} (hC : C ∈ A a)
+      (he : Quot.mk (pcRel H) e = C.1) (hea : e.1 ≤ a.1) :
+      e.1 ≤ a.1 ∧ e.2.1 ⊆ a.2.1 := by
+    obtain ⟨d, hd, hda⟩ := hC
+    rcases le_total e.1 d.1 with hed | hde
+    · have h := pcRel_of_quot_eq_le hH (he.trans hd.symm) hed
+      exact nodeLe_trans ⟨h.1, h.2.1⟩ hda
+    · have h := pcRel_of_quot_eq_le hH (hd.trans he.symm) hde
+      exact nodeLe_of_common hH ⟨h.1, h.2.1⟩ hda hea
+  have compare {a b : Cl H} {C : leaves H} (ha : C ∈ A a) (hb : C ∈ A b)
+      (hab : a.1 ≤ b.1) : a.1 ≤ b.1 ∧ a.2.1 ⊆ b.2.1 := by
+    obtain ⟨e, he, hea⟩ := ha
+    exact nodeLe_of_common hH hea (eligible hb he (hea.1.trans hab)) hab
+  let B (C : leaves H) : Set ℝ := {r | ∃ a : Cl H, a.1 = r ∧ win a = C}
+  have life_mem (C : leaves H) : C.1.life ⊆ B C := by
+    rintro r ⟨a, ha, rfl⟩
+    refine ⟨a, rfl, ?_⟩
+    obtain ⟨d, hd, hda⟩ := hwin a
+    exact Subtype.ext (hd.symm.trans (C.2 _ (ha ▸ pc_U_mono hH hda)))
+  have bar_ne (C : leaves H) : (C.1.life).Nonempty := by
+    obtain ⟨a, ha⟩ := Quot.exists_rep C.1
+    exact ⟨a.1, a, ha, rfl⟩
+  have take_at {a : Cl H} {r : ℝ} (hr : r ≤ a.1) (h : r ∈ ray (win a)) :
+      ∃ e : Cl H, e.1 = r ∧ e.2.1 ⊆ a.2.1 ∧ win e = win a := by
+    obtain ⟨u, ⟨d, hd, rfl⟩, hdr⟩ := h
+    let e : Cl H := ⟨r, (nodeUp_exists hH d r hdr).choose⟩
+    have hde : d.1 ≤ e.1 ∧ d.2.1 ⊆ e.2.1 := nodeUp_le hH d r hdr
+    have hea := nodeLe_of_common hH hde (eligible (hwin a) hd (hdr.trans hr)) hr
+    exact ⟨e, rfl, hea.2, wins_below hea ⟨d, hd, hde⟩⟩
+  refine ⟨B, ⟨fun C => ⟨(bar_ne C).mono (life_mem C), ⟨?_⟩⟩, ?_⟩, life_mem, ?_⟩
+  · rintro r ⟨a, rfl, ha⟩ s ⟨b, rfl, hb⟩ t ⟨hrt, hts⟩
+    obtain ⟨d, hd, hda⟩ := hwin a
+    have ht : t ∈ ray (win b) := ⟨d.1, ⟨d, (ha.trans hb.symm) ▸ hd, rfl⟩, hda.1.trans hrt⟩
+    obtain ⟨e, he, _, he'⟩ := take_at hts ht
+    exact ⟨e, he, he'.trans hb⟩
+  · intro r s hrs
+    unfold rk
+    let f : {C : Set X // C ∈ (H s).clusters ∧ ∃ D ∈ (H r).clusters, D ⊆ C} →
+        {j : leaves H // r ∈ B j ∧ s ∈ B j} := fun C => by
+      let a : Cl H := ⟨s, C.1, C.2.1⟩
+      refine ⟨win a, ?_, a, rfl, rfl⟩
+      obtain ⟨D, hD, hDC⟩ := C.2.2
+      obtain ⟨d, hd, hda⟩ := leaf_ancestor_exists hH hHf (⟨r, D, hD⟩ : Cl H)
+      let L : leaves H := ⟨Quot.mk (pcRel H) d, hd⟩
+      have hL : L ∈ A a := ⟨d, rfl, nodeLe_trans hda ⟨hrs, hDC⟩⟩
+      have hr : r ∈ ray (win a) := (hw a L hL).1 ⟨d.1, ⟨d, rfl, rfl⟩, hda.1⟩
+      obtain ⟨e, he, _, he'⟩ := take_at hrs hr
+      exact ⟨e, he, he'⟩
+    apply Set.encard_congr (Equiv.ofBijective f ⟨?_, ?_⟩)
+    · intro C D hCD
+      let a : Cl H := ⟨s, C.1, C.2.1⟩
+      let b : Cl H := ⟨s, D.1, D.2.1⟩
+      have he : win a = win b := congrArg Subtype.val hCD
+      have hab := compare (hwin a) (he.symm ▸ hwin b) (show a.1 ≤ b.1 from le_rfl)
+      have he' := node_eq_of_upper hab (nodeLe_refl a) (show b.1 = a.1 from rfl)
+      exact Subtype.ext (congrArg (fun d : Cl H => d.2.1) he'.symm)
+    · rintro ⟨j, ⟨a, ha, hja⟩, ⟨b, hb, hjb⟩⟩
+      subst r
+      subst s
+      have hab := compare (hwin a) ((hjb.trans hja.symm) ▸ hwin b) hrs
+      refine ⟨⟨b.2.1, b.2.2, a.2.1, a.2.2, hab.2⟩, Subtype.ext ?_⟩
+      rcases b with ⟨s, D⟩
+      exact hjb
+  · intro C t ht hnt
+    obtain ⟨a, rfl, hCa⟩ := ht
+    obtain ⟨c, hc, hca⟩ := hCa ▸ hwin a
+    refine ⟨?_, ?_⟩
+    · rintro s ⟨d, hd, rfl⟩
+      by_contra! h
+      have hc' := pcRel_of_quot_eq_le hH (hc.trans hd.symm) (hca.1.trans h.le)
+      have ha' := nodeLe_of_common hH hca ⟨hc'.1, hc'.2.1⟩ h.le
+      have hrel := pcRel_sub hH hc' (nodeLe_refl c) hca ha'
+      exact hnt ⟨a, (Quot.sound hrel).symm.trans hc, rfl⟩
+    have hnrel : ¬ pcRel H c a := fun h => hnt ⟨a, (Quot.sound h).symm.trans hc, rfl⟩
+    have hnuniq : ¬ ∀ q ∈ Icc c.1 a.1, ∃! D, D ∈ (H q).clusters ∧ D ⊆ a.2.1 :=
+      fun h => hnrel ⟨hca.1, hca.2, h⟩
+    push Not at hnuniq
+    obtain ⟨q, hq, hnq⟩ := hnuniq
+    let e : Cl H := ⟨q, (nodeUp_exists hH c q hq.1).choose⟩
+    have hce : c.1 ≤ e.1 ∧ c.2.1 ⊆ e.2.1 := nodeUp_le hH c q hq.1
+    have hea := nodeLe_of_common hH hce hca hq.2
+    have hex : ∃ F, F ∈ (H q).clusters ∧ F ⊆ a.2.1 ∧ F ≠ e.2.1 := by
+      by_contra! h
+      exact hnq ⟨e.2.1, ⟨e.2.2, hea.2⟩, fun F hF => h F hF.1 hF.2⟩
+    obtain ⟨F, hF, hFa, hFe⟩ := hex
+    let f : Cl H := ⟨q, F, hF⟩
+    let D := win f
+    have hfa : f.1 ≤ a.1 ∧ f.2.1 ⊆ a.2.1 := ⟨hq.2, hFa⟩
+    have hDa : D ∈ A a := amono hfa (hwin f)
+    have hCD : C ≠ D := by
+      intro he
+      have heq := compare (show C ∈ A e from ⟨c, hc, hce⟩) (he.symm ▸ hwin f)
+        (show e.1 ≤ f.1 from le_rfl)
+      have hef := node_eq_of_upper heq (nodeLe_refl e) (show f.1 = e.1 from rfl)
+      exact hFe (congrArg (fun d : Cl H => d.2.1) hef)
+    refine ⟨D, ?_, ?_⟩
+    · rintro u ⟨g, rfl, hg⟩
+      change g.1 ≤ a.1
+      by_contra! h
+      have hag := compare hDa (hg ▸ hwin g) h.le
+      have he := wins_below hag (hg.symm ▸ hDa)
+      exact hCD (hCa.symm.trans (he.trans hg))
+    · rintro u ⟨g, rfl, hg⟩
+      have hr : g.1 ∈ ray D := by
+        obtain ⟨d, hd, hdg⟩ := hg ▸ hwin g
+        exact ⟨d.1, ⟨d, hd, rfl⟩, hdg.1⟩
+      exact (hCa ▸ (hw a D hDa)).1 hr
+
 /-- Corollary 118. For a finite hierarchical clustering, the shortest leaf and the shortest bar
 have the same length. -/
 theorem corollary118 (H : ℝ → Clustering X) (hH : Monotone H) (hHf : IsFiniteHC H)
     (hne : ∃ r, (H r).clusters.Nonempty) {J : Type} (b : J → Set ℝ) (hb : IsBarcode H J b) :
     ⨅ C ∈ leaves H, intervalLength C.life = ⨅ j, intervalLength (b j) := by
-  sorry
+  obtain ⟨B, hB, hInc, hComp⟩ := leaf_barcode_aux hH hHf
+  obtain ⟨e, he⟩ := theorem67_unique H hH (finiteHC_pointwise hH hHf) B b hB hb
+  have heq : (⨅ j, intervalLength (b j)) = ⨅ C, intervalLength (B C) := by
+    apply le_antisymm
+    · exact le_iInf fun C => he C ▸ iInf_le (fun j => intervalLength (b j)) (e C)
+    · refine le_iInf fun j => ?_
+      obtain ⟨C, rfl⟩ := e.surjective j
+      rw [he C]
+      exact iInf_le _ C
+  rw [heq]
+  apply le_antisymm
+  · refine le_iInf fun C => ?_
+    exact ((iInf_le _ C.1).trans (iInf_le _ C.2)).trans (intervalLength_mono_aux (hInc C))
+  · refine le_iInf fun C => le_iInf fun hC => ?_
+    let L : leaves H := ⟨C, hC⟩
+    let v := ⨅ D, intervalLength (B D)
+    change v ≤ intervalLength C.life
+    have hv (D : leaves H) : v ≤ intervalLength (B D) := iInf_le _ D
+    by_contra! hlt
+    have hn : C.life.Nonempty := by
+      obtain ⟨a, ha⟩ := Quot.exists_rep C
+      exact ⟨a.1, a, ha, rfl⟩
+    have hbdd : BddAbove C.life ∧ BddBelow C.life := by
+      by_contra h
+      simpa [intervalLength, hn, h] using hlt
+    have hlen : intervalLength C.life = ENNReal.ofReal (sSup C.life - sInf C.life) := by
+      simp [intervalLength, hn, hbdd]
+    have hlohi : sInf C.life ≤ sSup C.life := by
+      obtain ⟨r, hr⟩ := hn
+      exact (csInf_le hbdd.2 hr).trans (le_csSup hbdd.1 hr)
+    obtain ⟨z, hz, hzv⟩ := exists_between hlt
+    rw [hlen] at hz
+    have hreal : sSup C.life - sInf C.life < z.toReal :=
+      (ENNReal.ofReal_lt_iff_lt_toReal (sub_nonneg.mpr hlohi) hzv.ne_top).mp hz
+    have hex : ∃ t ∈ B L, t ∉ C.life := by
+      by_contra! h
+      exact (not_le_of_gt hlt) ((hv L).trans (intervalLength_mono_aux h))
+    obtain ⟨t, ht, hnt⟩ := hex
+    have hs : sSup C.life ≤ t := csSup_le hn (hComp L ht hnt).1
+    let q := min t ((sSup C.life + (z.toReal + sInf C.life)) / 2)
+    have hsq : sSup C.life ≤ q := le_min hs (by linarith)
+    have hqz : q - sInf C.life < z.toReal := by
+      dsimp [q]
+      linarith [min_le_right t ((sSup C.life + (z.toReal + sInf C.life)) / 2)]
+    have hqB : q ∈ B L := by
+      obtain ⟨r, hr⟩ := hn
+      exact (hB.1 L).2.out (hInc L hr) ht
+        ⟨(le_csSup hbdd.1 hr).trans hsq, min_le_left ..⟩
+    have hqN : q ∉ C.life := by
+      rcases min_cases t ((sSup C.life + (z.toReal + sInf C.life)) / 2) with h | h
+      · have he : q = t := h.1
+        rwa [he]
+      · intro hh
+        have hle := le_csSup hbdd.1 hh
+        have he : q = (sSup C.life + (z.toReal + sInf C.life)) / 2 := h.1
+        linarith
+    obtain ⟨_, D, hD, hD'⟩ := hComp L hqB hqN
+    have hsub : B D ⊆ Icc (sInf C.life) q := by
+      intro u hu
+      obtain ⟨r, hr, hru⟩ := hD' u hu
+      exact ⟨(csInf_le hbdd.2 hr).trans hru, hD hu⟩
+    have hle : intervalLength (B D) ≤ ENNReal.ofReal (q - sInf C.life) := by
+      have hba : BddAbove (B D) := ⟨q, fun _ hu => (hsub hu).2⟩
+      have hbb : BddBelow (B D) := ⟨sInf C.life, fun _ hu => (hsub hu).1⟩
+      have hne' := (hB.1 D).1
+      rw [intervalLength, ite_eq_left hne', ite_eq_left (show BddAbove (B D) ∧ BddBelow (B D) from ⟨hba, hbb⟩)]
+      exact ENNReal.ofReal_le_ofReal (sub_le_sub (csSup_le hne' fun _ hu => (hsub hu).2)
+        (le_csInf hne' fun _ hu => (hsub hu).1))
+    exact (not_lt_of_ge ((hv D).trans hle))
+      ((ENNReal.ofReal_lt_iff_lt_toReal (sub_nonneg.mpr (hlohi.trans hsq))
+        hzv.ne_top).mpr hqz |>.trans hzv)
 
 private theorem clustering_eq_of_clusters {K L : Clustering X} (h : K.clusters = L.clusters) :
     K = L := by
