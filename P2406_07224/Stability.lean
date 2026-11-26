@@ -377,8 +377,10 @@ theorem example3_22 (μ μ' ν : SignedMeasure (Grade n)) (hμ : P2306_03801.IsP
   sorry
 
 /-- Example 3.23. For a Lipschitz `ψ : ℝⁿ → ℝ`, the map `µ ↦ ∫ ψ dµ` is Lipschitz for `OT` on
-discrete signed measures. -/
-theorem example3_23 (L : ℝ≥0) (ψ : Grade n → ℝ) (hψ : LipschitzWith L ψ) (B B' : SignedBarcode n) :
+discrete signed measures. The outline requires `0 < L`: with `L = 0` the convention `0 · ∞ = 0`
+makes a constant `ψ` and two barcodes of different total masses a counterexample. -/
+theorem example3_23 (L : ℝ≥0) (hL : 0 < L) (ψ : Grade n → ℝ) (hψ : LipschitzWith L ψ)
+    (B B' : SignedBarcode n) :
     ENNReal.ofReal |barIntegral ψ B - barIntegral ψ B'| ≤
       L * OT (signedBarcodeMeasure B) (signedBarcodeMeasure B') := by
   sorry
