@@ -505,6 +505,7 @@ theorem theorem67_unique (H : ℝ → Clustering X) (hH : Monotone H) (hpf : IsP
     (hb' : IsBarcode H J' b') : ∃ e : J ≃ J', ∀ j, b' (e j) = b j := by
   exact barcode_equiv_aux hpf hb hb'
 
+set_option maxHeartbeats 4000000 in
 /-- Proposition 69. An `ε`-interleaving with respect to a correspondence gives an `ε`-matching
 of barcodes. -/
 theorem proposition69 (H : ℝ → Clustering X) (E : ℝ → Clustering Y) (hH : Monotone H)
@@ -512,7 +513,758 @@ theorem proposition69 (H : ℝ → Clustering X) (E : ℝ → Clustering Y) (hH 
     (R : Set (X × Y)) (hR : IsCorr R) (ε : ℝ) (hε : 0 ≤ ε) (hI : InterleavedWrt H E R ε)
     {J J' : Type} (b : J → Set ℝ) (b' : J' → Set ℝ) (hb : IsBarcode H J b)
     (hb' : IsBarcode E J' b') : IsMatching b b' ε := by
-  sorry
+  have p69_lo_le {I : Set ℝ} {r : ℝ} (hr : r ∈ I) : lo I ≤ (r : EReal) :=
+    sInf_le ⟨r, hr, rfl⟩
+
+  have p69_le_hi {I : Set ℝ} {r : ℝ} (hr : r ∈ I) : (r : EReal) ≤ hi I :=
+    le_sSup ⟨r, hr, rfl⟩
+
+  have p69_mem {I : Set ℝ} (hI : I.OrdConnected) {r : ℝ}
+      (hl : lo I < (r : EReal)) (hh : (r : EReal) < hi I) : r ∈ I := by
+    obtain ⟨_, ⟨s, hs, rfl⟩, hsr⟩ := sInf_lt_iff.mp hl
+    obtain ⟨_, ⟨t, ht, rfl⟩, hrt⟩ := lt_sSup_iff.mp hh
+    exact hI.out hs ht ⟨(EReal.coe_lt_coe_iff.mp hsr).le, (EReal.coe_lt_coe_iff.mp hrt).le⟩
+
+  have p69_cut {L : Type} {S : Set L} (hf : S.Finite) (f : L → EReal)
+      {a b : EReal} (hab : a < b) : ∃ t : ℝ, a < (t : EReal) ∧ (t : EReal) < b ∧
+        ∀ j ∈ S, a < f j → (t : EReal) < f j := by
+    induction S, hf using Set.Finite.induction_on generalizing b with
+    | empty =>
+      obtain ⟨t, ha, hb⟩ := EReal.exists_between_coe_real hab
+      exact ⟨t, ha, hb, by simp⟩
+    | @insert j S hj hf ih =>
+      by_cases h : a < f j
+      · obtain ⟨t, ha, ht, hs⟩ := ih (lt_min hab h)
+        exact ⟨t, ha, (lt_min_iff.mp ht).1, fun k hk hk' =>
+          (Set.mem_insert_iff.mp hk).elim (fun e => e ▸ (lt_min_iff.mp ht).2)
+            (fun hmem => hs k hmem hk')⟩
+      · obtain ⟨t, ha, ht, hs⟩ := ih hab
+        exact ⟨t, ha, ht, fun k hk hk' =>
+          (Set.mem_insert_iff.mp hk).elim (fun e => (h (e ▸ hk')).elim)
+            (fun hmem => hs k hmem hk')⟩
+
+  let p69_rect {L : Type} (b : L → Set ℝ) (s : Option ℝ) (u v : ℝ) : Set L :=
+    {j | u ∈ b j ∧ v ∈ b j ∧ ∀ t ∈ s, t ∉ b j}
+
+  let p69_tail {L : Type} (b : L → Set ℝ) (α : EReal) (t : ℝ) : Set L :=
+    {j | lo (b j) = α ∧ (t : EReal) < hi (b j)}
+
+  have p69_extract {L M : Type} (b : L → Set ℝ) (d : M → Set ℝ)
+      (hb : ∀ j, (b j).OrdConnected) (hd : ∀ j, (d j).OrdConnected)
+      (hf : ∀ r : ℝ, {j | r ∈ b j}.Finite) (hg : ∀ r : ℝ, {j | r ∈ d j}.Finite)
+      {c c' : ℝ} (hc : 0 ≤ c) (hc' : 0 ≤ c')
+      (h : ∀ (s : Option ℝ) (u v : ℝ), (∀ t ∈ s, t ≤ u) → u ≤ v →
+        (p69_rect b s u (v + c)).encard ≤ (p69_rect d s u (v + c')).encard)
+      {α : EReal} {t : ℝ} (ht : α < (t : EReal)) :
+      (p69_tail b α (t + c)).encard ≤ (p69_tail d α (t + c')).encard := by
+    obtain ⟨r, har, hrt⟩ := EReal.exists_between_coe_real ht
+    let S : Set (L ⊕ M) := Sum.inl '' {j | r ∈ b j} ∪ Sum.inr '' {j | r ∈ d j}
+    have hS : S.Finite := ((hf r).image _).union ((hg r).image _)
+    let B : L ⊕ M → Set ℝ := Sum.elim b d
+    let C : L ⊕ M → ℝ := Sum.elim (fun _ => c) (fun _ => c')
+    obtain ⟨u, hau, hur, hu⟩ := p69_cut hS (fun j => lo (B j)) har
+    obtain ⟨v, htv, _, hv⟩ := p69_cut hS (fun j => hi (B j) - (C j : EReal)) (EReal.coe_lt_top t)
+    have hrual : u < r := EReal.coe_lt_coe_iff.mp hur
+    have hrtal : r < t := EReal.coe_lt_coe_iff.mp hrt
+    have htval : t < v := EReal.coe_lt_coe_iff.mp htv
+    have hs : ∃ s : Option ℝ, (∀ w ∈ s, (w : EReal) < α) ∧
+        ∀ j ∈ S, lo (B j) < α → ∃ w ∈ s, lo (B j) < (w : EReal) := by
+      by_cases ha : α = ⊥
+      · exact ⟨none, by simp, fun j hj hk => (not_lt_bot (ha ▸ hk)).elim⟩
+      · obtain ⟨w, hw, _, hcut⟩ := p69_cut hS (fun j => -lo (B j))
+            (lt_top_iff_ne_top.mpr (mt EReal.neg_eq_top_iff.mp ha))
+        refine ⟨some (-w), ?_, fun j hj hk => ⟨-w, by simp, ?_⟩⟩
+        · simp only [Option.mem_some_iff]
+          rintro _ rfl
+          simpa using (EReal.neg_lt_comm.mp hw)
+        · have he := hcut j hj (EReal.neg_lt_neg_iff.mpr hk)
+          simpa using (EReal.lt_neg_comm.mp he)
+    obtain ⟨s, hs, hs'⟩ := hs
+    have key (j : L ⊕ M) (hj' : (B j).OrdConnected) (hcj : 0 ≤ C j)
+        (hm : r ∈ B j → j ∈ S) :
+        (u ∈ B j ∧ v + C j ∈ B j ∧ ∀ w ∈ s, w ∉ B j) ↔
+          lo (B j) = α ∧ ((t + C j : ℝ) : EReal) < hi (B j) := by
+      constructor
+      · rintro ⟨huj, hvj, hsj⟩
+        have hj := hm (hj'.out huj hvj ⟨hrual.le, by linarith⟩)
+        have he : ((t + C j : ℝ) : EReal) < hi (B j) :=
+          (EReal.coe_lt_coe_iff.mpr (by linarith : t + C j < v + C j)).trans_le (p69_le_hi hvj)
+        refine ⟨le_antisymm (le_of_not_gt fun hgt => (hu j hj hgt).not_ge (p69_lo_le huj)) ?_, he⟩
+        by_contra! ha
+        obtain ⟨w, hw, hjw⟩ := hs' j hj ha
+        exact hsj w hw (p69_mem hj' hjw ((hs w hw).trans (ht.trans_le
+          ((EReal.coe_le_coe_iff.mpr (by linarith : t ≤ t + C j)).trans he.le))))
+      · rintro ⟨he, hh⟩
+        have hj := hm (p69_mem hj' (he ▸ har) (hrt.trans_le
+          ((EReal.coe_le_coe_iff.mpr (by linarith : t ≤ t + C j)).trans hh.le)))
+        have hvj : ((v + C j : ℝ) : EReal) < hi (B j) := by
+          rw [EReal.coe_add] at hh ⊢
+          have heq := EReal.lt_sub_iff_add_lt (a := hi (B j)) (b := (C j : EReal))
+            (c := (t : EReal)) (Or.inl (EReal.coe_ne_bot _)) (Or.inl (EReal.coe_ne_top _))
+          have heq' := EReal.lt_sub_iff_add_lt (a := hi (B j)) (b := (C j : EReal))
+            (c := (v : EReal)) (Or.inl (EReal.coe_ne_bot _)) (Or.inl (EReal.coe_ne_top _))
+          exact heq'.mp (hv j hj (heq.mpr hh))
+        refine ⟨p69_mem hj' (he ▸ hau) (hur.trans (hrt.trans_le
+          ((EReal.coe_le_coe_iff.mpr (by linarith : t ≤ t + C j)).trans hh.le))),
+          p69_mem hj' ?_ hvj, fun w hw hw' => ((hs w hw).trans_le (he ▸ p69_lo_le hw')).false⟩
+        rw [he]
+        exact ht.trans_le (EReal.coe_le_coe_iff.mpr (by linarith : t ≤ v + C j))
+    have hb' : p69_rect b s u (v + c) = p69_tail b α (t + c) := by
+      ext j
+      exact key (.inl j) (hb j) hc (fun hj => Or.inl ⟨j, hj, rfl⟩)
+    have hd' : p69_rect d s u (v + c') = p69_tail d α (t + c') := by
+      ext j
+      exact key (.inr j) (hd j) hc' (fun hj => Or.inr ⟨j, hj, rfl⟩)
+    rw [← hb', ← hd']
+    exact h s u v (fun w hw => (EReal.coe_lt_coe_iff.mp ((hs w hw).trans hau)).le) (by linarith)
+
+  let p69_img {W : Type} (A B : Clustering W) : Clustering W :=
+    B.sub (fun D => ∃ C ∈ A.clusters, C ⊆ D)
+
+  let p69_up {W : Type} (B : Clustering W) (C : Set W) : Set W :=
+    if h : ∃ D ∈ B.clusters, C ⊆ D then h.choose else ∅
+
+  have p69_up_spec {W : Type} {A B : Clustering W} (h : A ≤ B)
+      {C : Set W} (hC : C ∈ A.clusters) : p69_up B C ∈ B.clusters ∧ C ⊆ p69_up B C := by
+    simpa only [p69_up, dif_pos (h C hC)] using (h C hC).choose_spec
+
+  have p69_img_le {W : Type} (A B : Clustering W) : p69_img A B ≤ B :=
+    fun D hD => ⟨D, hD.1, subset_rfl⟩
+
+  have p69_le_img {W : Type} {A B : Clustering W} (h : A ≤ B) : A ≤ p69_img A B := by
+    intro C hC
+    obtain ⟨D, hD, hCD⟩ := h C hC
+    exact ⟨D, ⟨hD, ⟨C, hC, hCD⟩⟩, hCD⟩
+
+  have p69_img_start {W : Type} {A A' B : Clustering W} (h : A ≤ A') (h' : A' ≤ B) :
+      (p69_img A B).clusters ⊆ (p69_img A' B).clusters := fun D hD => by
+    obtain ⟨C, hC, hCD⟩ := hD.2
+    obtain ⟨C', hC', hCC'⟩ := h C hC
+    obtain ⟨D', hD', hC'D'⟩ := h' C' hC'
+    have he := cluster_eq_of_subsets hD' hD.1 (A.nonempty _ hC) (hCC'.trans hC'D') hCD
+    exact ⟨hD.1, C', hC', he ▸ hC'D'⟩
+
+  have p69_img_target {W : Type} {A B C : Clustering W} (hab : A ≤ B)
+      (hbc : B.clusters ⊆ C.clusters) : (p69_img A B).clusters = (p69_img A C).clusters := by
+    ext D
+    constructor
+    · intro h
+      exact ⟨hbc h.1, h.2⟩
+    · rintro ⟨hD, A', hA', hAD⟩
+      obtain ⟨B', hB', hAB⟩ := hab A' hA'
+      have he := cluster_eq_of_subsets (hbc hB') hD (A.nonempty _ hA') hAB hAD
+      exact ⟨he ▸ hB', A', hA', hAD⟩
+
+  have p69_img_comp {W : Type} {A B C : Clustering W} (hab : A ≤ B) (hbc : B ≤ C) :
+      (p69_img (p69_img A B) C).clusters = (p69_img A C).clusters := by
+    ext D
+    constructor
+    · rintro ⟨hD, B', ⟨_, A', hA', hAB⟩, hBD⟩
+      exact ⟨hD, A', hA', hAB.trans hBD⟩
+    · rintro ⟨hD, A', hA', hAD⟩
+      obtain ⟨B', hB', hAB⟩ := hab A' hA'
+      obtain ⟨D', hD', hBD⟩ := hbc B' hB'
+      have he := cluster_eq_of_subsets hD' hD (A.nonempty _ hA') (hAB.trans hBD) hAD
+      exact ⟨hD, B', ⟨hB', A', hA', hAB⟩, he ▸ hBD⟩
+
+  have p69_img_forward {W : Type} {A B C : Clustering W} (hab : A ≤ B) (hbc : B ≤ C) :
+      p69_up C '' (p69_img A B).clusters = (p69_img A C).clusters := by
+    rw [← p69_img_comp hab hbc]
+    ext D
+    constructor
+    · rintro ⟨B', hB', rfl⟩
+      obtain ⟨hD, hBD⟩ := p69_up_spec hbc hB'.1
+      exact ⟨hD, B', hB', hBD⟩
+    · rintro ⟨hD, B', hB', hBD⟩
+      obtain ⟨hD', hBD'⟩ := p69_up_spec hbc hB'.1
+      exact ⟨B', hB', cluster_eq_of_subsets hD' hD (B.nonempty _ hB'.1) hBD' hBD⟩
+
+  have p69_image_diff {W Z : Type} (f : W → Z) (s t : Set W) :
+      (f '' t \ f '' s).encard ≤ (t \ s).encard := by
+    have hs : f '' t \ f '' s ⊆ f '' (t \ s) := by
+      rintro _ ⟨⟨x, hx, rfl⟩, hn⟩
+      exact ⟨x, ⟨hx, fun hs => hn ⟨x, hs, rfl⟩⟩, rfl⟩
+    exact (Set.encard_mono hs).trans (Set.encard_image_le _ _)
+
+  have p69_drop_mono {W Z : Type} (f : W → Z) {s t : Set W} (hst : s ⊆ t)
+      (ht : t.Finite) : s.encard - (f '' s).encard ≤ t.encard - (f '' t).encard := by
+    have hs := ht.subset hst
+    have him := Set.image_mono (f := f) hst
+    have h := p69_image_diff f s t
+    rw [Set.encard_sdiff hst hs, Set.encard_sdiff him (hs.image f)] at h
+    rw [← hs.cast_ncard_eq, ← ht.cast_ncard_eq, ← (hs.image f).cast_ncard_eq,
+      ← (ht.image f).cast_ncard_eq, ← ENat.coe_sub, ← ENat.coe_sub, ENat.coe_le_coe] at h ⊢
+    have ha : s.ncard ≤ t.ncard := Set.ncard_le_ncard hst ht
+    have hb : (f '' s).ncard ≤ s.ncard := Set.ncard_image_le hs
+    have hc : (f '' t).ncard ≤ t.ncard := Set.ncard_image_le ht
+    omega
+
+  have p69_rect_card {W L : Type} {H : ℝ → Clustering W} {b : L → Set ℝ}
+      (hm : Monotone H) (hf : IsPointwiseFinite H) (hb : IsBarcode H L b)
+      (s : Option ℝ) {u v : ℝ} (hs : ∀ t ∈ s, t ≤ u) (hu : u ≤ v) :
+      (p69_rect b s u v).encard = rk H u v - (s.map (fun t => rk H t v)).getD 0 := by
+    cases s with
+    | none => simpa [p69_rect] using (hb.2 u v hu).symm
+    | some t =>
+      have htu := hs t (by simp)
+      rw [show p69_rect b (some t) u v = {j | u ∈ b j ∧ v ∈ b j} \ {j | t ∈ b j ∧ v ∈ b j} by
+        ext j
+        simp [p69_rect]
+        tauto]
+      have hsub : {j | t ∈ b j ∧ v ∈ b j} ⊆ {j | u ∈ b j ∧ v ∈ b j} :=
+        fun j hj => ⟨(hb.1 j).2.out hj.1 hj.2 ⟨htu, hu⟩, hj.2⟩
+      have hfin : {j | t ∈ b j ∧ v ∈ b j}.Finite :=
+        (barcode_finite_at hf hb t).subset (fun j hj => hj.1)
+      rw [Set.encard_sdiff hsub hfin, ← hb.2 u v hu,
+        ← hb.2 t v (htu.trans hu)]
+      rfl
+
+  have p69_rect_rev_card {W L : Type} {H : ℝ → Clustering W} {b : L → Set ℝ}
+      (hf : IsPointwiseFinite H) (hb : IsBarcode H L b)
+      (s : Option ℝ) {u v : ℝ} (hs : ∀ t ∈ s, t ≤ u) (hu : u ≤ v) :
+      (p69_rect (fun j => Neg.neg ⁻¹' b j) s u v).encard =
+        rk H (-v) (-u) - (s.map (fun t => rk H (-v) (-t))).getD 0 := by
+    cases s with
+    | none => simpa [p69_rect, and_comm] using (hb.2 (-v) (-u) (neg_le_neg hu)).symm
+    | some t =>
+      have htu := hs t (by simp)
+      rw [show p69_rect (fun j => Neg.neg ⁻¹' b j) (some t) u v =
+          {j | -v ∈ b j ∧ -u ∈ b j} \ {j | -v ∈ b j ∧ -t ∈ b j} by
+        ext j
+        simp [p69_rect]
+        tauto]
+      have hsub : {j | -v ∈ b j ∧ -t ∈ b j} ⊆ {j | -v ∈ b j ∧ -u ∈ b j} :=
+        fun j hj => ⟨hj.1, (hb.1 j).2.out hj.1 hj.2 ⟨neg_le_neg hu, neg_le_neg htu⟩⟩
+      have hfin : {j | -v ∈ b j ∧ -t ∈ b j}.Finite :=
+        (barcode_finite_at hf hb (-v)).subset (fun j hj => hj.1)
+      rw [Set.encard_sdiff hsub hfin, ← hb.2 _ _ (neg_le_neg hu), ← hb.2 _ _ (neg_le_neg (htu.trans hu))]
+      rfl
+
+  have p69_epi_rect {W L M : Type} {H K : ℝ → Clustering W} {b : L → Set ℝ}
+      {d : M → Set ℝ} (hH : Monotone H) (hK : Monotone K) (hHf : IsPointwiseFinite H)
+      (hKf : IsPointwiseFinite K) (hb : IsBarcode H L b) (hd : IsBarcode K M d)
+      {s : Option ℝ} {u v w : ℝ} (hs : ∀ t ∈ s, t ≤ u) (huv : u ≤ v) (huw : u ≤ w)
+      (h : ∀ t ≤ u, p69_up (K w) '' (p69_img (H t) (H v)).clusters =
+        (p69_img (K t) (K w)).clusters) :
+      (p69_rect d s u w).encard ≤ (p69_rect b s u v).encard := by
+    rw [p69_rect_card hK hKf hd s hs huw, p69_rect_card hH hHf hb s hs huv]
+    cases s with
+    | none =>
+      simp only [Option.map_none, Option.getD_none, tsub_zero]
+      change (p69_img (K u) (K w)).clusters.encard ≤ (p69_img (H u) (H v)).clusters.encard
+      rw [← h u le_rfl]
+      exact Set.encard_image_le _ _
+    | some t =>
+      have htu := hs t (by simp)
+      let P := (p69_img (H t) (H v)).clusters
+      let Q := (p69_img (H u) (H v)).clusters
+      change (p69_img (K u) (K w)).clusters.encard - (p69_img (K t) (K w)).clusters.encard ≤
+        Q.encard - P.encard
+      have hsub : P ⊆ Q := p69_img_start (hH htu) (hH huv)
+      have hsub' : (p69_img (K t) (K w)).clusters ⊆ (p69_img (K u) (K w)).clusters :=
+        p69_img_start (hK htu) (hK huw)
+      rw [← Set.encard_sdiff hsub ((hHf v).subset (fun _ hj => hj.1)),
+        ← Set.encard_sdiff hsub' ((hKf w).subset (fun _ hj => hj.1)), ← h u le_rfl, ← h t htu]
+      exact p69_image_diff _ _ _
+
+  have p69_mono_rect {W L M : Type} {H K T : ℝ → Clustering W}
+      {b : L → Set ℝ} {d : M → Set ℝ} (hT : Monotone T) (hHf : IsPointwiseFinite H)
+      (hKf : IsPointwiseFinite K) (hTf : IsPointwiseFinite T)
+      (hb : IsBarcode H L b) (hd : IsBarcode K M d)
+      {s : Option ℝ} {u v w : ℝ} (hs : ∀ t ∈ s, t ≤ u) (huv : u ≤ v) (huw : u ≤ w)
+      (hH : H (-v) ≤ T (-u)) (hK : K (-w) ≤ T (-u))
+      (hsub : (p69_img (H (-v)) (T (-u))).clusters ⊆ (p69_img (K (-w)) (T (-u))).clusters)
+      (h₁ : ∀ t ≤ u, (p69_img (H (-v)) (H (-t))).clusters = (p69_img (H (-v)) (T (-t))).clusters)
+      (h₂ : ∀ t ≤ u, (p69_img (K (-w)) (K (-t))).clusters = (p69_img (K (-w)) (T (-t))).clusters) :
+      (p69_rect (fun j => Neg.neg ⁻¹' b j) s u v).encard ≤
+        (p69_rect (fun j => Neg.neg ⁻¹' d j) s u w).encard := by
+    rw [p69_rect_rev_card hHf hb s hs huv, p69_rect_rev_card hKf hd s hs huw]
+    cases s with
+    | none =>
+      simp only [Option.map_none, Option.getD_none, tsub_zero]
+      change (p69_img (H (-v)) (H (-u))).clusters.encard ≤ (p69_img (K (-w)) (K (-u))).clusters.encard
+      rw [h₁ u le_rfl, h₂ u le_rfl]
+      exact Set.encard_mono hsub
+    | some t =>
+      have htu := hs t (by simp)
+      change (p69_img (H (-v)) (H (-u))).clusters.encard -
+        (p69_img (H (-v)) (H (-t))).clusters.encard ≤
+        (p69_img (K (-w)) (K (-u))).clusters.encard - (p69_img (K (-w)) (K (-t))).clusters.encard
+      rw [h₁ u le_rfl, h₁ t htu, h₂ u le_rfl, h₂ t htu,
+        ← p69_img_forward hH (hT (neg_le_neg htu)), ← p69_img_forward hK (hT (neg_le_neg htu))]
+      exact p69_drop_mono _ hsub ((hTf (-u)).subset (fun _ hj => hj.1))
+
+  let p69_order {L : Type} (b : L → Set ℝ) : LinearOrder L :=
+    letI : LinearOrder L := linearOrderOfSTO WellOrderingRel
+    LinearOrder.lift' (fun j : L => (toLex (OrderDual.toDual (hi (b j)), j) : ERealᵒᵈ ×ₗ L))
+      (fun _ _ h => congrArg (fun p : ERealᵒᵈ ×ₗ L => (ofLex p).2) h)
+
+  have p69_order_hi {L : Type} (b : L → Set ℝ) {i j : L}
+      (h : @LT.lt L (p69_order b).toLT i j) : hi (b j) ≤ hi (b i) := by
+    change Prod.Lex _ _ (_, i) (_, j) at h
+    exact (Prod.lex_iff.mp h).elim (fun h => h.le) (fun h => h.1.le)
+
+  let p69_prev {L : Type} [LinearOrder L] (l : L → EReal) (j : L) : Set L :=
+    {i | l i = l j ∧ i < j}
+
+  let p69_pos {L : Type} (b : L → Set ℝ) (j : L) : ℕ :=
+    letI := p69_order b
+    (p69_prev (fun i => lo (b i)) j).ncard
+
+  have p69_tail_finite {L : Type} {b : L → Set ℝ} (hb : ∀ j, (b j).OrdConnected)
+      (hf : ∀ r : ℝ, {j | r ∈ b j}.Finite) {α : EReal} {t : ℝ} (ht : α < (t : EReal)) :
+      (p69_tail b α t).Finite :=
+    (hf t).subset (fun j hj => p69_mem (hb j) (hj.1 ▸ ht) hj.2)
+
+  have p69_rank_lt {L : Type} {b : L → Set ℝ} (hb : ∀ j, (b j).OrdConnected)
+      (hf : ∀ r : ℝ, {j | r ∈ b j}.Finite) {α : EReal} {t : ℝ} (ht : α < (t : EReal))
+      {j : L} (hj : j ∈ p69_tail b α t) : p69_pos b j < (p69_tail b α t).ncard := by
+    letI := p69_order b
+    have hsub : p69_prev (fun i => lo (b i)) j ⊆ p69_tail b α t :=
+      fun i hi => ⟨hi.1.trans hj.1, hj.2.trans_le (p69_order_hi b hi.2)⟩
+    exact Set.ncard_lt_ncard (ssubset_of_subset_of_ne hsub (fun h =>
+      (lt_irrefl j) ((show j ∈ p69_prev (fun i => lo (b i)) j from h.symm ▸ hj).2)))
+      (p69_tail_finite hb hf ht)
+
+  have p69_rank_unique {L : Type} {b : L → Set ℝ} (hb : ∀ j, (b j).OrdConnected)
+      (hf : ∀ r : ℝ, {j | r ∈ b j}.Finite) {i j : L} (hl : lo (b i) = lo (b j))
+      (hii : lo (b i) < hi (b i)) (hj : lo (b j) < hi (b j))
+      (hpos : p69_pos b i = p69_pos b j) : i = j := by
+    letI := p69_order b
+    have key (x y : L) (hl : lo (b x) = lo (b y)) (hxy : x < y)
+        (hy : lo (b y) < hi (b y)) : p69_pos b x < p69_pos b y := by
+      obtain ⟨t, ha, ht⟩ := EReal.exists_between_coe_real hy
+      have hsub : p69_prev (fun i => lo (b i)) y ⊆ p69_tail b (lo (b y)) t :=
+        fun k hk => ⟨hk.1, ht.trans_le (p69_order_hi b hk.2)⟩
+      have hs : p69_prev (fun i => lo (b i)) x ⊆ p69_prev (fun i => lo (b i)) y :=
+        fun _ hk => ⟨hk.1.trans hl, hk.2.trans hxy⟩
+      exact Set.ncard_lt_ncard (ssubset_of_subset_of_ne hs (fun he =>
+        (lt_irrefl x) ((show x ∈ p69_prev (fun i => lo (b i)) x from he.symm ▸ ⟨hl, hxy⟩).2)))
+        ((p69_tail_finite hb hf ha).subset hsub)
+    rcases lt_trichotomy i j with h | h | h
+    · exact (hpos.not_lt (key i j hl h hj)).elim
+    · exact h
+    · exact (hpos.symm.not_lt (key j i hl.symm h hii)).elim
+
+  have p69_rank_find {L : Type} {b : L → Set ℝ} (hb : ∀ j, (b j).OrdConnected)
+      (hf : ∀ r : ℝ, {j | r ∈ b j}.Finite) {α : EReal} {t : ℝ} (ht : α < (t : EReal))
+      {n : ℕ} (hn : n < (p69_tail b α t).ncard) :
+      ∃ j ∈ p69_tail b α t, p69_pos b j = n := by
+    letI := p69_order b
+    let S := p69_tail b α t
+    have hS : S.Finite := p69_tail_finite hb hf ht
+    let F := hS.toFinset
+    have hc : F.card = S.ncard := (Set.ncard_eq_toFinset_card S hS).symm
+    let i : Fin F.card := ⟨n, hc ▸ hn⟩
+    let e := F.orderIsoOfFin rfl
+    let f : Fin F.card → L := fun k => (e k).val
+    have hfm (k : Fin F.card) : f k ∈ S := hS.mem_toFinset.mp (e k).2
+    let j := f i
+    refine ⟨j, hfm i, ?_⟩
+    have hpre : p69_prev (fun k => lo (b k)) j = f '' Set.Iio i := by
+      ext k
+      constructor
+      · intro hk
+        have hks : k ∈ S := ⟨hk.1.trans (hfm i).1, (hfm i).2.trans_le (p69_order_hi b hk.2)⟩
+        let k' : F := ⟨k, hS.mem_toFinset.mpr hks⟩
+        have hh : f (e.symm k') = k := congrArg Subtype.val (e.apply_symm_apply k')
+        refine ⟨e.symm k', ?_, hh⟩
+        apply e.strictMono.lt_iff_lt.mp
+        change f (e.symm k') < j
+        rw [hh]
+        exact hk.2
+      · rintro ⟨k', hk', rfl⟩
+        exact ⟨(hfm k').1.trans (hfm i).1.symm, e.strictMono hk'⟩
+    change (p69_prev (fun k => lo (b k)) j).ncard = n
+    have hfi : Function.Injective f := Subtype.val_injective.comp e.injective
+    rw [hpre, Set.ncard_image_of_injective (Set.Iio i) hfi,
+      ← Finset.coe_Iio, Set.ncard_coe_finset, Fin.card_Iio]
+
+  have p69_induce {L M : Type} (b : L → Set ℝ) (d : M → Set ℝ)
+      (hb : ∀ j, (b j).OrdConnected) (hd : ∀ j, (d j).OrdConnected)
+      (hf : ∀ r : ℝ, {j | r ∈ b j}.Finite) (hg : ∀ r : ℝ, {j | r ∈ d j}.Finite)
+      {δ : ℝ} (hδ : 0 ≤ δ)
+      (h₁ : ∀ (α : EReal) (t : ℝ), α < (t : EReal) →
+        (p69_tail d α t).encard ≤ (p69_tail b α t).encard)
+      (h₂ : ∀ (α : EReal) (t : ℝ), α < (t : EReal) →
+        (p69_tail b α (t + δ)).encard ≤ (p69_tail d α t).encard) :
+      ∃ f : {j // lo (d j) < hi (d j)} ↪ L,
+        (∀ j, lo (b (f j)) = lo (d j) ∧ hi (d j) ≤ hi (b (f j)) ∧
+          hi (b (f j)) ≤ hi (d j) + (δ : EReal)) ∧
+        ∀ i, lo (b i) + (δ : EReal) < hi (b i) → i ∈ Set.range f := by
+    let P := {j // lo (d j) < hi (d j)}
+    have hnat₁ (α : EReal) (t : ℝ) (ht : α < (t : EReal)) :
+        (p69_tail d α t).ncard ≤ (p69_tail b α t).ncard := by
+      have h := h₁ α t ht
+      rwa [← (p69_tail_finite hd hg ht).cast_ncard_eq, ← (p69_tail_finite hb hf ht).cast_ncard_eq,
+        ENat.coe_le_coe] at h
+    have hnat₂ (α : EReal) (t : ℝ) (ht : α < (t : EReal)) :
+        (p69_tail b α (t + δ)).ncard ≤ (p69_tail d α t).ncard := by
+      have h := h₂ α t ht
+      have ht' := ht.trans_le (EReal.coe_le_coe_iff.mpr (by linarith : t ≤ t + δ))
+      rwa [← (p69_tail_finite hb hf ht').cast_ncard_eq, ← (p69_tail_finite hd hg ht).cast_ncard_eq,
+        ENat.coe_le_coe] at h
+    have hex (j : P) : ∃ i, lo (b i) = lo (d j) ∧ lo (b i) < hi (b i) ∧
+        p69_pos b i = p69_pos d j := by
+      obtain ⟨t, ha, ht⟩ := EReal.exists_between_coe_real j.2
+      obtain ⟨i, hi, he⟩ := p69_rank_find hb hf ha
+        ((p69_rank_lt hd hg ha ⟨rfl, ht⟩).trans_le (hnat₁ _ _ ha))
+      exact ⟨i, hi.1, (hi.1 ▸ ha).trans hi.2, he⟩
+    choose f hf' using hex
+    have hinj : Function.Injective f := by
+      intro i j hij
+      apply Subtype.ext
+      exact p69_rank_unique hd hg ((hf' i).1.symm.trans (hij ▸ (hf' j).1)) i.2 j.2
+        ((hf' i).2.2.symm.trans (hij ▸ (hf' j).2.2))
+    refine ⟨⟨f, hinj⟩, ?_, ?_⟩
+    · intro j
+      change lo (b (f j)) = lo (d j) ∧ hi (d j) ≤ hi (b (f j)) ∧ _
+      refine ⟨(hf' j).1, ?_, ?_⟩
+      · by_contra! hn
+        obtain ⟨t, ht₁, ht₂⟩ := EReal.exists_between_coe_real hn
+        have ha : lo (d j) < (t : EReal) := ((hf' j).1 ▸ (hf' j).2.1).trans ht₁
+        obtain ⟨i, hi, he⟩ := p69_rank_find hb hf ha
+          ((p69_rank_lt hd hg ha ⟨rfl, ht₂⟩).trans_le (hnat₁ _ _ ha))
+        have hi' : i = f j := p69_rank_unique hb hf (hi.1.trans (hf' j).1.symm)
+          ((hi.1 ▸ ha).trans hi.2) (hf' j).2.1 (he.trans (hf' j).2.2.symm)
+        exact ht₁.not_ge (hi' ▸ hi.2.le)
+      · by_contra! hn
+        have he := EReal.lt_sub_iff_add_lt (a := hi (b (f j))) (b := (δ : EReal))
+          (c := hi (d j)) (Or.inl (EReal.coe_ne_bot _)) (Or.inl (EReal.coe_ne_top _))
+        obtain ⟨t, ht₁, ht₂⟩ := EReal.exists_between_coe_real (he.mpr hn)
+        have ha := j.2.trans ht₁
+        have ht' := ha.trans_le (EReal.coe_le_coe_iff.mpr (by linarith : t ≤ t + δ))
+        have hd' : ((t + δ : ℝ) : EReal) < hi (b (f j)) := by
+          rw [EReal.coe_add]
+          exact (EReal.lt_sub_iff_add_lt (.inl (EReal.coe_ne_bot _)) (.inl (EReal.coe_ne_top _))).mp ht₂
+        obtain ⟨k, hk, he'⟩ := p69_rank_find hd hg ha
+          ((p69_rank_lt hb hf ht' ⟨(hf' j).1, hd'⟩).trans_le (hnat₂ _ _ ha))
+        have hk' : k = j.val := p69_rank_unique hd hg hk.1 ((hk.1 ▸ ha).trans hk.2) j.2
+          (he'.trans (hf' j).2.2)
+        exact ht₁.not_ge (hk' ▸ hk.2.le)
+    · intro i hlong
+      have he := EReal.lt_sub_iff_add_lt (a := hi (b i)) (b := (δ : EReal))
+        (c := lo (b i)) (Or.inl (EReal.coe_ne_bot _)) (Or.inl (EReal.coe_ne_top _))
+      obtain ⟨t, ha, ht⟩ := EReal.exists_between_coe_real (he.mpr hlong)
+      have ht' := ha.trans_le (EReal.coe_le_coe_iff.mpr (by linarith : t ≤ t + δ))
+      have ht'' : ((t + δ : ℝ) : EReal) < hi (b i) := by
+        rw [EReal.coe_add]
+        exact (EReal.lt_sub_iff_add_lt (.inl (EReal.coe_ne_bot _)) (.inl (EReal.coe_ne_top _))).mp ht
+      obtain ⟨j, hj, he'⟩ := p69_rank_find hd hg ha
+        ((p69_rank_lt hb hf ht' ⟨rfl, ht''⟩).trans_le (hnat₂ _ _ ha))
+      let j' : P := ⟨j, (hj.1 ▸ ha).trans hj.2⟩
+      refine ⟨j', p69_rank_unique hb hf ((hf' j').1.trans hj.1) (hf' j').2.1
+        (ht'.trans ht'') ((hf' j').2.2.trans he')⟩
+
+  have p69_comap_mono {W Z : Type} (p : W → Z) : Monotone (Clustering.comap p) := by
+    rintro A B h C ⟨C', hC', rfl, hne⟩
+    obtain ⟨D, hD, hCD⟩ := h C' hC'
+    exact ⟨p ⁻¹' D, ⟨D, hD, rfl, hne.mono (Set.preimage_mono hCD)⟩, Set.preimage_mono hCD⟩
+
+  have p69_comap_rank {W Z : Type} {p : W → Z} (hp : Function.Surjective p)
+      (A B : Clustering Z) : (p69_img A B).clusters.encard = (p69_img (A.comap p) (B.comap p)).clusters.encard := by
+    let f : Set Z → Set W := fun C => p ⁻¹' C
+    have hi : Function.Injective f := Set.preimage_injective.mpr hp
+    have hne {C : Set Z} (hc : C.Nonempty) : (f C).Nonempty := by
+      obtain ⟨z, hz⟩ := hc
+      obtain ⟨w, rfl⟩ := hp z
+      exact ⟨w, hz⟩
+    have he : f '' (p69_img A B).clusters = (p69_img (A.comap p) (B.comap p)).clusters := by
+      ext D
+      constructor
+      · rintro ⟨C, ⟨hC, C', hC', hsub⟩, rfl⟩
+        exact ⟨⟨C, hC, rfl, hne (B.nonempty _ hC)⟩,
+          f C', ⟨C', hC', rfl, hne (A.nonempty _ hC')⟩, Set.preimage_mono hsub⟩
+      · rintro ⟨⟨C, hC, rfl, _⟩, _, ⟨C', hC', rfl, _⟩, hsub⟩
+        exact ⟨C, ⟨hC, C', hC', hp.preimage_subset_preimage_iff.mp hsub⟩, rfl⟩
+    rw [← he, hi.encard_image]
+
+  have p69_comap_finite {W Z : Type} {p : W → Z} {H : ℝ → Clustering Z}
+      (hf : IsPointwiseFinite H) : IsPointwiseFinite (fun r => (H r).comap p) :=
+    fun r => ((hf r).image (fun C => p ⁻¹' C)).subset (fun _ ⟨C, hC, he, _⟩ => ⟨C, hC, he.symm⟩)
+
+  have p69_comap_barcode {W Z L : Type} {p : W → Z} (hp : Function.Surjective p)
+      {H : ℝ → Clustering Z} {b : L → Set ℝ} (hb : IsBarcode H L b) :
+      IsBarcode (fun r => (H r).comap p) L b :=
+    ⟨hb.1, fun r r' h => (p69_comap_rank hp (H r) (H r')).symm.trans (hb.2 r r' h)⟩
+
+  let p69_translate (ε : ℝ) : EReal ≃o EReal := {
+    toFun x := x + (ε : EReal)
+    invFun x := x - (ε : EReal)
+    left_inv _ := EReal.add_sub_cancel_right
+    right_inv _ := EReal.sub_add_cancel
+    map_rel_iff' := (EReal.addLECancellable_coe ε).add_le_add_iff_right }
+
+  have p69_shift_image (ε : ℝ) (I : Set ℝ) :
+      p69_translate ε '' ((fun r : ℝ => (r : EReal)) '' ((fun r : ℝ => r + ε) ⁻¹' I)) =
+        (fun r : ℝ => (r : EReal)) '' I := by
+    ext z
+    constructor
+    · rintro ⟨_, ⟨r, hr, rfl⟩, rfl⟩
+      exact ⟨r + ε, hr, EReal.coe_add _ _⟩
+    · rintro ⟨r, hr, rfl⟩
+      have he : r - ε + ε = r := sub_add_cancel _ _
+      refine ⟨((r - ε : ℝ) : EReal), ⟨r - ε, ?_, rfl⟩, ?_⟩
+      · simpa only [Set.mem_preimage, he] using hr
+      · change ((r - ε : ℝ) : EReal) + (ε : EReal) = (r : EReal)
+        rw [← EReal.coe_add, he]
+
+  have p69_shift_end (ε : ℝ) (I : Set ℝ) :
+      lo I = lo ((fun r : ℝ => r + ε) ⁻¹' I) + (ε : EReal) ∧
+      hi I = hi ((fun r : ℝ => r + ε) ⁻¹' I) + (ε : EReal) := by
+    constructor
+    · symm
+      change p69_translate ε (sInf _) = sInf _
+      rw [OrderIso.map_sInf, ← sInf_image, p69_shift_image]
+    · symm
+      change p69_translate ε (sSup _) = sSup _
+      rw [OrderIso.map_sSup, ← sSup_image, p69_shift_image]
+
+  have p69_shift_barcode {W L : Type} {H : ℝ → Clustering W} {b : L → Set ℝ}
+      (hb : IsBarcode H L b) (ε : ℝ) : IsBarcode (fun r => H (r + ε)) L
+        (fun j => (fun r : ℝ => r + ε) ⁻¹' b j) := by
+    constructor
+    · intro j
+      obtain ⟨r, hr⟩ := (hb.1 j).1
+      exact ⟨⟨r - ε, by simpa using hr⟩, (hb.1 j).2.preimage_mono (fun _ _ h => add_le_add_left h ε)⟩
+    · intro r r' h
+      exact hb.2 _ _ (add_le_add_left h ε)
+
+  have p69_rev_conn {I : Set ℝ} (h : I.OrdConnected) : (Neg.neg ⁻¹' I).OrdConnected := by
+    constructor
+    intro x hx y hy z hz
+    exact h.out hy hx ⟨neg_le_neg hz.2, neg_le_neg hz.1⟩
+
+  let p69_neg_iso : EReal ≃o ERealᵒᵈ := {
+    toFun x := OrderDual.toDual (-x)
+    invFun x := -OrderDual.ofDual x
+    left_inv := neg_neg
+    right_inv _ := neg_neg _
+    map_rel_iff' := EReal.neg_le_neg_iff }
+
+  have p69_rev_image (I : Set ℝ) :
+      p69_neg_iso '' ((fun r : ℝ => (r : EReal)) '' I) =
+        (fun r : ℝ => OrderDual.toDual (r : EReal)) '' (Neg.neg ⁻¹' I) := by
+    ext z
+    constructor
+    · rintro ⟨_, ⟨r, hr, rfl⟩, rfl⟩
+      exact ⟨-r, by simpa using hr, EReal.coe_neg _⟩
+    · rintro ⟨r, hr, rfl⟩
+      exact ⟨((-r : ℝ) : EReal), ⟨-r, hr, rfl⟩, by simp [p69_neg_iso]⟩
+
+  have p69_rev_end (I : Set ℝ) :
+      lo (Neg.neg ⁻¹' I) = -hi I ∧ hi (Neg.neg ⁻¹' I) = -lo I := by
+    constructor
+    · symm
+      change p69_neg_iso (sSup _) = (sSup _ : ERealᵒᵈ)
+      rw [OrderIso.map_sSup, ← sSup_image, p69_rev_image]
+      rfl
+    · symm
+      change p69_neg_iso (sInf _) = (sInf _ : ERealᵒᵈ)
+      rw [OrderIso.map_sInf, ← sInf_image, p69_rev_image]
+      rfl
+
+  have p69_short {I : Set ℝ} (hI : I.Nonempty) {δ : ℝ}
+      (h : hi I ≤ lo I + (δ : EReal)) : intervalLength I ≤ ENNReal.ofReal δ := by
+    have hs (x y : ℝ) (hx : x ∈ I) (hy : y ∈ I) : y ≤ x + δ := by
+      rw [← EReal.coe_le_coe_iff, EReal.coe_add]
+      exact (p69_le_hi hy).trans (h.trans (add_le_add_left (p69_lo_le hx) _))
+    obtain ⟨r, hr⟩ := hI
+    have hu : BddAbove I := ⟨r + δ, fun y hy => hs r y hr hy⟩
+    have hl : BddBelow I := ⟨r - δ, fun x hx => sub_le_iff_le_add.mpr (hs x r hx hr)⟩
+    have hn : I.Nonempty := ⟨r, hr⟩
+    simp only [intervalLength, if_pos hn, if_pos (And.intro hu hl)]
+    apply ENNReal.ofReal_le_ofReal
+    have hb : sSup I - δ ≤ sInf I := le_csInf hn
+      (fun x hx => sub_le_iff_le_add.mpr (csSup_le hn (fun y hy => hs x y hx hy)))
+    linarith
+
+  have p69_ediff {x y : EReal} {ε : ℝ}
+      (h₁ : x ≤ y + (ε : EReal)) (h₂ : y ≤ x + (ε : EReal)) :
+      ediffE x y ≤ ENNReal.ofReal ε := by
+    apply sup_le
+    · have h := EReal.toENNReal_le_toENNReal (EReal.sub_le_of_le_add' h₁)
+      simpa using h
+    · have h := EReal.toENNReal_le_toENNReal (EReal.sub_le_of_le_add' h₂)
+      simpa using h
+
+  have p69_neg_add (x : EReal) (δ : ℝ) :
+      -(x + (δ : EReal)) = -x + ((-δ : ℝ) : EReal) := by
+    rw [EReal.coe_neg, EReal.neg_add (.inr (EReal.coe_ne_top _)) (.inr (EReal.coe_ne_bot _)), sub_eq_add_neg]
+
+  have p69_reverse_bound {x y : EReal} {δ : ℝ}
+      (h : -x ≤ -y + (δ : EReal)) : y ≤ x + (δ : EReal) := by
+    have h' := EReal.neg_le_neg_iff.mpr h
+    rw [p69_neg_add, neg_neg] at h'
+    have h'' := add_le_add_left h' (δ : EReal)
+    simpa only [add_assoc, ← EReal.coe_add, neg_add_cancel, EReal.coe_zero, add_zero, neg_neg] using h''
+
+  have p69_direct {W L M : Type} {H T : ℝ → Clustering W}
+      (hH : Monotone H) (hT : Monotone T) (hHf : IsPointwiseFinite H) (hTf : IsPointwiseFinite T)
+      {b : L → Set ℝ} {d : M → Set ℝ} (hb : IsBarcode H L b) (hd : IsBarcode T M d)
+      {ε : ℝ} (hε : 0 ≤ ε) (hHT : ∀ r, H r ≤ T r) (hTH : ∀ r, T r ≤ H (r + 2 * ε))
+      (d' : M → Set ℝ) (he : ∀ j, lo (d' j) = lo (d j) + (ε : EReal) ∧
+        hi (d' j) = hi (d j) + (ε : EReal)) (hd' : ∀ j, (d' j).Nonempty) : IsMatching b d' ε := by
+    let δ := 2 * ε
+    have hδ : 0 ≤ δ := by dsimp [δ]; positivity
+    let K (r : ℝ) := p69_img (H r) (T r)
+    have hHK (r : ℝ) : H r ≤ K r := p69_le_img (hHT r)
+    have hKT (r : ℝ) : (K r).clusters ⊆ (T r).clusters := fun _ hC => hC.1
+    have hKH (r : ℝ) : K r ≤ H (r + δ) := (p69_img_le (H r) (T r)).trans (hTH r)
+    have hTK (r : ℝ) : T r ≤ K (r + δ) := (hTH r).trans (hHK _)
+    have hK : Monotone K := by
+      intro s t h C hC
+      obtain ⟨D, hD, hCD⟩ := hT h _ hC.1
+      obtain ⟨A, hA, hAC⟩ := hC.2
+      obtain ⟨B, hB, hAB⟩ := hH h _ hA
+      obtain ⟨D', hD', hBD'⟩ := hHT t _ hB
+      have heq := cluster_eq_of_subsets hD' hD ((H s).nonempty _ hA) (hAB.trans hBD') (hAC.trans hCD)
+      exact ⟨D, ⟨hD, B, hB, heq ▸ hBD'⟩, hCD⟩
+    have hKf : IsPointwiseFinite K := fun r => (hTf r).subset (hKT r)
+    obtain ⟨N, a, ha⟩ := theorem67_exists K hK hKf
+    let A (j : N) := Neg.neg ⁻¹' a j
+    let D (j : M) := Neg.neg ⁻¹' d j
+    have hA (j : N) : (A j).OrdConnected := p69_rev_conn (ha.1 j).2
+    have hD (j : M) : (D j).OrdConnected := p69_rev_conn (hd.1 j).2
+    have hAf (r : ℝ) : {j | r ∈ A j}.Finite := barcode_finite_at hKf ha (-r)
+    have hDf (r : ℝ) : {j | r ∈ D j}.Finite := barcode_finite_at hTf hd (-r)
+    have hba : ∀ (α : EReal) (t : ℝ), α < (t : EReal) → (p69_tail a α t).encard ≤ (p69_tail b α t).encard := by
+      intro α t hα
+      have h := p69_extract a b (fun j => (ha.1 j).2) (fun j => (hb.1 j).2)
+        (barcode_finite_at hKf ha) (barcode_finite_at hHf hb) (c := 0) (c' := 0) le_rfl le_rfl ?_ hα
+      · simpa using h
+      intro s u v hs huv
+      simp only [add_zero]
+      apply p69_epi_rect hH hK hHf hKf hb ha hs huv huv
+      intro w hw
+      have hwv := hw.trans huv
+      rw [p69_img_forward (hH hwv) (hHK v)]
+      exact (p69_img_target ((hH hwv).trans (hHK v)) (hKT v)).trans
+        ((p69_img_comp (hHT w) (hT hwv)).symm.trans (p69_img_target (hK hwv) (hKT v)).symm)
+    have hab : ∀ (α : EReal) (t : ℝ), α < (t : EReal) → (p69_tail b α (t + δ)).encard ≤ (p69_tail a α t).encard := by
+      intro α t hα
+      have h := p69_extract b a (fun j => (hb.1 j).2) (fun j => (ha.1 j).2)
+        (barcode_finite_at hHf hb) (barcode_finite_at hKf ha) (c := δ) (c' := 0) hδ le_rfl ?_ hα
+      · simpa using h
+      intro s u v hs huv
+      simp only [add_zero]
+      have huv' : u ≤ v + δ := by linarith
+      apply p69_epi_rect hK hH hKf hHf ha hb hs huv huv'
+      intro w hw
+      have hwv := hw.trans huv
+      rw [p69_img_forward (hK hwv) (hKH v)]
+      exact p69_img_comp (hHT w) ((hT hwv).trans (hTH v))
+    have hDA : ∀ (α : EReal) (t : ℝ), α < (t : EReal) → (p69_tail A α t).encard ≤ (p69_tail D α t).encard := by
+      intro α t hα
+      have h := p69_extract A D hA hD hAf hDf (c := 0) (c' := 0) le_rfl le_rfl ?_ hα
+      · simpa using h
+      intro s u v hs huv
+      simp only [add_zero]
+      have hvu := neg_le_neg huv
+      apply p69_mono_rect hT hKf hTf hTf ha hd hs huv huv
+        ((hK hvu).trans (p69_img_le (H (-u)) (T (-u)))) (hT hvu)
+      · rintro C ⟨hC, B, hB, hBC⟩
+        exact ⟨hC, B, hKT _ hB, hBC⟩
+      · intro w hw
+        exact p69_img_target (hK (neg_le_neg (hw.trans huv))) (hKT _)
+      · intro w hw
+        rfl
+    have hAD : ∀ (α : EReal) (t : ℝ), α < (t : EReal) → (p69_tail D α (t + δ)).encard ≤ (p69_tail A α t).encard := by
+      intro α t hα
+      have h := p69_extract D A hD hA hDf hAf (c := δ) (c' := 0) hδ le_rfl ?_ hα
+      · simpa using h
+      intro s u v hs huv
+      simp only [add_zero]
+      have huv' : u ≤ v + δ := by linarith
+      have hstart : T (-(v + δ)) ≤ K (-v) := by simpa only [show -(v + δ) + δ = -v by ring] using hTK (-(v + δ))
+      have hEnd := (hK (neg_le_neg huv)).trans (p69_img_le (H (-u)) (T (-u)))
+      apply p69_mono_rect hT hTf hKf hTf hd ha hs huv' huv (hT (neg_le_neg huv')) hEnd
+      · exact p69_img_start hstart hEnd
+      · intro w hw
+        rfl
+      · intro w hw
+        exact p69_img_target (hK (neg_le_neg (hw.trans huv))) (hKT _)
+    obtain ⟨f, hf, hfb⟩ := p69_induce b a (fun j => (hb.1 j).2) (fun j => (ha.1 j).2)
+      (barcode_finite_at hHf hb) (barcode_finite_at hKf ha) hδ hba hab
+    obtain ⟨g₀, hg₀, hgD⟩ := p69_induce D A hD hA hDf hAf hδ hDA hAD
+    let P := {j // lo (a j) < hi (a j)}
+    let Q := {j // lo (A j) < hi (A j)}
+    have hPQ (j : N) : lo (a j) < hi (a j) ↔ lo (A j) < hi (A j) := by
+      rw [(p69_rev_end (a j)).1, (p69_rev_end (a j)).2, EReal.neg_lt_neg_iff]
+    let e : P ≃ Q := Equiv.subtypeEquivRight hPQ
+    let g : P ↪ M := e.toEmbedding.trans g₀
+    have hg (j : P) : hi (d (g j)) = hi (a j) ∧ lo (d (g j)) ≤ lo (a j) ∧
+        lo (a j) ≤ lo (d (g j)) + (δ : EReal) := by
+      have hx := hg₀ (e j)
+      change lo (Neg.neg ⁻¹' d (g j)) = lo (Neg.neg ⁻¹' a j.val) ∧
+        hi (Neg.neg ⁻¹' a j.val) ≤ hi (Neg.neg ⁻¹' d (g j)) ∧
+        hi (Neg.neg ⁻¹' d (g j)) ≤ hi (Neg.neg ⁻¹' a j.val) + (δ : EReal) at hx
+      simp only [(p69_rev_end (d (g j))).1, (p69_rev_end (d (g j))).2,
+        (p69_rev_end (a j)).1, (p69_rev_end (a j)).2] at hx
+      exact ⟨neg_injective hx.1, EReal.neg_le_neg_iff.mp hx.2.1, p69_reverse_bound hx.2.2⟩
+    have heq : (δ : EReal) = (ε : EReal) + (ε : EReal) := by
+      rw [← EReal.coe_add]
+      exact congrArg (fun x : ℝ => (x : EReal)) (by dsimp [δ]; ring)
+    let f' := Equiv.ofInjective f f.injective
+    let g' := Equiv.ofInjective g g.injective
+    refine ⟨Set.range f, Set.range g, f'.symm.trans g', ?_, ?_, ?_⟩
+    · intro j hj
+      exact p69_short (hb.1 j).1 (le_of_not_gt (fun h => hj (hfb j h)))
+    · intro j hj
+      refine p69_short (hd' j) (le_of_not_gt fun h => hj ?_)
+      rw [(he j).1, (he j).2, add_assoc, add_comm (ε : EReal) (δ : EReal), ← add_assoc] at h
+      have hl : lo (d j) + (δ : EReal) < hi (d j) := by
+        by_contra! hn
+        exact h.not_ge (add_le_add_left hn _)
+      have hr : lo (D j) + (δ : EReal) < hi (D j) := by
+        rw [(p69_rev_end (d j)).1, (p69_rev_end (d j)).2]
+        by_contra! hn
+        exact hl.not_ge (p69_reverse_bound hn)
+      obtain ⟨k, hk⟩ := hgD j hr
+      exact ⟨e.symm k, by change g₀ (e (e.symm k)) = j; rwa [e.apply_symm_apply]⟩
+    · intro i
+      let j := f'.symm i
+      have hj : f j = i.val := congrArg Subtype.val (f'.apply_symm_apply i)
+      change ediffE (lo (b i.val)) (lo (d' (g j))) ≤ _ ∧
+        ediffE (hi (b i.val)) (hi (d' (g j))) ≤ _
+      rw [← hj, (he (g j)).1, (he (g j)).2]
+      obtain ⟨hfb₁, hfb₂, hfb₃⟩ := hf j
+      obtain ⟨hgb₁, hgb₂, hgb₃⟩ := hg j
+      constructor
+      · apply p69_ediff
+        · rw [hfb₁, add_assoc, ← heq]
+          exact hgb₃
+        · rw [hfb₁]
+          exact add_le_add_left hgb₂ _
+      · apply p69_ediff
+        · rw [hgb₁, add_assoc, ← heq]
+          exact hfb₃
+        · rw [hgb₁]
+          exact add_le_add_left hfb₂ _
+
+  let p : R → X := fun x => x.val.1
+  let q : R → Y := fun x => x.val.2
+  have hp : Function.Surjective p := fun x => by
+    obtain ⟨y, hy⟩ := hR.1 x
+    exact ⟨⟨(x, y), hy⟩, rfl⟩
+  have hq : Function.Surjective q := fun y => by
+    obtain ⟨x, hx⟩ := hR.2 y
+    exact ⟨⟨(x, y), hx⟩, rfl⟩
+  let Hc (r : ℝ) := (H r).comap p
+  let Ec (r : ℝ) := (E r).comap q
+  let T (r : ℝ) := Ec (r + ε)
+  have hHm : Monotone Hc := (p69_comap_mono p).comp hH
+  have hEm : Monotone T := fun _ _ h => (p69_comap_mono q) (hE (add_le_add_left h ε))
+  have hFc : IsPointwiseFinite Hc := p69_comap_finite hHf
+  have hGc : IsPointwiseFinite T := fun r => p69_comap_finite (p := q) hEf (r + ε)
+  have hbc : IsBarcode Hc J b := p69_comap_barcode hp hb
+  have hdc := p69_shift_barcode (p69_comap_barcode hq hb') ε
+  have hHT (r : ℝ) : Hc r ≤ T r := (hI r).1
+  have hTH (r : ℝ) : T r ≤ Hc (r + 2 * ε) := by
+    rw [show r + 2 * ε = (r + ε) + ε by ring]
+    exact (hI (r + ε)).2
+  exact p69_direct hHm hEm hFc hGc hbc hdc hε hHT hTH b'
+    (fun j => p69_shift_end ε (b' j)) (fun j => (hb'.1 j).1)
 
 /-- Proposition 69, second part. `d_B(B(H), B(E)) ≤ d_CI(H, E)`. -/
 theorem proposition69_dist (H : ℝ → Clustering X) (E : ℝ → Clustering Y) (hH : Monotone H)
@@ -528,17 +1280,628 @@ theorem proposition69_dist (H : ℝ → Clustering X) (E : ℝ → Clustering Y)
   exact iInf_le_of_le ε (iInf_le_of_le hε (iInf_le _
     ⟨J, J', b, b', hb, hb', proposition69 H E hH hE hHf hEf R hR ε hε hI' b b' hb hb'⟩))
 
+private theorem algBar_injective {p q : ℝ × WithTop ℝ} (hp : (barOf p).Nonempty)
+    (hq : (barOf q).Nonempty) (h : barOf p = barOf q) : p = q := by
+  have low {t : ℝ × WithTop ℝ} (ht : (barOf t).Nonempty) : t.1 ∈ barOf t := by
+    obtain ⟨r, hr, hr'⟩ := ht
+    exact ⟨le_rfl, lt_of_le_of_lt (WithTop.coe_le_coe.mpr hr) hr'⟩
+  have h₁ : p.1 = q.1 := le_antisymm ((h.symm ▸ low hq : q.1 ∈ barOf p)).1
+    ((h ▸ low hp : p.1 ∈ barOf q)).1
+  have up {a b : ℝ × WithTop ℝ} (ha : (barOf a).Nonempty)
+      (he : barOf a = barOf b) : a.2 ≤ b.2 := by
+    by_contra! hba
+    cases hb : b.2 with
+    | top => simp [hb] at hba
+    | coe b' =>
+      have hb' : b' ∈ barOf a := by
+        refine ⟨?_, hb ▸ hba⟩
+        have hbmin := (he ▸ low ha : a.1 ∈ barOf b).2
+        rw [hb] at hbmin
+        exact (WithTop.coe_lt_coe.mp hbmin).le
+      have hbad := (he ▸ hb' : b' ∈ barOf b).2
+      rw [hb] at hbad
+      exact lt_irrefl _ hbad
+  exact Prod.ext h₁ (le_antisymm (up hp h) (up hq h.symm))
+
+private theorem algMultiset_eq {m n : Multiset (ℝ × WithTop ℝ)}
+    (hm : ∀ i, (barOf (m.toList.get i)).Nonempty)
+    (hn : ∀ i, (barOf (n.toList.get i)).Nonempty)
+    (e : Fin m.toList.length ≃ Fin n.toList.length)
+    (he : ∀ i, barOf (n.toList.get (e i)) = barOf (m.toList.get i)) : m = n := by
+  have h : ∀ i, n.toList.get (e i) = m.toList.get i :=
+    fun i => algBar_injective (hn (e i)) (hm i) (he i)
+  calc
+    m = Finset.univ.val.map m.toList.get := by rw [Fin.univ_val_map, List.ofFn_get, Multiset.coe_toList]
+    _ = Finset.univ.val.map (n.toList.get ∘ e) :=
+      congrArg (fun f => Finset.univ.val.map f) (funext fun i => (h i).symm)
+    _ = (Finset.univ.val.map e).map n.toList.get := by rw [Multiset.map_map]
+    _ = n := by rw [Multiset.map_univ_val_equiv, Fin.univ_val_map, List.ofFn_get, Multiset.coe_toList]
+
+private theorem alg_barcode [Fintype X] (F : FilteredGraph X) (l : List (Finset X))
+    (hl : F.IsValidOrder l) :
+    IsBarcode F.hc (Fin (F.algOutput l).toList.length)
+      (fun j => barOf ((F.algOutput l).toList.get j)) := by
+  let algV (L : List (Finset X)) : Set X := {x | {x} ∈ L}
+
+  let algR (L : List (Finset X)) (x y : X) : Prop :=
+    x ∈ algV L ∧ y ∈ algV L ∧ {x, y} ∈ L
+
+  let algLive (A : List (Finset X × ℝ)) : Multiset (ℝ × WithTop ℝ) :=
+    Multiset.map (fun p => (p.2, ⊤)) (A : Multiset (Finset X × ℝ))
+
+  let AlgInv (F : FilteredGraph X) (L : List (Finset X))
+      (st : List (Finset X × ℝ) × Multiset (ℝ × WithTop ℝ)) : Prop :=
+    (∀ x, x ∈ algV L ↔ ∃ p ∈ st.1, x ∈ p.1) ∧
+    st.1.Pairwise (fun p q => Disjoint p.1 q.1) ∧
+    (∀ p ∈ st.1, ∀ x ∈ p.1, ∀ y ∈ p.1, Relation.EqvGen (algR L) x y) ∧
+    (∀ x y, {x, y} ∈ L → ∃ p ∈ st.1, x ∈ p.1 ∧ y ∈ p.1) ∧
+    (∀ p ∈ st.1, (∃ x ∈ p.1, F.f {x} = p.2) ∧ ∀ x ∈ p.1, p.2 ≤ F.f {x}) ∧
+    ∃ D : Multiset (ℝ × WithTop ℝ), st.2 = algLive st.1 + D ∧
+      ∀ p ∈ D, ∃ σ ∈ L, p.2 = (F.f σ : WithTop ℝ) ∧ p.1 ≤ F.f σ
+
+  have algR_cons (L : List (Finset X)) (σ : Finset X) {x y : X}
+      (h : Relation.EqvGen (algR L) x y) : Relation.EqvGen (algR (σ :: L)) x y := by
+    apply h.mono
+    rintro a b ⟨ha, hb, hab⟩
+    exact ⟨List.mem_cons_of_mem _ ha, List.mem_cons_of_mem _ hb, List.mem_cons_of_mem _ hab⟩
+
+  have alg_find {A : List (Finset X × ℝ)}
+      (hA : A.Pairwise (fun p q => Disjoint p.1 q.1)) {p : Finset X × ℝ} (hp : p ∈ A)
+      {x : X} (hx : x ∈ p.1) : A.find? (fun q => decide (x ∈ q.1)) = some p := by
+    induction A with
+    | nil => simp at hp
+    | cons q A ih =>
+      rcases List.mem_cons.mp hp with rfl | hp
+      · simp [hx]
+      · have hne : x ∉ q.1 := fun hxq => Finset.disjoint_left.mp ((List.pairwise_cons.mp hA).1 p hp) hxq hx
+        simp [hne, ih (List.pairwise_cons.mp hA).2 hp]
+
+  have alg_sep_unique {A : List (Finset X × ℝ)}
+      (hA : A.Pairwise (fun p q => Disjoint p.1 q.1)) {p q : Finset X × ℝ}
+      (hp : p ∈ A) (hq : q ∈ A) {x : X} (hxp : x ∈ p.1) (hxq : x ∈ q.1) : p = q :=
+    Option.some.inj ((alg_find hA hp hxp).symm.trans (alg_find hA hq hxq))
+
+  have alg_sep_disj {A : List (Finset X × ℝ)}
+      (hA : A.Pairwise (fun p q => Disjoint p.1 q.1)) {p q : Finset X × ℝ}
+      (hp : p ∈ A) (hq : q ∈ A) (hne : p ≠ q) : Disjoint p.1 q.1 :=
+    Finset.disjoint_left.mpr fun _ hxp hxq => hne (alg_sep_unique hA hp hq hxp hxq)
+
+  have alg_sep_nodup {A : List (Finset X × ℝ)}
+      (hA : A.Pairwise (fun p q => Disjoint p.1 q.1))
+      (hN : ∀ p ∈ A, p.1.Nonempty) : A.Nodup := by
+    induction A with
+    | nil => simp
+    | cons p A ih =>
+      refine List.nodup_cons.mpr ⟨fun hp => ?_, ih hA.of_cons fun q hq => hN q (List.mem_cons_of_mem _ hq)⟩
+      obtain ⟨x, hx⟩ := hN p (List.mem_cons_self ..)
+      exact Finset.disjoint_left.mp ((List.pairwise_cons.mp hA).1 p hp) hx hx
+
+  have algLive_perm {A B : List (Finset X × ℝ)} (h : A.Perm B) : algLive A = algLive B :=
+    Multiset.coe_eq_coe.mpr (h.map _)
+
+  have algLive_cons (p : Finset X × ℝ) (A : List (Finset X × ℝ)) :
+      algLive (p :: A) = (p.2, ⊤) ::ₘ algLive A := rfl
+
+  have alg_nil (F : FilteredGraph X) : AlgInv F [] ([], 0) := by
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+    · simp [algV]
+    · simp
+    · simp
+    · simp
+    · simp
+    · exact ⟨0, rfl, by simp⟩
+
+  have alg_vertex {F : FilteredGraph X} {L : List (Finset X)}
+      {st : List (Finset X × ℝ) × Multiset (ℝ × WithTop ℝ)} (h : AlgInv F L st)
+      (x : X) (hx : {x} ∉ L) : AlgInv F ({x} :: L) (F.algStep st {x}) := by
+    have hs : F.algStep st {x} = (({x}, F.f {x}) :: st.1, (F.f {x}, ⊤) ::ₘ st.2) := by
+      simp [FilteredGraph.algStep]
+    rw [hs]
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+    · intro y
+      simp only [algV, mem_ofPred_eq, List.mem_cons, exists_eq_or_imp, Finset.mem_singleton]
+      have he : ({y} : Finset X) = {x} ↔ y = x := Finset.singleton_inj
+      rw [he, show {y} ∈ L ↔ _ from (h.1) y]
+    · apply List.pairwise_cons.mpr
+      exact ⟨fun p hp => Finset.disjoint_left.mpr fun y hy hyp => hx (by
+        rw [Finset.mem_singleton.mp hy] at hyp
+        exact ((h.1) x).2 ⟨p, hp, hyp⟩), (h.2.1)⟩
+    · intro p hp y hy z hz
+      rcases List.mem_cons.mp hp with rfl | hp
+      · obtain rfl := Finset.mem_singleton.mp hy
+        obtain rfl := Finset.mem_singleton.mp hz
+        exact Relation.EqvGen.refl _
+      · exact algR_cons L {x} ((h.2.2.1) p hp y hy z hz)
+    · intro y z hyz
+      rcases List.mem_cons.mp hyz with hyz | hyz
+      · refine ⟨({x}, F.f {x}), List.mem_cons_self .., ?_, ?_⟩
+        · rw [← hyz]; simp
+        · rw [← hyz]; simp
+      · obtain ⟨p, hp, hy, hz⟩ := (h.2.2.2.1) y z hyz
+        exact ⟨p, List.mem_cons_of_mem _ hp, hy, hz⟩
+    · intro p hp
+      rcases List.mem_cons.mp hp with rfl | hp
+      · simp
+      · exact (h.2.2.2.2.1) p hp
+    · obtain ⟨D, hD, hfin⟩ := (h.2.2.2.2.2)
+      refine ⟨D, ?_, ?_⟩
+      · change (F.f {x}, ⊤) ::ₘ st.2 = algLive (({x}, F.f {x}) :: st.1) + D
+        rw [hD, algLive_cons, Multiset.cons_add]
+      · intro p hp
+        obtain ⟨σ, hσ, he, hb⟩ := hfin p hp
+        exact ⟨σ, List.mem_cons_of_mem _ hσ, he, hb⟩
+
+  have alg_edgeV {L : List (Finset X)} {x y : X} (hne : x ≠ y) (z : X) :
+      z ∈ algV ({x, y} :: L) ↔ z ∈ algV L := by
+    simp only [algV, mem_ofPred_eq, List.mem_cons, or_iff_right_iff_imp]
+    intro he
+    have hx : x ∈ ({z} : Finset X) := by rw [he]; simp
+    have hy : y ∈ ({z} : Finset X) := by rw [he]; simp
+    exact (hne ((Finset.mem_singleton.mp hx).trans (Finset.mem_singleton.mp hy).symm)).elim
+
+  have alg_pair_eq {x y a b : X} (hne : x ≠ y) (h : ({a, b} : Finset X) = {x, y}) :
+      (a = x ∧ b = y) ∨ (a = y ∧ b = x) := by
+    have ha : a ∈ ({x, y} : Finset X) := by rw [← h]; simp
+    have hb : b ∈ ({x, y} : Finset X) := by rw [← h]; simp
+    simp only [Finset.mem_insert, Finset.mem_singleton] at ha hb
+    rcases ha with rfl | rfl <;> rcases hb with rfl | rfl
+    · have hy : y ∈ ({b, b} : Finset X) := by rw [h]; simp
+      simp [Ne.symm hne] at hy
+    · exact Or.inl ⟨rfl, rfl⟩
+    · exact Or.inr ⟨rfl, rfl⟩
+    · have hx : x ∈ ({b, b} : Finset X) := by rw [h]; simp
+      simp [hne] at hx
+
+  have alg_edge_same {F : FilteredGraph X} {L : List (Finset X)}
+      {st : List (Finset X × ℝ) × Multiset (ℝ × WithTop ℝ)} (h : AlgInv F L st)
+      {x y : X} (hne : x ≠ y) {p : Finset X × ℝ} (hp : p ∈ st.1)
+      (hx : x ∈ p.1) (hy : y ∈ p.1) : AlgInv F ({x, y} :: L) st := by
+    refine ⟨fun z => (alg_edgeV hne z).trans ((h.1) z), (h.2.1), ?_, ?_, (h.2.2.2.2.1), ?_⟩
+    · intro q hq a ha b hb
+      exact algR_cons L _ ((h.2.2.1) q hq a ha b hb)
+    · intro a b hab
+      rcases List.mem_cons.mp hab with hab | hab
+      · rcases alg_pair_eq hne hab with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+        · exact ⟨p, hp, hx, hy⟩
+        · exact ⟨p, hp, hy, hx⟩
+      · exact (h.2.2.2.1) a b hab
+    · obtain ⟨D, hD, hfin⟩ := (h.2.2.2.2.2)
+      exact ⟨D, hD, fun q hq => by
+        obtain ⟨σ, hσ, he, hb⟩ := hfin q hq
+        exact ⟨σ, List.mem_cons_of_mem _ hσ, he, hb⟩⟩
+
+  have alg_edge_merge {F : FilteredGraph X} {L : List (Finset X)}
+      {st : List (Finset X × ℝ) × Multiset (ℝ × WithTop ℝ)} (h : AlgInv F L st)
+      {x y : X} (hne : x ≠ y) {p q : Finset X × ℝ} (hp : p ∈ st.1) (hq : q ∈ st.1)
+      (hx : x ∈ p.1) (hy : y ∈ q.1) (hpq : p ≠ q)
+      (ht : ∀ σ ∈ L, F.f σ ≤ F.f {x, y}) :
+      let R := (st.1.erase p).erase q
+      let w := (p.1 ∪ q.1, min p.2 q.2)
+      ∃ B : Multiset (ℝ × WithTop ℝ), st.2 = (p.2, ⊤) ::ₘ (q.2, ⊤) ::ₘ B ∧
+        AlgInv F ({x,y} :: L)
+          (w :: R, (w.2, ⊤) ::ₘ (max p.2 q.2, (F.f {x,y} : WithTop ℝ)) ::ₘ B) := by
+    dsimp only
+    let R := (st.1.erase p).erase q
+    let w := (p.1 ∪ q.1, min p.2 q.2)
+    have hN : st.1.Nodup := alg_sep_nodup (h.2.1) fun a ha => by
+      obtain ⟨z, hz, -⟩ := ((h.2.2.2.2.1) a ha).1
+      exact ⟨z, hz⟩
+    have hq' : q ∈ st.1.erase p := (hN.mem_erase_iff).2 ⟨hpq.symm, hq⟩
+    have hNE : ∀ a, a ∈ R ↔ a ≠ q ∧ a ≠ p ∧ a ∈ st.1 := by
+      intro a
+      rw [show R = (st.1.erase p).erase q from rfl, (hN.erase p).mem_erase_iff, hN.mem_erase_iff]
+    have hperm : st.1.Perm (p :: q :: R) :=
+      (List.perm_cons_erase hp).trans ((List.perm_cons_erase hq').cons p)
+    obtain ⟨D, hD, hfin⟩ := (h.2.2.2.2.2)
+    refine ⟨algLive R + D, ?_, ?_⟩
+    · rw [hD, algLive_perm hperm, algLive_cons, algLive_cons, Multiset.cons_add, Multiset.cons_add]
+    have hlift : ∀ a ∈ st.1, ∃ b ∈ w :: R, a.1 ⊆ b.1 := by
+      intro a ha
+      by_cases hap : a = p
+      · subst a
+        exact ⟨w, List.mem_cons_self .., Finset.subset_union_left⟩
+      by_cases haq : a = q
+      · subst a
+        exact ⟨w, List.mem_cons_self .., Finset.subset_union_right⟩
+      exact ⟨a, List.mem_cons_of_mem _ ((hNE a).2 ⟨haq, hap, ha⟩), fun _ hz => hz⟩
+    have hconn : ∀ a ∈ w.1, ∀ b ∈ w.1, Relation.EqvGen (algR ({x, y} :: L)) a b := by
+      have he : Relation.EqvGen (algR ({x,y} :: L)) x y := Relation.EqvGen.rel _ _
+        ⟨List.mem_cons_of_mem _ (((h.1) x).2 ⟨p, hp, hx⟩),
+          List.mem_cons_of_mem _ (((h.1) y).2 ⟨q, hq, hy⟩), List.mem_cons_self ..⟩
+      have aux : ∀ a ∈ w.1, Relation.EqvGen (algR ({x,y} :: L)) x a := by
+        intro a ha
+        rcases Finset.mem_union.mp ha with ha | ha
+        · exact algR_cons L _ ((h.2.2.1) p hp x hx a ha)
+        · exact Relation.EqvGen.trans _ _ _ he (algR_cons L _ ((h.2.2.1) q hq y hy a ha))
+      exact fun a ha b hb => Relation.EqvGen.trans _ _ _ (Relation.EqvGen.symm _ _ (aux a ha)) (aux b hb)
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+    · intro z
+      rw [alg_edgeV hne z, (h.1) z]
+      constructor
+      · rintro ⟨a, ha, hz⟩
+        obtain ⟨b, hb, hab⟩ := hlift a ha
+        exact ⟨b, hb, hab hz⟩
+      · rintro ⟨a, ha, hz⟩
+        rcases List.mem_cons.mp ha with rfl | ha
+        · rcases Finset.mem_union.mp hz with hz | hz
+          · exact ⟨p, hp, hz⟩
+          · exact ⟨q, hq, hz⟩
+        · exact ⟨a, ((hNE a).1 ha).2.2, hz⟩
+    · refine List.pairwise_cons.mpr ⟨fun a ha => ?_,
+        (h.2.1).sublist ((List.erase_sublist ..).trans (List.erase_sublist ..))⟩
+      obtain ⟨haq, hap, ha'⟩ := (hNE a).1 ha
+      refine Finset.disjoint_left.mpr fun z hz hza => ?_
+      rcases Finset.mem_union.mp hz with hz | hz
+      · exact (hap (alg_sep_unique (h.2.1) ha' hp hza hz)).elim
+      · exact (haq (alg_sep_unique (h.2.1) ha' hq hza hz)).elim
+    · intro a ha b hb c hc
+      rcases List.mem_cons.mp ha with rfl | ha
+      · exact hconn b hb c hc
+      · exact algR_cons L _ ((h.2.2.1) a ((hNE a).1 ha).2.2 b hb c hc)
+    · intro a b hab
+      rcases List.mem_cons.mp hab with hab | hab
+      · rcases alg_pair_eq hne hab with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+        · exact ⟨w, List.mem_cons_self .., Finset.mem_union_left _ hx, Finset.mem_union_right _ hy⟩
+        · exact ⟨w, List.mem_cons_self .., Finset.mem_union_right _ hy, Finset.mem_union_left _ hx⟩
+      · obtain ⟨c, hc, ha, hb⟩ := (h.2.2.2.1) a b hab
+        obtain ⟨d, hd, hcd⟩ := hlift c hc
+        exact ⟨d, hd, hcd ha, hcd hb⟩
+    · intro a ha
+      rcases List.mem_cons.mp ha with rfl | ha
+      · refine ⟨?_, ?_⟩
+        · rcases le_total p.2 q.2 with hpq | hqp
+          · obtain ⟨z, hz, hzf⟩ := ((h.2.2.2.2.1) p hp).1
+            exact ⟨z, Finset.mem_union_left _ hz, hzf.trans (min_eq_left hpq).symm⟩
+          · obtain ⟨z, hz, hzf⟩ := ((h.2.2.2.2.1) q hq).1
+            exact ⟨z, Finset.mem_union_right _ hz, hzf.trans (min_eq_right hqp).symm⟩
+        · intro z hz
+          rcases Finset.mem_union.mp hz with hz | hz
+          · exact (min_le_left ..).trans (((h.2.2.2.2.1) p hp).2 z hz)
+          · exact (min_le_right ..).trans (((h.2.2.2.2.1) q hq).2 z hz)
+      · exact (h.2.2.2.2.1) a ((hNE a).1 ha).2.2
+    · refine ⟨(max p.2 q.2, (F.f {x,y} : WithTop ℝ)) ::ₘ D, ?_, ?_⟩
+      · rw [algLive_cons, Multiset.cons_add, Multiset.add_cons]
+      · intro a ha
+        rcases Multiset.mem_cons.mp ha with rfl | ha
+        · exact ⟨{x,y}, List.mem_cons_self .., rfl, max_le
+            ((((h.2.2.2.2.1) p hp).2 x hx).trans (ht _ (((h.1) x).2 ⟨p, hp, hx⟩)))
+            ((((h.2.2.2.2.1) q hq).2 y hy).trans (ht _ (((h.1) y).2 ⟨q, hq, hy⟩)))⟩
+        · obtain ⟨σ, hσ, he, hb⟩ := hfin a ha
+          exact ⟨σ, List.mem_cons_of_mem _ hσ, he, hb⟩
+
+  let algCount (r s : ℝ) (m : Multiset (ℝ × WithTop ℝ)) : ℕ :=
+    m.countP (fun b => r ∈ barOf b ∧ s ∈ barOf b)
+
+  have algCount_cons_of_lt {r s : ℝ} (hrs : r ≤ s) {a t : ℝ}
+      (hst : s < t) (B : Multiset (ℝ × WithTop ℝ)) :
+      algCount r s ((a, (t : WithTop ℝ)) ::ₘ B) = (if a ≤ r then 1 else 0) + algCount r s B := by
+    have hrt := hrs.trans_lt hst
+    change Multiset.countP _ _ = _ + Multiset.countP _ _
+    rw [Multiset.countP_cons]
+    simp only [barOf, Set.mem_ofPred_eq, WithTop.coe_lt_coe, hrt, hst, and_true]
+    by_cases ha : a ≤ r <;> simp [ha, fun h : a ≤ r => h.trans hrs, Nat.add_comm]
+
+  have algCount_cons_top {r s : ℝ} (hrs : r ≤ s) (a : ℝ)
+      (B : Multiset (ℝ × WithTop ℝ)) :
+      algCount r s ((a, ⊤) ::ₘ B) = (if a ≤ r then 1 else 0) + algCount r s B := by
+    change Multiset.countP _ _ = _ + Multiset.countP _ _
+    rw [Multiset.countP_cons]
+    simp only [barOf, Set.mem_ofPred_eq, WithTop.coe_lt_top, and_true]
+    by_cases ha : a ≤ r <;> simp [ha, fun h : a ≤ r => h.trans hrs, Nat.add_comm]
+
+  have algCount_merge {r s t u v : ℝ} (hrs : r ≤ s) (hst : s < t)
+      (B : Multiset (ℝ × WithTop ℝ)) :
+      algCount r s ((min u v, ⊤) ::ₘ (max u v, (t : WithTop ℝ)) ::ₘ B) =
+        algCount r s ((u, ⊤) ::ₘ (v, ⊤) ::ₘ B) := by
+    rw [algCount_cons_top hrs, algCount_cons_of_lt hrs hst, algCount_cons_top hrs, algCount_cons_top hrs]
+    rcases le_total u v with h | h
+    · rw [min_eq_left h, max_eq_right h]
+    · rw [min_eq_right h, max_eq_left h, ← Nat.add_assoc, ← Nat.add_assoc, Nat.add_comm (if v ≤ r then 1 else 0)]
+
+  have alg_step {F : FilteredGraph X} {L : List (Finset X)}
+      {st : List (Finset X × ℝ) × Multiset (ℝ × WithTop ℝ)} (h : AlgInv F L st)
+      (σ : Finset X) (hσ : σ ∉ L) (hσG : σ ∈ F.G)
+      (hfaces : ∀ x ∈ σ, ({x} : Finset X) ≠ σ → {x} ∈ L)
+      (ht : ∀ τ ∈ L, F.f τ ≤ F.f σ) :
+      AlgInv F (σ :: L) (F.algStep st σ) ∧
+        ∀ r s : ℝ, r ≤ s → s < F.f σ → algCount r s (F.algStep st σ).2 = algCount r s st.2 := by
+    have hlist := Finset.length_toList σ
+    have hmem (x : X) : x ∈ σ.toList ↔ x ∈ σ := Finset.mem_toList
+    rcases hc : σ.toList with _ | ⟨x, xs⟩
+    · have hC := F.card σ hσG
+      simp only [hc, List.length_nil] at hlist
+      omega
+    cases xs with
+    | nil =>
+      have hsing : σ = {x} := by ext z; simp [← hmem, hc]
+      subst σ
+      refine ⟨alg_vertex h x hσ, ?_⟩
+      intro r s hrs hs
+      simp only [FilteredGraph.algStep, hc]
+      rw [algCount_cons_top hrs, ite_eq_right (not_le.mpr (hrs.trans_lt hs)), zero_add]
+    | cons y ys =>
+      cases ys with
+      | nil =>
+        have hpair : σ = {x,y} := by ext z; simp [← hmem, hc]
+        have hne : x ≠ y := by simpa [hc] using σ.nodup_toList
+        have hxσ : x ∈ σ := by rw [← hmem, hc]; simp
+        have hyσ : y ∈ σ := by rw [← hmem, hc]; simp
+        have hxne : ({x} : Finset X) ≠ σ := fun he => hne (Finset.mem_singleton.mp (he.symm ▸ hyσ)).symm
+        have hyne : ({y} : Finset X) ≠ σ := fun he => hne (Finset.mem_singleton.mp (he.symm ▸ hxσ))
+        obtain ⟨⟨p, u⟩, hp, hx⟩ := ((h.1) x).1 (hfaces _ hxσ hxne)
+        obtain ⟨⟨q, v⟩, hq, hy⟩ := ((h.1) y).1 (hfaces _ hyσ hyne)
+        have hfindx := alg_find (h.2.1) hp hx
+        have hfindy := alg_find (h.2.1) hq hy
+        simp only [FilteredGraph.algStep, hc, hfindx, hfindy]
+        by_cases he : p = q
+        · subst q
+          simp only [ite_true]
+          rw [hpair]
+          exact ⟨alg_edge_same h hne hp hx hy, by simp⟩
+        · simp only [ite_eq_right he]
+          rw [hpair] at ht ⊢
+          obtain ⟨B, hB, hh⟩ := alg_edge_merge h hne hp hq hx hy (fun e => he (congrArg Prod.fst e)) ht
+          have hErase : (st.2.erase (u, ⊤)).erase (v, ⊤) = B := by
+            rw [hB, Multiset.erase_cons_head, Multiset.erase_cons_head]
+          rw [hErase]
+          exact ⟨hh, fun r s hrs hst => by rw [hB]; exact algCount_merge hrs hst B⟩
+      | cons z zs =>
+        have hC := F.card σ hσG
+        simp only [hc, List.length_cons] at hlist
+        omega
+
+  have alg_fold {F : FilteredGraph X} (M N : List (Finset X))
+      {L : List (Finset X)} {st : List (Finset X × ℝ) × Multiset (ℝ × WithTop ℝ)}
+      (h : AlgInv F L st) (hv : F.IsValidOrder (L.reverse ++ (M ++ N))) :
+      AlgInv F (M.reverse ++ L) (M.foldl F.algStep st) ∧
+        ∀ r s : ℝ, r ≤ s → (∀ σ ∈ M, s < F.f σ) →
+          algCount r s (M.foldl F.algStep st).2 = algCount r s st.2 := by
+    induction M generalizing L st with
+    | nil => exact ⟨h, fun _ _ _ _ => rfl⟩
+    | cons σ M ih =>
+      change F.IsValidOrder (L.reverse ++ σ :: (M ++ N)) at hv
+      have hP := List.pairwise_append.mp hv.2.2
+      have hN := List.nodup_append.mp hv.1
+      have hσ : σ ∉ L := fun hσ => hN.2.2 σ (List.mem_reverse.mpr hσ) σ (List.mem_cons_self ..) rfl
+      have hσG : σ ∈ F.G := by
+        rw [← hv.2.1, List.mem_toFinset]
+        exact List.mem_append_right _ (List.mem_cons_self ..)
+      have hfaces : ∀ x ∈ σ, ({x} : Finset X) ≠ σ → {x} ∈ L := by
+        intro x hx hne
+        have hm := F.vert x
+        rw [← hv.2.1, List.mem_toFinset] at hm
+        rcases List.mem_append.mp hm with hm | hm
+        · exact List.mem_reverse.mp hm
+        · rcases List.mem_cons.mp hm with hm | hm
+          · exact (hne hm).elim
+          · exact (((List.pairwise_cons.mp hP.2.1).1 _ hm).2
+              (Finset.ssubset_iff_subset_ne.mpr ⟨Finset.singleton_subset_iff.mpr hx, hne⟩)).elim
+      have ht : ∀ τ ∈ L, F.f τ ≤ F.f σ := fun τ hτ =>
+        (hP.2.2 _ (List.mem_reverse.mpr hτ) _ (List.mem_cons_self ..)).1
+      obtain ⟨hs, hcount⟩ := alg_step h σ hσ hσG hfaces ht
+      have hv' : F.IsValidOrder ((σ :: L).reverse ++ (M ++ N)) := by simpa [List.reverse_cons, List.append_assoc] using hv
+      obtain ⟨hI, hC⟩ := ih hs hv'
+      refine ⟨?_, ?_⟩
+      · simpa only [List.foldl_cons, List.reverse_cons, List.append_assoc, List.singleton_append] using hI
+      · intro r s hrs hst
+        exact (hC r s hrs fun τ hτ => hst τ (List.mem_cons_of_mem _ hτ)).trans
+          (hcount r s hrs (hst _ (List.mem_cons_self ..)))
+
+  have alg_split {F : FilteredGraph X} (s : ℝ) {l : List (Finset X)}
+      (hl : l.Pairwise fun a b => F.f a ≤ F.f b) :
+      ∃ P Q, l = P ++ Q ∧ (∀ σ ∈ P, F.f σ ≤ s) ∧ (∀ σ ∈ Q, s < F.f σ) := by
+    induction l with
+    | nil => exact ⟨[], [], rfl, by simp, by simp⟩
+    | cons σ l ih =>
+      obtain ⟨hs, htail⟩ := List.pairwise_cons.mp hl
+      by_cases hσ : F.f σ ≤ s
+      · obtain ⟨P, Q, he, hP, hQ⟩ := ih htail
+        refine ⟨σ :: P, Q, congrArg (σ :: ·) he, ?_, hQ⟩
+        intro τ hτ
+        rcases List.mem_cons.mp hτ with rfl | hτ
+        · exact hσ
+        · exact hP τ hτ
+      · refine ⟨[], σ :: l, rfl, by simp, ?_⟩
+        intro τ hτ
+        rcases List.mem_cons.mp hτ with rfl | hτ
+        · exact lt_of_not_ge hσ
+        · exact (lt_of_not_ge hσ).trans_le (hs τ hτ)
+
+  have alg_path_mem {F : FilteredGraph X} {L : List (Finset X)}
+      {st : List (Finset X × ℝ) × Multiset (ℝ × WithTop ℝ)} (h : AlgInv F L st)
+      {p : Finset X × ℝ} (hp : p ∈ st.1) {x y : X} (he : Relation.EqvGen (algR L) x y) :
+      x ∈ p.1 ↔ y ∈ p.1 := by
+    induction he with
+    | rel x y he =>
+      obtain ⟨q, hq, hx, hy⟩ := (h.2.2.2.1) x y he.2.2
+      exact ⟨fun hx' => (alg_sep_unique (h.2.1) hq hp hx hx') ▸ hy,
+        fun hy' => (alg_sep_unique (h.2.1) hq hp hy hy') ▸ hx⟩
+    | refl => rfl
+    | symm _ _ _ he => exact he.symm
+    | trans _ _ _ _ _ h₁ h₂ => exact h₁.trans h₂
+
+  have alg_hc_active {F : FilteredGraph X} {s : ℝ} {C : Set X}
+      (hC : C ∈ (F.hc s).clusters) : C ⊆ {x | F.f {x} ≤ s} := by
+    obtain ⟨a, ha, rfl⟩ := hC
+    intro b hb
+    change Relation.EqvGen _ a b at hb
+    have aux {x y : X} (hxy : Relation.EqvGen
+        (fun a b => F.f {a} ≤ s ∧ F.f {b} ≤ s ∧ {a,b} ∈ F.G ∧ F.f {a,b} ≤ s) x y) :
+        F.f {x} ≤ s ↔ F.f {y} ≤ s := by
+      induction hxy with
+      | rel _ _ e => exact ⟨fun _ => e.2.1, fun _ => e.1⟩
+      | refl => rfl
+      | symm _ _ _ he => exact he.symm
+      | trans _ _ _ _ _ h₁ h₂ => exact h₁.trans h₂
+    exact (aux hb).mp ha
+
+  have alg_hc_hit {F : FilteredGraph X} {r s : ℝ} (hrs : r ≤ s)
+      {C : Set X} (hC : C ∈ (F.hc s).clusters) :
+      (∃ D ∈ (F.hc r).clusters, D ⊆ C) ↔ ∃ x ∈ C, F.f {x} ≤ r := by
+    constructor
+    · rintro ⟨D, hD, hDC⟩
+      obtain ⟨x, hx⟩ := (F.hc r).nonempty D hD
+      exact ⟨x, hDC hx, alg_hc_active hD hx⟩
+    · rintro ⟨x, hx, hxr⟩
+      let D := classOf {a | F.f {a} ≤ r} (fun a b => {a,b} ∈ F.G ∧ F.f {a,b} ≤ r) x
+      refine ⟨D, ⟨x, hxr, rfl⟩, ?_⟩
+      obtain ⟨a, ha, rfl⟩ := hC
+      intro y hy
+      refine Relation.EqvGen.trans _ _ _ hx (Relation.EqvGen.mono ?_ _ _ hy)
+      rintro b c ⟨hb, hc, he, hb'⟩
+      exact ⟨hb.trans hrs, hc.trans hrs, he, hb'.trans hrs⟩
+
+  have alg_clusters {F : FilteredGraph X} {L : List (Finset X)}
+      {st : List (Finset X × ℝ) × Multiset (ℝ × WithTop ℝ)} (h : AlgInv F L st) (s : ℝ)
+      (hL : ∀ σ, σ ∈ L ↔ σ ∈ F.G ∧ F.f σ ≤ s) :
+      ∀ C : Set X, C ∈ (F.hc s).clusters ↔ ∃ p ∈ st.1, (p.1 : Set X) = C := by
+    have hV : forall a, a ∈ algV L ↔ F.f {a} ≤ s := fun a =>
+      (hL {a}).trans (and_iff_right (F.vert a))
+    have hR : ∀ a b, algR L a b ↔
+        F.f {a} ≤ s ∧ F.f {b} ≤ s ∧ {a,b} ∈ F.G ∧ F.f {a,b} ≤ s := by
+      intro a b
+      change (_ ∧ _ ∧ {a,b} ∈ L) ↔ _
+      rw [hV, hV, hL]
+    have hCL {p : Finset X × ℝ} (hp : p ∈ st.1) {a : X} (ha : a ∈ p.1) :
+        (p.1 : Set X) = classOf {x | F.f {x} ≤ s} (fun a b => {a,b} ∈ F.G ∧ F.f {a,b} ≤ s) a := by
+      ext b
+      constructor
+      · intro hb
+        exact Relation.EqvGen.mono (fun x y => (hR x y).1) _ _ ((h.2.2.1) p hp a ha b hb)
+      · intro hb
+        exact (alg_path_mem h hp (Relation.EqvGen.mono (fun x y => (hR x y).2) _ _ hb)).mp ha
+    intro C
+    constructor
+    · rintro ⟨a, ha, rfl⟩
+      obtain ⟨p, hp, hap⟩ := ((h.1) a).1 ((hV a).2 ha)
+      exact ⟨p, hp, hCL hp hap⟩
+    · rintro ⟨p, hp, rfl⟩
+      obtain ⟨a, ha, -⟩ := ((h.2.2.2.2.1) p hp).1
+      exact ⟨a, (hV a).1 (((h.1) a).2 ⟨p, hp, ha⟩), hCL hp ha⟩
+
+  have alg_index_count {α : Type} (A : List α) (P : α → Prop) [DecidablePred P] :
+      {i : Fin A.length | P (A.get i)}.encard = ((A : Multiset α).countP P : ℕ∞) := by
+    have he : {i : Fin A.length | P (A.get i)} =
+        ↑(Finset.univ.filter (fun i : Fin A.length => P (A.get i))) := by ext; simp
+    rw [he, Set.encard_coe_eq_coe_finsetCard]
+    have hm : (A : Multiset α) = Finset.univ.val.map A.get := by rw [Fin.univ_val_map, List.ofFn_get]
+    conv_rhs => rw [hm, Multiset.countP_map]
+    rfl
+
+  have alg_rank_live {F : FilteredGraph X} {L : List (Finset X)}
+      {st : List (Finset X × ℝ) × Multiset (ℝ × WithTop ℝ)} (h : AlgInv F L st)
+      {r s : ℝ} (hrs : r ≤ s) (hL : ∀ σ, σ ∈ L ↔ σ ∈ F.G ∧ F.f σ ≤ s) :
+      rk F.hc r s = (algCount r s st.2 : ℕ∞) := by
+    let A := st.1
+    have hC (i : Fin A.length) : ((A.get i).1 : Set X) ∈ (F.hc s).clusters :=
+      (alg_clusters h s hL _).2 ⟨A.get i, List.get_mem A i, rfl⟩
+    have hHit {p : Finset X × ℝ} (hp : p ∈ A) (hc : (p.1 : Set X) ∈ (F.hc s).clusters) :
+        (∃ D ∈ (F.hc r).clusters, D ⊆ (p.1 : Set X)) ↔ p.2 ≤ r := by
+      rw [alg_hc_hit hrs hc]
+      exact ⟨fun ⟨x, hx, hxr⟩ => (((h.2.2.2.2.1) p hp).2 x hx).trans hxr, fun hh => by
+        obtain ⟨x, hx, he⟩ := ((h.2.2.2.2.1) p hp).1
+        exact ⟨x, hx, he.trans_le hh⟩⟩
+    let f : {i : Fin A.length // (A.get i).2 ≤ r} →
+        {C : Set X // C ∈ (F.hc s).clusters ∧ ∃ D ∈ (F.hc r).clusters, D ⊆ C} := fun i =>
+      ⟨((A.get i.1).1 : Set X), hC i.1, (hHit (List.get_mem A i.1) (hC i.1)).2 i.2⟩
+    have hf : Function.Bijective f := by
+      constructor
+      · intro i j he
+        apply Subtype.ext
+        have hn : A.Nodup := alg_sep_nodup (h.2.1) fun p hp => by
+          obtain ⟨x, hx, -⟩ := ((h.2.2.2.2.1) p hp).1
+          exact ⟨x, hx⟩
+        apply (List.nodup_iff_injective_get.mp hn)
+        obtain ⟨x, hx, -⟩ := ((h.2.2.2.2.1) (A.get i.1) (List.get_mem A i.1)).1
+        have hh : ((A.get i.1).1 : Set X) = ((A.get j.1).1 : Set X) := congrArg Subtype.val he
+        exact alg_sep_unique (h.2.1) (List.get_mem A i.1) (List.get_mem A j.1) hx
+          (show x ∈ ((A.get j.1).1 : Set X) from hh ▸ (show x ∈ ((A.get i.1).1 : Set X) from hx))
+      · rintro ⟨C, hc, hr⟩
+        obtain ⟨p, hp, rfl⟩ := (alg_clusters h s hL _).1 hc
+        obtain ⟨i, hi⟩ := List.mem_iff_get.mp hp
+        exact ⟨⟨i, hi.symm ▸ (hHit hp hc).1 hr⟩, Subtype.ext (congrArg (fun p : Finset X × ℝ => (p.1 : Set X)) hi)⟩
+    have he : rk F.hc r s = {i : Fin A.length | (A.get i).2 ≤ r}.encard :=
+      (Set.encard_congr (Equiv.ofBijective f hf)).symm
+    obtain ⟨D, hD, hd⟩ := (h.2.2.2.2.2)
+    have hz : D.countP (fun b => r ∈ barOf b ∧ s ∈ barOf b) = 0 := by
+      apply Multiset.countP_eq_zero.mpr
+      intro b hb hbs
+      obtain ⟨σ, hσ, hEq, -⟩ := hd b hb
+      have hbad := hbs.2.2
+      rw [hEq, WithTop.coe_lt_coe] at hbad
+      exact (not_lt_of_ge ((hL σ).1 hσ).2) hbad
+    rw [he, alg_index_count A (fun p => p.2 ≤ r)]
+    change _ = (Multiset.countP (fun b => r ∈ barOf b ∧ s ∈ barOf b) st.2 : ℕ∞)
+    rw [hD, Multiset.countP_add, hz, Nat.add_zero]
+    change _ = ((Multiset.map (fun p : Finset X × ℝ => (p.2, (⊤ : WithTop ℝ))) (A : Multiset _)).countP _ : ℕ∞)
+    rw [Multiset.countP_map, Multiset.countP_eq_card_filter]
+    congr 2
+    apply Multiset.filter_congr
+    intro p hp
+    simp [barOf, and_iff_left_of_imp (fun h : p.2 ≤ r => h.trans hrs)]
+  have hinv : AlgInv F l.reverse (l.foldl F.algStep ([], 0)) := by
+    simpa using (alg_fold l [] (alg_nil F) (by simpa using hl)).1
+  constructor
+  · intro i
+    let b := (F.algOutput l).toList.get i
+    have hb : b ∈ F.algOutput l := Multiset.mem_toList.mp (List.get_mem _ i)
+    obtain ⟨hb, hne⟩ := Multiset.mem_filter.mp hb
+    obtain ⟨D, hD, hd⟩ := (hinv.2.2.2.2.2)
+    have hle : (b.1 : WithTop ℝ) ≤ b.2 := by
+      rw [hD, Multiset.mem_add] at hb
+      rcases hb with hb | hb
+      · change b ∈ Multiset.map _ _ at hb
+        obtain ⟨p, _, hp⟩ := Multiset.mem_map.mp hb
+        rw [← hp]
+        exact le_top
+      · obtain ⟨σ, hσ, he, hle⟩ := hd b hb
+        rw [he, WithTop.coe_le_coe]
+        exact hle
+    refine ⟨⟨b.1, le_rfl, lt_of_le_of_ne hle (Ne.symm hne)⟩, ⟨?_⟩⟩
+    intro a ha c hc t ht
+    exact ⟨ha.1.trans ht.1, (WithTop.coe_le_coe.mpr ht.2).trans_lt hc.2⟩
+  · intro r s hrs
+    obtain ⟨P, Q, hPQ, hP, hQ⟩ := alg_split (F := F) s (hl.2.2.imp fun h => h.1)
+    let st := P.foldl F.algStep ([], 0)
+    have hst : AlgInv F P.reverse st := by
+      simpa [st] using (alg_fold P Q (alg_nil F) (by simpa [← hPQ] using hl)).1
+    have hLP : ∀ σ, σ ∈ P.reverse ↔ σ ∈ F.G ∧ F.f σ ≤ s := by
+      intro σ
+      rw [List.mem_reverse, ← hl.2.1, List.mem_toFinset, hPQ, List.mem_append]
+      exact ⟨fun hm => ⟨Or.inl hm, hP σ hm⟩, fun ⟨hm, hs⟩ => hm.elim id fun hq =>
+        (not_lt_of_ge hs (hQ σ hq)).elim⟩
+    have hc := (alg_fold Q [] hst (by simpa [← hPQ] using hl)).2 r s hrs hQ
+    have he : rk F.hc r s = (algCount r s ((l.foldl F.algStep ([], 0)).2) : ℕ∞) := by
+      rw [hPQ, List.foldl_append, hc]
+      exact alg_rank_live hst hrs hLP
+    rw [he, alg_index_count (F.algOutput l).toList (fun b => r ∈ barOf b ∧ s ∈ barOf b),
+      Multiset.coe_toList]
+    change (Multiset.countP (fun b => r ∈ barOf b ∧ s ∈ barOf b) _ : ℕ∞) = _
+    unfold FilteredGraph.algOutput
+    rw [Multiset.countP_filter]
+    congr 1
+    rw [Multiset.countP_eq_card_filter, Multiset.countP_eq_card_filter]
+    congr 1
+    apply Multiset.filter_congr
+    intro b hb
+    exact ⟨fun h => ⟨h, fun e => (not_lt_of_ge (WithTop.coe_le_coe.mpr h.1.1)) (e ▸ h.1.2)⟩,
+      fun h => h.1⟩
+
 /-- Lemma 73. The output of Algorithm 1 does not depend on the ordering. -/
 theorem lemma73 [Fintype X] (F : FilteredGraph X) (l l' : List (Finset X))
     (hl : F.IsValidOrder l) (hl' : F.IsValidOrder l') : F.algOutput l = F.algOutput l' := by
-  sorry
+  have hpf : IsPointwiseFinite F.hc := fun s => Set.toFinite (F.hc s).clusters
+  have h := alg_barcode F l hl
+  have h' := alg_barcode F l' hl'
+  obtain ⟨e, he⟩ := barcode_equiv_aux hpf h h'
+  exact algMultiset_eq (fun i => (h.1 i).1) (fun i => (h'.1 i).1) e he
 
 /-- Proposition 74. Algorithm 1 returns the barcode of `H(G, f)`. -/
 theorem proposition74 [Fintype X] (F : FilteredGraph X) (l : List (Finset X))
     (hl : F.IsValidOrder l) :
     IsBarcode F.hc (Fin (F.algOutput l).toList.length)
       (fun j => barOf ((F.algOutput l).toList.get j)) := by
-  sorry
+  exact alg_barcode F l hl
 
 private theorem finiteHC_pointwise {H : ℝ → Clustering X} (hH : Monotone H)
     (hf : IsFiniteHC H) : IsPointwiseFinite H := by
