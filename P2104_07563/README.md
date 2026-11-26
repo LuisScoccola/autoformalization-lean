@@ -17,11 +17,11 @@ Niyogi, Smale and Weinberger, so Proposition 5.7, Theorem 5.15, Theorem 6.6, Pro
 
 | Result | Lean | Open `sorry` declarations | Status |
 |:---|:---|---:|:---|
-| Theorem 4.21 (stability of the classifying map) | `theorem4_21` | 1 | open (contains `sorry`) |
-| Theorem 4.27 (approximate cocycles are close to exact ones) | `theorem4_27` | 1 | open (contains `sorry`) |
-| Lemma 4.13 (Procrustes witnesses form an approximate cocycle) | `lemma4_13` | 1 | open (contains `sorry`) |
-| Lemma 5.10 (discrete local trivializations from samples) | `lemma5_10` | 1 | open (contains `sorry`) |
-| Theorem C, sw1 part (stability of the first Stiefel–Whitney class) | `theoremC_sw1` | 1 | open (contains `sorry`) |
+| Theorem 4.21 (stability of the classifying map) | `theorem4_21` | 0 | **proved** |
+| Theorem 4.27 (approximate cocycles are close to exact ones) | `theorem4_27` | 0 | **proved** |
+| Lemma 4.13 (Procrustes witnesses form an approximate cocycle) | `lemma4_13` | 0 | **proved** |
+| Lemma 5.10 (discrete local trivializations from samples) | `lemma5_10` | 0 | **proved** |
+| Theorem C, sw1 part (stability of the first Stiefel–Whitney class) | `theoremC_sw1` | 0 | **proved** |
 
 *Open `sorry` declarations* counts distinct declarations in this project that contain `sorry`
 and are reached through the result's statement or proof, including the result itself when it
@@ -36,11 +36,12 @@ contains `sorry`. A **proved** result uses only `propext`,
 
 | Severity | Where | Kind | Lean | Status | Note |
 |:---|:---|:---|:---|:---|:---|
-| medium | — | proof gap | [`lemmaA_9`](Appendix.lean#L67) | open (`sorry`) | The last step of the printed proof reads `‖X - id‖ ≤ ‖X - id‖`, a tautology, so the bound that the proof needs is not shown. |
-| low | Lemma 4.20 | imprecise | [`lemma4_20`](Cocycles.lean#L121) | open (`sorry`) | The source states `‖mu(Ω)_jk - nu(Ω)_jk‖ < 2ε`; its proof bounds `‖mu(Ω)_jk - (Θ · nu(Ω))_jk‖` instead, which is what gives the bound on `d_Ȟ`. |
-| low | Lemma 4.12 | typo | [`lemma4_12`](Cocycles.lean#L69) | open (`sorry`) | The source says "`Φ` and `Ψ` are `ε`-approximate cocycles"; it means local trivializations. |
-| low | Lemma 4.30 | typo | [`lemma4_30`](Cocycles.lean#L169) | open (`sorry`) | The source assumes `ε > r(Ω)`, where the bound is trivial; the intended hypothesis is `ε < r(Ω)`. With truncated subtraction the bound needs no hypothesis. |
-| low | Lemma 5.10 | typo | [`lemma5_10`](Discrete.lean#L29) | open (`sorry`) | The source writes `Gr(n, d)` for `Gr(d, n)`. |
+| high | Lemma 4.10 | error | [`lemma4_10`](Cocycles.lean#L425) | open (`sorry`) | The bound is false. Exact witnesses `Φ_iᵗ Φ_j` of frames on a one-point base, with `Φ = id` and `Ψ` given by rotations with cosine `4/5`, have `d_T ≤ 1` and `d_Z > √2` (`lemma4_10_counterexample`). The printed proof bounds `‖Φ_iᵗ Φ_j - Ψ_iᵗ Ψ_j‖` by `√2 ‖Φ_i - Ψ_i‖` alone, which ignores the change in `Φ_j`. |
+| medium | — | proof gap | [`lemmaA_9`](Appendix.lean#L449) | formalized | The last step of the printed proof reads `‖X - id‖ ≤ ‖X - id‖`, a tautology, so the bound that the proof needs is not shown. |
+| low | Lemma 4.20 | imprecise | [`lemma4_20`](Cocycles.lean#L953) | formalized | The source states `‖mu(Ω)_jk - nu(Ω)_jk‖ < 2ε`; its proof bounds `‖mu(Ω)_jk - (Θ · nu(Ω))_jk‖` instead, which is what gives the bound on `d_Ȟ`. |
+| low | Lemma 4.12 | typo | [`lemma4_12`](Cocycles.lean#L571) | formalized | The source says "`Φ` and `Ψ` are `ε`-approximate cocycles"; it means local trivializations. |
+| low | Lemma 4.30 | typo | [`lemma4_30`](Cocycles.lean#L1475) | formalized | The source assumes `ε > r(Ω)`, where the bound is trivial; the intended hypothesis is `ε < r(Ω)`. With truncated subtraction the bound needs no hypothesis. |
+| low | Lemma 5.10 | typo | [`lemma5_10`](Discrete.lean#L209) | formalized | The source writes `Gr(n, d)` for `Gr(d, n)`. |
 
 *Severity*: **high** means the printed statement is false or needs an unstated assumption;
 **medium** means the statement is right but its proof is wrong, incomplete or missing;
@@ -63,12 +64,12 @@ _No changes recorded yet._
 
 | Prefix | File | Lines | Statements | Defs | Types | `sorry`s | Max statement DAG (statement) | Max proof DAG (proof) | Max proof dependency footprint | Theorems with `sorry` |
 |:---|:---|---:|---:|---:|---:|---:|:---|:---|:---|:---|
-|  | [Appendix.lean](Appendix.lean) | 101 | 13 | 0 | 0 | 13 | 259 (<code>propositionA_12</code>) | 327 (<code>propositionA_12</code>) | — | <code>corollaryA_4</code>, <code>lemmaA_11</code>, <code>lemmaA_13</code>, <code>lemmaA_15</code>, <code>lemmaA_3_exists</code>, <code>lemmaA_3_unique</code>, <code>lemmaA_5</code>, <code>lemmaA_6</code>, <code>lemmaA_7</code>, <code>lemmaA_8</code>, <code>lemmaA_9</code>, <code>procrustes</code>, <code>propositionA_12</code> |
+|  | [Appendix.lean](Appendix.lean) | 953 | 59 | 0 | 0 | 0 | 335 (<code>polar_sqrt_eq</code>) | 11,894 (<code>lemmaA_3_exists</code>) | [<code>lemmaA_3_exists</code>](Appendix.lean#L192) | — |
 |  | [Basic.lean](Basic.lean) | 239 | 0 | 37 | 3 | 0 | 267 (<code>Cochain.mk.inj</code>) | 497 (<code>Cochain.mk.injEq</code>) | — | — |
-|  | [Cocycles.lean](Cocycles.lean) | 178 | 21 | 0 | 0 | 21 | 264 (<code>theorem4_27</code>) | 325 (<code>theorem4_27</code>) | — | <code>lemma3_10</code>, <code>lemma4_10</code>, <code>lemma4_12</code>, <code>lemma4_13</code>, <code>lemma4_14</code>, <code>lemma4_16</code>, <code>lemma4_17_dist</code>, <code>lemma4_17_homotopy</code>, <code>lemma4_18</code>, <code>lemma4_20</code>, <code>lemma4_29</code>, <code>lemma4_3</code>, <code>lemma4_30</code>, <code>lemma4_4</code>, <code>lemma4_5</code>, <code>lemma4_9</code>, <code>remark4_11</code>, <code>theorem4_21</code>, <code>theorem4_21_partition</code>, <code>theorem4_21_refine</code>, <code>theorem4_27</code> |
-|  | [Discrete.lean](Discrete.lean) | 57 | 4 | 0 | 0 | 4 | 289 (<code>remark5_6</code>) | 354 (<code>remark5_6</code>) | — | <code>lemma5_10</code>, <code>remark5_6</code>, <code>sw1_cocycle</code>, <code>theoremC_sw1</code> |
+|  | [Cocycles.lean](Cocycles.lean) | 1,501 | 91 | 0 | 0 | 1 | 277 (<code>interp_partition</code>) | 11,230 (<code>lemma4_10_counterexample</code>) | [<code>projected_polar_frame</code>](Cocycles.lean#L1240) | <code>lemma4_10</code> |
+|  | [Discrete.lean](Discrete.lean) | 347 | 20 | 0 | 0 | 0 | 289 (<code>remark5_6</code>) | 4,983 (<code>remark5_6</code>) | [<code>polar_edge</code>](Discrete.lean#L69) | — |
 |  | [P2104_07563.lean](../P2104_07563.lean) | 4 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **579** | **38** | **37** | **3** | **38** | **289** (<code>remark5_6</code>) | **497** (<code>Cochain.mk.injEq</code>) | | |
+| **Total / maximum** | | **3,044** | **170** | **37** | **3** | **1** | **335** (<code>polar_sqrt_eq</code>) | **11,894** (<code>lemmaA_3_exists</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.
