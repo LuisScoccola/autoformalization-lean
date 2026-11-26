@@ -166,13 +166,6 @@ theorem proposition56 {Θ : Type} {d : ℕ} (A : HCAlgorithm Θ d) (hA : ∀ θ 
   exact hdisj.mono (sInter_subset_of_mem ⟨⟨_, hC⟩, htrace⟩)
     (sInter_subset_of_mem ⟨⟨_, hC'⟩, htrace'⟩)
 
-/-- Theorem 58. `λ̄-link` with parameters `{λ^{x,y}_con}` is CI-consistent with respect to every
-continuous, compactly supported density. -/
-theorem theorem58 (d : ℕ) (f : Euc d → ℝ) (hf : IsDensity f) :
-    CIConsistent (gammaAlg Kernel.uniform d
-      (fun θ : {p : ℝ × ℝ // 0 < p.1 ∧ 0 < p.2} => lamConCurve θ.1.1 θ.1.2)) f := by
-  sorry
-
 /-- Lemma 92. Distinct clusters of `H(f)(r)` lie in distinct clusters of `H(f)(r - ε)` for some
 `ε > 0`. -/
 theorem lemma92 {d : ℕ} (f : Euc d → ℝ) (hf : IsDensity f) (r : ℝ) (hr : 0 < r)
@@ -565,15 +558,231 @@ theorem lemma107 (M : MPS) [CompactSpace M.carrier] [M.μ.IsOpenPosMeasure] {Ω 
       linarith
   exact (not_lt_of_ge (max_le hLP hH)) hω
 
+
+private theorem dim0_vol : (volume : Measure (Euc 0)) = Measure.dirac 0 :=
+  volume_euclideanSpace_eq_dirac (Fin 0)
+
+private theorem dim0_kvol (s : ℝ) : SlicingCurve.kernelVol Kernel.uniform 0 s = 1 := by
+  have hfun : ∀ x : Euc 0, x = 0 := fun _ => Subsingleton.elim _ _
+  simp [SlicingCurve.kernelVol, hfun, Kernel.uniform, dim0_vol]
+
+private theorem dim0_bar_top (x y ℓ : ℝ) (hx : 0 < x) (hℓ : 0 < ℓ) (hyℓ : y ≤ ℓ) (M : MPS) :
+    (lamConCurve x y).barLink Kernel.uniform 0 M (-ℓ) = Clustering.top M.carrier := by
+  have hdom : {r | r ∈ (lamConCurve x y).dom ∧ ℓ ≤ (lamConCurve x y).phi Kernel.uniform 0 r} = ∅ := by
+    ext r
+    simp only [mem_ofPred_eq, SlicingCurve.dom, lamConCurve, SlicingCurve.phi, dim0_kvol,
+      div_one, Matrix.cons_val_two, Matrix.cons_val_zero, mem_empty_iff_false, iff_false]
+    rintro ⟨⟨hr, hry⟩, hle⟩
+    exact (not_lt_of_ge (ENNReal.ofReal_le_ofReal (hyℓ.trans hle))) hry
+  have hInv : (lamConCurve x y).phiInv Kernel.uniform 0 ℓ = 0 := by
+    rw [SlicingCurve.phiInv, hdom, Real.sInf_empty]
+  have hneg : -ℓ < 0 := neg_lt_zero.mpr hℓ
+  rw [SlicingCurve.barLink, P2005_09048.extend, ite_eq_left (show -ℓ ∈ Iio 0 from hneg), neg_neg, hInv]
+  simp only [lamConCurve, zero_div, sub_zero, mul_one, Matrix.cons_val_zero,
+    Matrix.cons_val_one, Matrix.cons_val_two]
+  rw [kernelLinkage, P2005_09048.extend, ite_eq_right (by simp)]
+  apply ite_eq_left
+  refine ⟨![x,x,-1], by simp [hx], ?_⟩
+  have hle : (![x,x,(-1 : ℝ)] : Fin 3 → ℝ) ≤ ![x,x,0] := by
+    intro i
+    fin_cases i <;> norm_num
+  exact lt_of_le_not_ge hle (fun h => by have h' : (0 : ℝ) ≤ -1 := h 2; linarith)
+
+/-- The density `1` on the one-point space `ℝ⁰`. -/
+def dim0Density : Euc 0 → ℝ := fun _ => 1
+
+private theorem dim0_isDensity : IsDensity dim0Density := by
+  refine ⟨continuous_const, ?_, fun _ => zero_le_one, ?_⟩
+  · exact isCompact_univ.of_isClosed_subset isClosed_closure (subset_univ _)
+  · simp [dim0Density, dim0_vol]
+
+private theorem dim0_measure : densityMeasure dim0Density = Measure.dirac 0 := by
+  simp [densityMeasure, dim0Density, dim0_vol]
+
+set_option backward.isDefEq.respectTransparency false in
+private theorem dim0_bad (x y : ℝ) (hx : 0 < x) (hy : 0 < y) (P : Finset (Euc 0)) (hP : P.Nonempty) :
+    ¬InterleavedWrt (gammaAlg Kernel.uniform 0
+      (fun θ : {p : ℝ × ℝ // 0 < p.1 ∧ 0 < p.2} => lamConCurve θ.1.1 θ.1.2)
+      ⟨(x,y),hx,hy⟩ P) (densityHC (tsupport dim0Density) dim0Density)
+      (closestCorr (P : Set (Euc 0)) (tsupport dim0Density)) 1 := by
+  intro hh
+  let ℓ := max y 3
+  have hℓ : 0 < ℓ := lt_of_lt_of_le (by norm_num) (le_max_right y 3)
+  have ht : (lamConCurve x y).barLink Kernel.uniform 0 (finsetMPS P hP) (-ℓ) = Clustering.top _ :=
+    dim0_bar_top x y ℓ hx hℓ (le_max_left _ _) _
+  have hrs : -ℓ + 1 < 0 := by dsimp [ℓ]; linarith [le_max_right y (3 : ℝ)]
+  have hbot : densityHC (tsupport dim0Density) dim0Density (-ℓ + 1) = Clustering.bot _ := by
+    rw [densityHC, P2005_09048.extend, ite_eq_left (show -ℓ + 1 ∈ Iio 0 from hrs)]
+    have he : {x : tsupport dim0Density | -(-ℓ + 1) ≤ dim0Density x} = ∅ := by
+      ext z
+      simp only [mem_ofPred_eq, dim0Density, mem_empty_iff_false, iff_false]
+      dsimp [ℓ]
+      linarith [le_max_right y (3 : ℝ)]
+    rw [he]
+    have he' : (Clustering.components (∅ : Set ↑(tsupport dim0Density))).clusters = ∅ := by
+      ext C
+      simp [Clustering.components]
+    generalize Clustering.components (∅ : Set ↑(tsupport dim0Density)) = C at he' ⊢
+    cases C
+    cases he'
+    rfl
+  have hs : tsupport dim0Density = univ := by
+    simp [tsupport, dim0Density, Function.support]
+  have hp' := hP
+  obtain ⟨z, hz⟩ := hp'
+  have hzS : z ∈ tsupport dim0Density := hs ▸ mem_univ _
+  let p : ↑(P : Set (Euc 0)) × ↑(tsupport dim0Density) := (⟨z,hz⟩,⟨z,hzS⟩)
+  have hp : p ∈ closestCorr (P : Set (Euc 0)) (tsupport dim0Density) := by
+    left
+    change dist z z = Metric.infDist z (tsupport dim0Density)
+    rw [dist_self, Metric.infDist_zero_of_mem hzS]
+  have hi := (hh (-ℓ)).1
+  change (gammaAlg _ _ _ _ P (-ℓ)).comap _ ≤ (densityHC _ _ (-ℓ + 1)).comap _ at hi
+  simp only [gammaAlg, dite_eq_left hP] at hi
+  rw [ht, hbot] at hi
+  have hmem : univ ∈ ((Clustering.top (P : Set (Euc 0))).comap
+      (fun p : closestCorr (P : Set (Euc 0)) (tsupport dim0Density) => p.1.1)).clusters :=
+    ⟨univ, ⟨rfl, ⟨⟨z,hz⟩, mem_univ _⟩⟩, rfl, ⟨⟨p,hp⟩, mem_univ _⟩⟩
+  obtain ⟨B, ⟨A, hA, _⟩, _⟩ := hi _ hmem
+  exact hA.elim
+
+/-- Theorem 58 as printed fails in dimension `0`. -/
+theorem theorem58_dim0_counterexample : ¬CIConsistent (gammaAlg Kernel.uniform 0
+    (fun θ : {p : ℝ × ℝ // 0 < p.1 ∧ 0 < p.2} => lamConCurve θ.1.1 θ.1.2)) dim0Density := by
+  rintro ⟨θ, hθ⟩
+  let ℙ : Measure PUnit := Measure.dirac PUnit.unit
+  let ξ : ℕ → PUnit → Euc 0 := fun _ _ => 0
+  have hξ : IsIIDSample ℙ ξ (densityMeasure dim0Density) := by
+    refine ⟨fun _ => measurable_const, ?_, fun i => ?_⟩
+    · rw [ProbabilityTheory.iIndepFun_iff_measure_inter_preimage_eq_mul]
+      intro I sets _
+      simp [ℙ, ξ, indicator_apply, Finset.prod_ite_zero]
+    · rw [dim0_measure]
+      exact Measure.map_dirac PUnit.unit
+  have h := hθ 1 zero_lt_one PUnit ℙ ξ hξ
+  have hbad : ∀ n ≥ 1, ℙ {ω | InterleavedWrt
+      (gammaAlg Kernel.uniform 0 (fun t : {p : ℝ × ℝ // 0 < p.1 ∧ 0 < p.2} =>
+        lamConCurve t.1.1 t.1.2) (θ n) (sampleSet ξ n ω)) (densityHC (tsupport dim0Density) dim0Density)
+        (closestCorr (sampleSet ξ n ω : Set (Euc 0)) (tsupport dim0Density)) 1} = 0 := by
+    intro n hn
+    have he : ∀ ω, (sampleSet ξ n ω).Nonempty := fun ω =>
+      ⟨ξ 0 ω, Finset.mem_image.mpr ⟨⟨0, by omega⟩, Finset.mem_univ _, rfl⟩⟩
+    apply measure_eq_zero_iff_ae_notMem.mpr
+    apply Eventually.of_forall
+    intro ω hw
+    exact dim0_bad (θ n).1.1 (θ n).1.2 (θ n).2.1 (θ n).2.2 (sampleSet ξ n ω) (he ω) hw
+  have hzero := tendsto_const_nhds.congr' ((eventually_ge_atTop 1).mono fun n hn => (hbad n hn).symm)
+  exact zero_ne_one (tendsto_nhds_unique hzero h)
+
+private theorem dim0_lam1_admissible : IsAdmissible (fun x : {x : ℝ // 0 < x} => lamConCurve x 1) := by
+  have hdom (x : ℝ) : (lamConCurve x 1).dom = Ioo 0 1 := by
+    ext r
+    change (0 < r ∧ ENNReal.ofReal r < ENNReal.ofReal 1) ↔ (0 < r ∧ r < 1)
+    rw [ENNReal.ofReal_lt_ofReal_iff zero_lt_one]
+  have hc0 (x r : ℝ) : (lamConCurve x 1).γ r 0 = x * (1 - r) := by simp [lamConCurve]
+  have hc1 (x r : ℝ) : (lamConCurve x 1).γ r 1 = x * (1 - r) := by simp [lamConCurve]
+  have hc2 (x r : ℝ) : (lamConCurve x 1).γ r 2 = r := rfl
+  refine ⟨fun x => ⟨?_, ?_, ?_⟩, ?_⟩
+  · refine ⟨by simp [lamConCurve], ?_, ?_, ?_⟩
+    · intro r hr i
+      rw [hdom] at hr
+      fin_cases i
+      · change 0 < (lamConCurve x 1).γ r 0; rw [hc0]; exact mul_pos x.2 (sub_pos.mpr hr.2)
+      · change 0 < (lamConCurve x 1).γ r 1; rw [hc1]; exact mul_pos x.2 (sub_pos.mpr hr.2)
+      · exact hr.1
+    · intro r hr r' hr' hle
+      simp only [hc0, hc1, hc2]
+      exact ⟨mul_le_mul_of_nonneg_left (sub_le_sub_left hle 1) x.2.le,
+        mul_le_mul_of_nonneg_left (sub_le_sub_left hle 1) x.2.le, hle⟩
+    · apply (continuous_pi (fun i => ?_)).continuousOn
+      fin_cases i
+      · change Continuous (fun r => (lamConCurve x 1).γ r 0); simp only [hc0]; fun_prop
+      · change Continuous (fun r => (lamConCurve x 1).γ r 1); simp only [hc1]; fun_prop
+      · exact continuous_id
+  · refine ⟨?_, ?_, ?_, ?_⟩
+    · intro a ha b hb hab
+      change (lamConCurve x 1).γ a 0 = (lamConCurve x 1).γ b 0 at hab
+      rw [hc0, hc0] at hab
+      exact sub_right_injective (mul_left_cancel₀ x.2.ne' hab)
+    · intro a _ b _ hab
+      exact hab
+    · change Tendsto (fun r => (lamConCurve x 1).γ r 0)
+        (comap ENNReal.ofReal (𝓝[<] ENNReal.ofReal (1 : ℝ)) ⊓ 𝓟 (lamConCurve x 1).dom) (𝓝 0)
+      let F := comap ENNReal.ofReal (𝓝[<] ENNReal.ofReal (1 : ℝ)) ⊓ 𝓟 (lamConCurve x 1).dom
+      have ht : Tendsto (fun r : ℝ => ENNReal.ofReal r) F (𝓝 (ENNReal.ofReal 1)) :=
+        (tendsto_comap.mono_left inf_le_left).mono_right nhdsWithin_le_nhds
+      have ht' : Tendsto (fun r : ℝ => (ENNReal.ofReal r).toReal) F (𝓝 (1 : ℝ)) := by
+        simpa only [Function.comp_def, ENNReal.toReal_ofReal zero_le_one] using
+          (ENNReal.continuousAt_toReal ENNReal.ofReal_ne_top).tendsto.comp ht
+      have he : ∀ᶠ r in F, r ∈ (lamConCurve x 1).dom :=
+        Filter.mem_inf_of_right (show (lamConCurve x 1).dom ∈ 𝓟 (lamConCurve x 1).dom by simp)
+      have htid : Tendsto (fun r : ℝ => r) F (𝓝 (1 : ℝ)) := ht'.congr' (by
+        filter_upwards [he] with r hr
+        rw [hdom] at hr
+        exact ENNReal.toReal_ofReal hr.1.le)
+      have hcont : Continuous (fun r : ℝ => (x : ℝ) * (1 - r)) := by fun_prop
+      simpa only [hc0, sub_self, mul_zero, Function.comp_def] using (hcont.tendsto 1).comp htid
+    · exact tendsto_id.mono_left nhdsWithin_le_nhds
+  · refine ⟨?_, ?_⟩
+    · apply (contDiff_pi.mpr (fun i => ?_)).contDiffOn
+      fin_cases i
+      · change ContDiff ℝ 1 (fun r => (lamConCurve x 1).γ r 0); simp only [hc0]; fun_prop
+      · change ContDiff ℝ 1 (fun r => (lamConCurve x 1).γ r 1); simp only [hc1]; fun_prop
+      · exact contDiff_id
+    · intro r hr i
+      have hderiv : HasDerivAt (fun r : ℝ => (x : ℝ) * (1 - r)) ((x : ℝ) * (0 - 1)) r :=
+        ((hasDerivAt_const r (1 : ℝ)).sub (hasDerivAt_id r)).const_mul (x : ℝ)
+      fin_cases i
+      · change deriv (fun r => (lamConCurve x 1).γ r 0) r ≠ 0
+        simp only [hc0, hderiv.deriv]; exact mul_ne_zero x.2.ne' (by norm_num)
+      · change deriv (fun r => (lamConCurve x 1).γ r 1) r ≠ 0
+        simp only [hc1, hderiv.deriv]; exact mul_ne_zero x.2.ne' (by norm_num)
+      · change deriv (id : ℝ → ℝ) r ≠ 0
+        rw [(hasDerivAt_id r).deriv]
+        exact one_ne_zero
+  · intro b hb
+    refine ⟨⟨b / 2, by positivity⟩, fun r hr => ?_⟩
+    rw [hdom] at hr
+    simp only [hc0, hc1]
+    have hle : (b / 2) * (1 - r) ≤ b / 2 := by
+      calc
+        _ ≤ (b / 2) * 1 := mul_le_mul_of_nonneg_left (by linarith [hr.1]) (by positivity)
+        _ = _ := mul_one _
+    exact ⟨hle.trans_lt (by linarith), hle.trans_lt (by linarith)⟩
+
+/-- Theorem 108 as printed fails in dimension `0`, for an admissible family. -/
+theorem theorem108_dim0_counterexample : ∃ (Γ : {x : ℝ // 0 < x} → SlicingCurve), IsAdmissible Γ ∧
+    (∫⁻ x : Euc 0, (Kernel.uniform.toFun (‖x‖).toNNReal : ℝ≥0∞)) ≠ ∞ ∧
+    ¬CIConsistent (gammaAlg Kernel.uniform 0 Γ) dim0Density := by
+  refine ⟨fun x => lamConCurve x 1, dim0_lam1_admissible, ?_, ?_⟩
+  · simp [dim0_vol, Kernel.uniform]
+  · rintro ⟨θ, hθ⟩
+    apply theorem58_dim0_counterexample
+    exact ⟨fun n => ⟨((θ n).1, 1), (θ n).2, zero_lt_one⟩, hθ⟩
+
 /-- Theorem 108. For an admissible family of slicing curves and any kernel, `γ̄-link` is
 CI-consistent with respect to every continuous, compactly supported density.
 
 **Gap (missing hypothesis).** The proof normalizes by `v_s` through Lemma 96, so it needs the
-hypothesis `hK` of `lemma96`. Theorem 58 is an instance with the uniform kernel. -/
-theorem theorem108 {Θ : Type} (K : Kernel) (d : ℕ)
+hypothesis `hK` of `lemma96`. Theorem 58 is an instance with the uniform kernel.
+
+**Gap (missing hypothesis).** In dimension `0` the statement fails:
+see `theorem108_dim0_counterexample`. The hypothesis `hd : 0 < d` excludes this case. -/
+theorem theorem108 {Θ : Type} (K : Kernel) (d : ℕ) (hd : 0 < d)
     (hK : ∫⁻ x : Euc d, (K.toFun (‖x‖).toNNReal : ℝ≥0∞) ≠ ∞) (Γ : Θ → SlicingCurve)
     (hΓ : IsAdmissible Γ) (f : Euc d → ℝ) (hf : IsDensity f) :
     CIConsistent (gammaAlg K d Γ) f := by
+  sorry
+/-- Theorem 58. `λ̄-link` with parameters `{λ^{x,y}_con}` is CI-consistent with respect to every
+continuous, compactly supported density.
+
+Stated after Theorem 108, which its proof uses.
+
+**Gap (missing hypothesis).** In dimension `0` the statement fails:
+see `theorem58_dim0_counterexample`. The hypothesis `hd : 0 < d` excludes this case. -/
+theorem theorem58 (d : ℕ) (hd : 0 < d) (f : Euc d → ℝ) (hf : IsDensity f) :
+    CIConsistent (gammaAlg Kernel.uniform d
+      (fun θ : {p : ℝ × ℝ // 0 < p.1 ∧ 0 < p.2} => lamConCurve θ.1.1 θ.1.2)) f := by
   sorry
 
 end P2005_09048
