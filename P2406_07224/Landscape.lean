@@ -27,6 +27,6 @@ landscape are semilinearly determined on grids. Results used: Propositions D.5 a
 theorem theorem1_2 (i kk : ℕ) (hkk : 1 ≤ kk) (z₀ : Grade n) :
     SemilinearlyDeterminedOnGrids (sortHil k i (n := n) (S := S)) ∧
       SemilinearlyDeterminedOnGrids (evalLandscape k i kk z₀ (S := S)) := by
-  sorry
+  exact ⟨(propositionD_5 k i).1, (propositionD_8 k i kk hkk).1 z₀⟩
 
 end P2406_07224
