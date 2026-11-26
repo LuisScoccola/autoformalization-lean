@@ -436,3 +436,38 @@ name = "P2604_07022.theoremA_20"
 [[P2604_07022.main]]
 label = "Corollary A.22 (no-go stability for additive invariants)"
 name = "P2604_07022.corollaryA_22"
+
+[P2005_09048]
+title = "Stable and Consistent Density-Based Clustering via Multiparameter Persistence"
+author = "Alexander Rolle, Luis Scoccola"
+kind = "[arXiv:2005.09048](https://arxiv.org/abs/2005.09048)"
+year = 2020
+namespace = "P2005_09048"
+
+[[P2005_09048.main]]
+label = "Theorem 38 (kernel linkage is uniformly continuous)"
+name = "P2005_09048.theorem38"
+
+[[P2005_09048.main]]
+label = "Corollary 39 (degree-Rips is 2-Lipschitz)"
+name = "P2005_09048.corollary39"
+
+[[P2005_09048.main]]
+label = "Theorem 58 (λ-linkage is consistent)"
+name = "P2005_09048.theorem58"
+
+[[P2005_09048.main]]
+label = "Theorem 67 (barcodes of hierarchical clusterings)"
+name = "P2005_09048.theorem67_exists"
+
+[[P2005_09048.main]]
+label = "Proposition 69 (bottleneck stability)"
+name = "P2005_09048.proposition69_dist"
+
+[[P2005_09048.main]]
+label = "Theorem 84 (stability of persistence-based flattening)"
+name = "P2005_09048.theorem84"
+
+[[P2005_09048.main]]
+label = "Theorem 108 (γ-linkage is consistent)"
+name = "P2005_09048.theorem108"
