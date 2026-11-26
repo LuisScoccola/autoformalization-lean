@@ -423,7 +423,12 @@ theorem lemma4_9 {n : Type} [Fintype n] (ε : ℝ≥0∞) (Φ : ι → B → Mat
   exact (close_left_mul ((hΦ i).2 y hij.1)).mp h
 
 /-- Lemma 4.10. Witnesses `Ω` of `Φ` and `Λ` of `Ψ` satisfy
-`d_Z(Ω, Λ) ≤ ε + δ + √2 d_T(Φ, Ψ)`. -/
+`d_Z(Ω, Λ) ≤ ε + δ + √2 d_T(Φ, Ψ)`.
+
+**Gap (error).** The bound is false. Exact witnesses `Φ_iᵗ Φ_j` of frames on a one-point base,
+with `Φ = id` and `Ψ` given by rotations with cosine `4/5`, have `d_T ≤ 1` and `d_Z > √2`
+(`lemma4_10_counterexample`). The printed proof bounds `‖Φ_iᵗ Φ_j - Ψ_iᵗ Ψ_j‖` by
+`√2 ‖Φ_i - Ψ_i‖` alone, which ignores the change in `Φ_j`. -/
 theorem lemma4_10 {n : Type} [Fintype n] (ε δ : ℝ≥0∞) (Φ Ψ : ι → B → Matrix n (Fin d) ℝ)
     (hΦ : IsLT U d Φ) (hΨ : IsLT U d Ψ) (Ω Λ : ι → ι → B → Matrix (Fin d) (Fin d) ℝ)
     (hΩ : IsWitness U ε Φ Ω) (hΛ : IsWitness U δ Ψ Λ) :
