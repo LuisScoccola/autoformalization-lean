@@ -38,8 +38,19 @@ theorem lemma92 {d : ℕ} (f : Euc d → ℝ) (hf : IsDensity f) (r : ℝ) (hr :
       ∃ B' ∈ (densityHC (tsupport f) f (-(r - ε))).clusters, B ≠ B' ∧ A ⊆ B ∧ A' ⊆ B' := by
   sorry
 
-/-- Lemma 96. `f_s / v_s → f` uniformly on `S(f)` as `s → 0`. -/
-theorem lemma96 (K : Kernel) {d : ℕ} (f : Euc d → ℝ) (hf : IsDensity f) :
+/-- The uniform kernel satisfies the hypothesis `hK` of `lemma96` and `theorem108` in every
+dimension: its Euclidean integral is the volume of the unit ball. -/
+theorem uniform_euclidean_finite (d : ℕ) :
+    ∫⁻ x : Euc d, (Kernel.uniform.toFun (‖x‖).toNNReal : ℝ≥0∞) ≠ ∞ := by
+  sorry
+
+/-- Lemma 96. `f_s / v_s → f` uniformly on `S(f)` as `s → 0`.
+
+**Gap (missing hypothesis).** Definition 25 only asks `∫₀^∞ K < ∞`, which does not make
+`v_s = ∫_{ℝ^d} K(‖x‖/s) dx` finite: `K(r) = (1 + r)⁻²` in `d = 2` has `v_s = ∞`. The hypothesis
+`hK` requires a finite Euclidean kernel integral in dimension `d`. -/
+theorem lemma96 (K : Kernel) {d : ℕ}
+    (hK : ∫⁻ x : Euc d, (K.toFun (‖x‖).toNNReal : ℝ≥0∞) ≠ ∞) (f : Euc d → ℝ) (hf : IsDensity f) :
     ∀ ε > 0, ∃ δ > 0, ∀ s, 0 < s → s < δ → ∀ x ∈ tsupport f,
       |(kde K (densityMeasure f) s x).toReal / SlicingCurve.kernelVol K d s - f x| < ε := by
   sorry
@@ -63,8 +74,12 @@ theorem lemma107 (M : MPS) [CompactSpace M.carrier] [M.μ.IsOpenPosMeasure] {Ω 
   sorry
 
 /-- Theorem 108. For an admissible family of slicing curves and any kernel, `γ̄-link` is
-CI-consistent with respect to every continuous, compactly supported density. -/
-theorem theorem108 {Θ : Type} (K : Kernel) (d : ℕ) (Γ : Θ → SlicingCurve)
+CI-consistent with respect to every continuous, compactly supported density.
+
+**Gap (missing hypothesis).** The proof normalizes by `v_s` through Lemma 96, so it needs the
+hypothesis `hK` of `lemma96`. Theorem 58 is an instance with the uniform kernel. -/
+theorem theorem108 {Θ : Type} (K : Kernel) (d : ℕ)
+    (hK : ∫⁻ x : Euc d, (K.toFun (‖x‖).toNNReal : ℝ≥0∞) ≠ ∞) (Γ : Θ → SlicingCurve)
     (hΓ : IsAdmissible Γ) (f : Euc d → ℝ) (hf : IsDensity f) :
     CIConsistent (gammaAlg K d Γ) f := by
   sorry

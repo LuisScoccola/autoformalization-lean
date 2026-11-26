@@ -107,10 +107,11 @@ theorem proposition121_self (H : ℝ → Clustering X) (hH : Monotone H) (τ : �
     Interleaved (prune H (ENNReal.ofReal τ)) H τ := by
   sorry
 
-/-- Proposition 121, second part. Pruning preserves `ε`-interleavings with respect to `R`. -/
+/-- Proposition 121, second part. Pruning preserves `ε`-interleavings with respect to a
+correspondence `R`. -/
 theorem proposition121 (H : ℝ → Clustering X) (E : ℝ → Clustering Y) (hH : Monotone H)
-    (hE : Monotone E) (R : Set (X × Y)) (ε : ℝ) (hε : 0 ≤ ε) (hI : InterleavedWrt H E R ε)
-    (τ : ℝ) (hτ : 0 ≤ τ) :
+    (hE : Monotone E) (R : Set (X × Y)) (hR : IsCorr R) (ε : ℝ) (hε : 0 ≤ ε)
+    (hI : InterleavedWrt H E R ε) (τ : ℝ) (hτ : 0 ≤ τ) :
     InterleavedWrt (prune H (ENNReal.ofReal τ)) (prune E (ENNReal.ofReal τ)) R ε := by
   sorry
 

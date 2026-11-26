@@ -18,9 +18,12 @@ namespace P2005_09048
 open Clustering
 
 /-- Lemma 88. `K⁻¹` is non-increasing, vanishes from `K(0)` on, and
-`(μ ∗ K_s)(x) = ∫₀^∞ μ(B(x, s K⁻¹(r))) dr`. -/
+`(μ ∗ K_s)(x) = ∫₀^∞ μ(B(x, s K⁻¹(r))) dr`.
+
+**Gap (imprecise).** The paper defines `K⁻¹` on `ℝ_{>0}`, so
+antitonicity is stated on `(0, ∞)`. -/
 theorem lemma88 (K : Kernel) (M : MPS) (s : ℝ) (hs : 0 < s) (x : M.carrier) :
-    Antitone K.inv ∧ (∀ t, K.toFun 0 ≤ t → K.inv t = 0) ∧
+    AntitoneOn K.inv (Ioi 0) ∧ (∀ t, K.toFun 0 ≤ t → K.inv t = 0) ∧
       kde K M.μ s x = ∫⁻ r in Ioi (0 : ℝ), M.μ (Metric.ball x (s * K.inv r.toNNReal)) := by
   sorry
 
