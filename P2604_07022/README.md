@@ -16,11 +16,11 @@ over the incidence algebra) are not stated. Lemma A.19 is stated as full faithfu
 
 | Result | Lean | Open `sorry` declarations | Status |
 |:---|:---|---:|:---|
-| Theorem A.1 (Möbius homology computes Betti tables) | `theoremA_1` | 1 | open (contains `sorry`) |
-| Theorem A.2 (Möbius homology of the kernel module computes relative Betti tables) | `theoremA_2` | 1 | open (contains `sorry`) |
-| Proposition A.11 (dual Möbius homology is Ext into simples) | `propositionA_11` | 1 | open (contains `sorry`) |
-| Theorem A.20 (additive uniformly continuous maps collapse finite distances) | `theoremA_20` | 1 | open (contains `sorry`) |
-| Corollary A.22 (no-go stability for additive invariants) | `corollaryA_22` | 1 | open (contains `sorry`) |
+| Theorem A.1 (Möbius homology computes Betti tables) | `theoremA_1` | 0 | **proved** |
+| Theorem A.2 (Möbius homology of the kernel module computes relative Betti tables) | `theoremA_2` | 0 | **proved** |
+| Proposition A.11 (dual Möbius homology is Ext into simples) | `propositionA_11` | 0 | **proved** |
+| Theorem A.20 (additive uniformly continuous maps collapse finite distances) | `theoremA_20` | 0 | **proved** |
+| Corollary A.22 (no-go stability for additive invariants) | `corollaryA_22` | 0 | **proved** |
 
 *Open `sorry` declarations* counts distinct declarations in this project that contain `sorry`
 and are reached through the result's statement or proof, including the result itself when it
@@ -52,11 +52,11 @@ _No changes recorded yet._
 | Prefix | File | Lines | Statements | Defs | Types | `sorry`s | Max statement DAG (statement) | Max proof DAG (proof) | Max proof dependency footprint | Theorems with `sorry` |
 |:---|:---|---:|---:|---:|---:|---:|:---|:---|:---|:---|
 |  | [Basic.lean](Basic.lean) | 221 | 12 | 27 | 0 | 0 | 1,112 (<code>boundary.eq_1</code>) | 6,451 (<code>chainMap_boundary</code>) | [<code>chainMap_boundary</code>](Basic.lean#L74) | — |
-|  | [Hooks.lean](Hooks.lean) | 56 | 5 | 0 | 0 | 5 | 637 (<code>theoremA_2</code>) | 706 (<code>theoremA_2</code>) | — | <code>lemmaA_17</code>, <code>lemmaA_19</code>, <code>propositionA_16_exact</code>, <code>propositionA_16_projective</code>, <code>theoremA_2</code> |
-|  | [Mobius.lean](Mobius.lean) | 63 | 6 | 0 | 0 | 6 | 2,550 (<code>lemmaA_7</code>) | 2,619 (<code>lemmaA_7</code>) | — | <code>lemmaA_13</code>, <code>lemmaA_7</code>, <code>lemmaA_8</code>, <code>lemmaA_9</code>, <code>propositionA_11</code>, <code>theoremA_1</code> |
-|  | [NoGo.lean](NoGo.lean) | 81 | 3 | 2 | 1 | 3 | 977 (<code>corollaryA_22</code>) | 1,047 (<code>corollaryA_22</code>) | — | <code>corollaryA_22</code>, <code>lemmaA_21</code>, <code>theoremA_20</code> |
+|  | [Hooks.lean](Hooks.lean) | 1,671 | 35 | 0 | 0 | 0 | 5,169 (<code>rankAt_eq_iff_lifts._proof_1_1</code>) | 43,968 (<code>theoremA_2</code>) | [<code>hook_kernel_dual</code>](Hooks.lean#L1367) | — |
+|  | [Mobius.lean](Mobius.lean) | 1,203 | 38 | 0 | 0 | 0 | 8,474 (<code>homology_delta_natural</code>) | 86,724 (<code>mobius_ext_natural</code>) | [<code>pfd_resolvable</code>](Mobius.lean#L825) | — |
+|  | [NoGo.lean](NoGo.lean) | 639 | 20 | 2 | 1 | 0 | 977 (<code>corollaryA_22</code>) | 21,480 (<code>interpolatingPath</code>) | [<code>pathPartition</code>](NoGo.lean#L35) | — |
 |  | [P2604_07022.lean](../P2604_07022.lean) | 4 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **425** | **26** | **29** | **1** | **14** | **2,550** (<code>lemmaA_7</code>) | **6,451** (<code>chainMap_boundary</code>) | | |
+| **Total / maximum** | | **3,738** | **105** | **29** | **1** | **0** | **8,474** (<code>homology_delta_natural</code>) | **86,724** (<code>mobius_ext_natural</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.
