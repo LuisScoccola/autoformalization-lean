@@ -16,7 +16,7 @@ Lean formalizations of papers by Luis Scoccola.
 | [P2506_01828](P2506_01828/README.md) | Benjamin Blanchette, Justin Desrochers, Eric J. Hanson, Luis Scoccola, *Stabilization of the Spread-Global Dimension* ([arXiv:2506.01828](https://arxiv.org/abs/2506.01828v2), 2025) | 113,921 | 40176/40176 | 0 | 7/7 | 5 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
 | [P2505_13412](P2505_13412/README.md) | Thomas Brüstle, Steve Oudot, Luis Scoccola, Hugh Thomas, *Counts and end-curves in two-parameter persistence* ([arXiv:2505.13412](https://arxiv.org/abs/2505.13412v2), 2025) | 28,593 | 1265/1265 | 0 | 8/8 | 13 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
 | [P2306_03801](P2306_03801/README.md) | David Loiseaux, Luis Scoccola, Mathieu Carrière, Magnus Bakke Botnan, Steve Oudot, *Stable Vectorization of Multiparameter Persistent Homology using Signed Barcodes as Measures* ([arXiv:2306.03801](https://arxiv.org/abs/2306.03801v2), 2023) | 2,784 | 100/100 | 0 | 7/7 | 2 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
-| [P2010_05378](P2010_05378/README.md) | Edoardo Lanari, Luis Scoccola, *Rectification of interleavings and a persistent Whitehead theorem* ([arXiv:2010.05378](https://arxiv.org/abs/2010.05378), 2020) | 786 | 4/37 | 33 | 0/6 | 2 (2 open) | `Classical.choice`, `Quot.sound`, `propext` |
+| [P2010_05378](P2010_05378/README.md) | Edoardo Lanari, Luis Scoccola, *Rectification of interleavings and a persistent Whitehead theorem* ([arXiv:2010.05378](https://arxiv.org/abs/2010.05378), 2020) | 4,821 | 114/123 | 6 | 2/6 | 8 (8 open) | `Classical.choice`, `Quot.sound`, `propext` |
 
 <!-- END GENERATED: projects -->
 

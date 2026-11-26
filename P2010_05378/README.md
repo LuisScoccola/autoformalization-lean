@@ -16,10 +16,10 @@ Conjecture 5.15 are not stated.
 
 | Result | Lean | Open `sorry` declarations | Status |
 |:---|:---|---:|:---|
-| Theorem A (rectification of interleavings) | `theoremA` | 1 | open (contains `sorry`) |
+| Theorem A (rectification of interleavings) | `theoremA` | 1 | open |
 | Proposition 3.12 (lower bound 3/2) | `proposition3_12` | 1 | open (contains `sorry`) |
-| Proposition 3.14 (no rectification for m = 2) | `proposition3_14` | 1 | open (contains `sorry`) |
-| Proposition 4.5 (filtered iff projective cofibrant) | `proposition4_5` | 1 | open (contains `sorry`) |
+| Proposition 3.14 (no rectification for m = 2) | `proposition3_14` | 0 | **proved** |
+| Proposition 4.5 (filtered iff projective cofibrant) | `proposition4_5` | 0 | **proved** |
 | Theorem B (persistent Whitehead, sSet) | `theoremB_sSet` | 1 | open (contains `sorry`) |
 | Theorem B (persistent Whitehead, Top) | `theoremB_top` | 1 | open (contains `sorry`) |
 
@@ -36,8 +36,14 @@ contains `sorry`. A **proved** result uses only `propext`,
 
 | Severity | Where | Kind | Lean | Status | Note |
 |:---|:---|:---|:---|:---|:---|
-| low | Example 5.8 | imprecise | [`example5_8`](Whitehead.lean#L30) | open (`sorry`) | The paper says "any `n`-cofibrant persistent simplicial set". An `n`-cofibration may attach cells in any order of dimension, for example a `0`-dimensional and then a `2`-dimensional extension for `n = 1`, while Definition 5.7 attaches `i`-cells at step `i`. This statement uses the hypotheses of Lemma 5.5 instead. |
-| low | — | typo | [`theoremB_sSet`](Whitehead.lean#L81) | open (`sorry`) | The proof writes `S_{4(d+1)δ, 8(n+1)δ}`, where `8(d+1)δ` is meant. |
+| medium | Proposition 3.5 | proof gap | [`proposition3_5`](Interleavings.lean#L1376) | open (`sorry`) | For `m ≥ 2` the proof uses `e_m(n) = e(n // m) · m`. Then `A` and `e_m^* A` are not `(m, 0)`-interleaved: `e_m(m + 1) = 0` and `m + 1 > 0 + m`. The step diagram `A(n) = (0 < n)` in `Set^ℤ` shows this. A repair keeps the even blocks of `ℤ` and sends each odd block `[km, km + m)` to `km - 1`. Then `n - e'(n) ≤ m`. This repair does not justify the splice either: for `m = 2`, `A(n) = (1 ≤ n)` and `B(n) = (3 ≤ n)` are `2`-interleaved, but the splice needs a map `A(1) → B(2) = ∅`. The alternating chain of the paper gives the bound `3m - 1`. Open after the retry ladder. |
+| medium | Proposition 3.12 | proof gap | [`proposition3_12`](LowerBound.lean#L120) | open (`sorry`) | Open after the retry ladder. The proof needs Toda brackets and the nontriviality of this bracket, and Mathlib has neither. |
+| medium | Example 5.8 | proof gap | [`example5_8`](Whitehead.lean#L292) | open (`sorry`) | Open after the retry ladder. The proof needs a homeomorphism of pairs between `&#124;∂Δⁿ → Δⁿ&#124;` and `Sⁿ⁻¹ → Dⁿ`. Mathlib identifies only the realized simplex. |
+| medium | Lemma 5.12 | proof gap | [`lemma5_12`](Whitehead.lean#L402) | open (`sorry`) | Open after the retry ladder. The proof needs a natural comparison between based simplex classes of Kan complexes and homotopy groups of their realizations, which Mathlib lacks. |
+| medium | — | proof gap | [`theoremB_sSet`](Whitehead.lean#L854) | open (`sorry`) | Open after the retry ladder. The proof needs Lemma 5.12, a comparison of projective Kan replacements with the localization, and a filtered cell structure on the cylinder. |
+| medium | — | proof gap | [`theoremB_top`](Whitehead.lean#L871) | open (`sorry`) | Open after the retry ladder. The proof needs a shifted lifting property for Serre fibrations or a dimension-preserving simplicial model of persistent CW-complexes. |
+| low | Example 5.8 | imprecise | [`example5_8`](Whitehead.lean#L292) | open (`sorry`) | The paper says "any `n`-cofibrant persistent simplicial set". An `n`-cofibration may attach cells in any order of dimension, for example a `0`-dimensional and then a `2`-dimensional extension for `n = 1`, while Definition 5.7 attaches `i`-cells at step `i`. This statement uses the hypotheses of Lemma 5.5 instead. |
+| low | — | typo | [`theoremB_sSet`](Whitehead.lean#L854) | open (`sorry`) | The proof writes `S_{4(d+1)δ, 8(n+1)δ}`, where `8(d+1)δ` is meant. |
 
 *Severity*: **high** means the printed statement is false or needs an unstated assumption;
 **medium** means the statement is right but its proof is wrong, incomplete or missing;
@@ -61,12 +67,12 @@ _No changes recorded yet._
 | Prefix | File | Lines | Statements | Defs | Types | `sorry`s | Max statement DAG (statement) | Max proof DAG (proof) | Max proof dependency footprint | Theorems with `sorry` |
 |:---|:---|---:|---:|---:|---:|---:|:---|:---|:---|:---|
 |  | [Basic.lean](Basic.lean) | 424 | 8 | 50 | 4 | 0 | 3,202 (<code>PiInterleaving.mk.inj</code>) | 5,462 (<code>PiInterleaving.mk.injEq</code>) | [<code>shift_naturality_apply</code>](Basic.lean#L231) | — |
-|  | [Filtered.lean](Filtered.lean) | 72 | 6 | 2 | 0 | 6 | 300 (<code>lemma4_4_transfinite</code>) | 399 (<code>lemma4_4_transfinite</code>) | — | <code>example4_6</code>, <code>lemma4_3</code>, <code>lemma4_4_cell</code>, <code>lemma4_4_retract</code>, <code>lemma4_4_transfinite</code>, <code>proposition4_5</code> |
-|  | [Interleavings.lean](Interleavings.lean) | 124 | 14 | 0 | 0 | 14 | 294 (<code>lemma2_2</code>) | 367 (<code>lemma2_2</code>) | — | <code>dHC_le_dIHC</code>, <code>dHI_le_two_mul_dHC</code>, <code>dIHC_le_dHI</code>, <code>interleaved_trans</code>, <code>lemma2_2</code>, <code>lemma3_1</code>, <code>lemma3_2</code>, <code>lemma3_3</code>, <code>lemma3_3_dual</code>, <code>lemma3_4</code>, <code>lemma3_4_weaklyEquivalent</code>, <code>proposition2_3</code>, <code>proposition3_5</code>, <code>theoremA</code> |
-|  | [LowerBound.lean](LowerBound.lean) | 56 | 5 | 1 | 0 | 4 | 152 (<code>proposition3_14</code>) | 216 (<code>lemma3_11</code>) | — | <code>lemma3_11</code>, <code>lemma3_15</code>, <code>proposition3_12</code>, <code>proposition3_14</code> |
-|  | [Whitehead.lean](Whitehead.lean) | 105 | 9 | 0 | 0 | 9 | 397 (<code>lemma5_11</code>) | 468 (<code>lemma5_11</code>) | — | <code>corollary5_13</code>, <code>example5_6</code>, <code>example5_8</code>, <code>lemma5_11</code>, <code>lemma5_12</code>, <code>lemma5_5</code>, <code>lemma5_9</code>, <code>theoremB_sSet</code>, <code>theoremB_top</code> |
+|  | [Filtered.lean](Filtered.lean) | 1,320 | 29 | 2 | 0 | 0 | 1,047 (<code>orderedCellMaps</code>) | 33,409 (<code>projCofibrantOfFiltered</code>) | [<code>proposition4_5</code>](Filtered.lean#L1310) | — |
+|  | [Interleavings.lean](Interleavings.lean) | 1,475 | 44 | 0 | 0 | 1 | 720 (<code>addShiftHom_cancel</code>) | 13,493 (<code>chain_localized_fraction</code>) | [<code>model_weak_of_localized_iso</code>](Interleavings.lean#L1152) | <code>proposition3_5</code> |
+|  | [LowerBound.lean](LowerBound.lean) | 712 | 22 | 1 | 0 | 1 | 537 (<code>squareConnectionInvariant</code>) | 43,081 (<code>circleSquares</code>) | [<code>lemma3_15</code>](LowerBound.lean#L511) | <code>proposition3_12</code> |
+|  | [Whitehead.lean](Whitehead.lean) | 885 | 25 | 0 | 0 | 4 | 486 (<code>gen_lifting_iff</code>) | 33,160 (<code>simplicialSkeletonExtensions</code>) | [<code>simplicialSkeletonExtensions</code>](Whitehead.lean#L19) | <code>example5_8</code>, <code>lemma5_12</code>, <code>theoremB_sSet</code>, <code>theoremB_top</code> |
 |  | [P2010_05378.lean](../P2010_05378.lean) | 5 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **786** | **42** | **53** | **4** | **33** | **3,202** (<code>PiInterleaving.mk.inj</code>) | **5,462** (<code>PiInterleaving.mk.injEq</code>) | | |
+| **Total / maximum** | | **4,821** | **128** | **53** | **4** | **6** | **3,202** (<code>PiInterleaving.mk.inj</code>) | **43,081** (<code>circleSquares</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.
