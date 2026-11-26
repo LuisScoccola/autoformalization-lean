@@ -1380,7 +1380,10 @@ and Proposition 2.3.
 **Gap (proof gap).** For `m ≥ 2` the proof uses `e_m(n) = e(n // m) · m`. Then `A` and `e_m^* A`
 are not `(m, 0)`-interleaved: `e_m(m + 1) = 0` and `m + 1 > 0 + m`. The step diagram
 `A(n) = (0 < n)` in `Set^ℤ` shows this. A repair keeps the even blocks of `ℤ` and sends each
-odd block `[km, km + m)` to `km - 1`. Then `n - e'(n) ≤ m`, and the bound `2m` follows. -/
+odd block `[km, km + m)` to `km - 1`. Then `n - e'(n) ≤ m`.
+This repair does not justify the splice either: for `m = 2`, `A(n) = (1 ≤ n)` and
+`B(n) = (3 ≤ n)` are `2`-interleaved, but the splice needs a map `A(1) → B(2) = ∅`.
+The alternating chain of the paper gives the bound `3m - 1`. Open after the retry ladder. -/
 theorem proposition3_5 (M : ScoccolaPhd.ModelCategory C) (A B : ℤ ⥤ C) {m : ℕ} (hm : 1 ≤ m)
     (h : HomotopyCommutativeInterleaved M.str.W A B (m : ℤ) (m : ℤ)) :
     HomotopyInterleaved M.str.W A B (2 * m : ℤ) (2 * m : ℤ) := by
