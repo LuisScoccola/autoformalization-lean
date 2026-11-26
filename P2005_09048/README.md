@@ -16,13 +16,13 @@ Mathlib has no Wasserstein distance. Algorithm 2, Theorem 113 (cited), Lemmas 99
 
 | Result | Lean | Open `sorry` declarations | Status |
 |:---|:---|---:|:---|
-| Theorem 38 (kernel linkage is uniformly continuous) | `theorem38` | 1 | open (contains `sorry`) |
-| Corollary 39 (degree-Rips is 2-Lipschitz) | `corollary39` | 1 | open (contains `sorry`) |
-| Theorem 58 (λ-linkage is consistent) | `theorem58` | 1 | open (contains `sorry`) |
-| Theorem 67 (barcodes of hierarchical clusterings) | `theorem67_exists` | 1 | open (contains `sorry`) |
-| Proposition 69 (bottleneck stability) | `proposition69_dist` | 1 | open (contains `sorry`) |
-| Theorem 84 (stability of persistence-based flattening) | `theorem84` | 1 | open (contains `sorry`) |
-| Theorem 108 (γ-linkage is consistent) | `theorem108` | 1 | open (contains `sorry`) |
+| Theorem 38 (kernel linkage is uniformly continuous) | `theorem38` | 0 | **proved** |
+| Corollary 39 (degree-Rips is 2-Lipschitz) | `corollary39` | 0 | **proved** |
+| Theorem 58 (λ-linkage is consistent) | `theorem58` | 0 | **proved** |
+| Theorem 67 (barcodes of hierarchical clusterings) | `theorem67_exists` | 0 | **proved** |
+| Proposition 69 (bottleneck stability) | `proposition69_dist` | 0 | **proved** |
+| Theorem 84 (stability of persistence-based flattening) | `theorem84` | 0 | **proved** |
+| Theorem 108 (γ-linkage is consistent) | `theorem108` | 0 | **proved** |
 
 *Open `sorry` declarations* counts distinct declarations in this project that contain `sorry`
 and are reached through the result's statement or proof, including the result itself when it
@@ -37,7 +37,12 @@ contains `sorry`. A **proved** result uses only `propext`,
 
 | Severity | Where | Kind | Lean | Status | Note |
 |:---|:---|:---|:---|:---|:---|
+| high | Lemma 96 | missing hypothesis | [`lemma96`](Consistency.lean#L263) | formalized | Definition 25 only asks `∫₀^∞ K < ∞`, which does not make `v_s = ∫_{ℝ^d} K(‖x‖/s) dx` finite: `K(r) = (1 + r)⁻²` in `d = 2` has `v_s = ∞`. The hypothesis `hK` requires a finite Euclidean kernel integral in dimension `d`. |
+| high | Theorem 108 | missing hypothesis | [`theorem108`](Consistency.lean#L1657) | formalized | The proof normalizes by `v_s` through Lemma 96, so it needs the hypothesis `hK` of `lemma96`. Theorem 58 is an instance with the uniform kernel. |
+| high | Theorem 108 | missing hypothesis | [`theorem108`](Consistency.lean#L1657) | formalized | In dimension `0` the statement fails: see `theorem108_dim0_counterexample`. The hypothesis `hd : 0 < d` excludes this case. |
+| high | Theorem 58 | missing hypothesis | [`theorem58`](Consistency.lean#L1786) | formalized | In dimension `0` the statement fails: see `theorem58_dim0_counterexample`. The hypothesis `hd : 0 < d` excludes this case. |
 | low | — | imprecise | [`comap`](Defs.lean#L97) | formalized | The paper calls `{ψ⁻¹(Cᵢ)}` a clustering, but a preimage can be empty when `ψ` is not surjective. We discard empty preimages. The paper applies `ψ^*` only to the surjective projections of a correspondence, where nothing is discarded. |
+| low | Lemma 88 | imprecise | [`lemma88`](Stability.lean#L84) | formalized | The paper defines `K⁻¹` on `ℝ_{>0}`, so antitonicity is stated on `(0, ∞)`. |
 
 *Severity*: **high** means the printed statement is false or needs an unstated assumption;
 **medium** means the statement is right but its proof is wrong, incomplete or missing;
@@ -60,14 +65,14 @@ _No changes recorded yet._
 
 | Prefix | File | Lines | Statements | Defs | Types | `sorry`s | Max statement DAG (statement) | Max proof DAG (proof) | Max proof dependency footprint | Theorems with `sorry` |
 |:---|:---|---:|---:|---:|---:|---:|:---|:---|:---|:---|
-|  | [Clustering.lean](Clustering.lean) | 68 | 7 | 0 | 0 | 7 | 165 (<code>proposition14</code>) | 235 (<code>proposition14</code>) | — | <code>lemma87</code>, <code>proposition13</code>, <code>proposition14</code>, <code>proposition18_refl</code>, <code>proposition18_symm</code>, <code>proposition18_triangle</code>, <code>proposition21</code> |
-|  | [Consistency.lean](Consistency.lean) | 72 | 7 | 0 | 0 | 7 | 315 (<code>lemma92</code>) | 385 (<code>lemma92</code>) | — | <code>lemma101</code>, <code>lemma107</code>, <code>lemma92</code>, <code>lemma96</code>, <code>proposition56</code>, <code>theorem108</code>, <code>theorem58</code> |
+|  | [Clustering.lean](Clustering.lean) | 338 | 28 | 0 | 0 | 0 | 178 (<code>dI.eq_1</code>) | 2,653 (<code>bound_of_density_shift</code>) | [<code>theta_le_time</code>](Clustering.lean#L23) | — |
+|  | [Consistency.lean](Consistency.lean) | 1,800 | 55 | 1 | 0 | 0 | 777 (<code>consistency_empirical_approx</code>) | 20,874 (<code>consistency_empirical_approx</code>) | [<code>lemma107</code>](Consistency.lean#L429) | — |
 |  | [Defs.lean](Defs.lean) | 587 | 2 | 93 | 6 | 0 | 243 (<code>FilteredGraph.mk.injEq</code>) | 1,102 (<code>uniformKernel_integral</code>) | [<code>uniformKernel_integral</code>](Defs.lean#L199) | — |
-|  | [Flattening.lean](Flattening.lean) | 81 | 7 | 0 | 0 | 7 | 476 (<code>corollary85</code>) | 540 (<code>corollary85</code>) | — | <code>corollary85</code>, <code>corollary86</code>, <code>lemma120</code>, <code>lemma124</code>, <code>lemma126</code>, <code>proposition83</code>, <code>theorem84</code> |
-|  | [Stability.lean](Stability.lean) | 135 | 16 | 1 | 0 | 16 | 257 (<code>lemma89</code>) | 329 (<code>lemma89</code>) | — | <code>corollary39</code>, <code>corollary42_con</code>, <code>corollary42_cov</code>, <code>lemma88</code>, <code>lemma89</code>, <code>proposition43_con</code>, <code>proposition43_cov</code>, <code>proposition44</code>, <code>proposition45</code>, <code>proposition46</code>, <code>proposition47</code>, <code>proposition48</code>, <code>proposition90</code>, <code>proposition91</code>, <code>theorem38</code>, <code>theorem38_uniform</code> |
-|  | [Structure.lean](Structure.lean) | 124 | 17 | 0 | 0 | 17 | 125 (<code>lemma125</code>) | 196 (<code>lemma125</code>) | — | <code>corollary118</code>, <code>example65</code>, <code>lemma110</code>, <code>lemma111</code>, <code>lemma119_density</code>, <code>lemma119_lambda</code>, <code>lemma125</code>, <code>lemma73</code>, <code>lemma78</code>, <code>lemma81</code>, <code>proposition121</code>, <code>proposition121_self</code>, <code>proposition69</code>, <code>proposition69_dist</code>, <code>proposition74</code>, <code>theorem67_exists</code>, <code>theorem67_unique</code> |
+|  | [Flattening.lean](Flattening.lean) | 2,383 | 94 | 0 | 0 | 0 | 478 (<code>flMatchMap</code>) | 15,117 (<code>flBarcode</code>) | [<code>flThread</code>](Flattening.lean#L1303) | — |
+|  | [Stability.lean](Stability.lean) | 1,874 | 66 | 1 | 0 | 0 | 362 (<code>stability_general_le</code>) | 130,907 (<code>stability_rsl_gap</code>) | [<code>corollary39</code>](Stability.lean#L562) | — |
+|  | [Structure.lean](Structure.lean) | 2,867 | 63 | 0 | 0 | 0 | 600 (<code>alg_barcode._proof_1_11</code>) | 36,093 (<code>alg_barcode</code>) | [<code>thread_at_node</code>](Structure.lean#L235) | — |
 |  | [P2005_09048.lean](../P2005_09048.lean) | 6 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **1,073** | **56** | **94** | **6** | **54** | **476** (<code>corollary85</code>) | **1,102** (<code>uniformKernel_integral</code>) | | |
+| **Total / maximum** | | **9,855** | **308** | **95** | **6** | **0** | **777** (<code>consistency_empirical_approx</code>) | **130,907** (<code>stability_rsl_gap</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.

@@ -19,7 +19,7 @@ Lean formalizations of papers by Luis Scoccola.
 | [P2010_05378](P2010_05378/README.md) | Edoardo Lanari, Luis Scoccola, *Rectification of interleavings and a persistent Whitehead theorem* ([arXiv:2010.05378](https://arxiv.org/abs/2010.05378), 2020) | 4,821 | 114/123 | 6 | 2/6 | 8 (8 open) | `Classical.choice`, `Quot.sound`, `propext` |
 | [P2406_07224](P2406_07224/README.md) | Luis Scoccola, Siddharth Setlur, David Loiseaux, Mathieu Carrière, Steve Oudot, *Differentiability and Optimization of Multiparameter Persistent Homology* ([arXiv:2406.07224](https://arxiv.org/abs/2406.07224), 2024) | 2,935 | 117/117 | 0 | 8/8 | 4 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
 | [P2604_07022](P2604_07022/README.md) | Ulrich Bauer, Thomas Brüstle, Luis Scoccola, *An Algebraic Introduction to Persistence* ([arXiv:2604.07022](https://arxiv.org/abs/2604.07022), 2026) | 3,738 | 98/98 | 0 | 5/5 | 0 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
-| [P2005_09048](P2005_09048/README.md) | Alexander Rolle, Luis Scoccola, *Stable and Consistent Density-Based Clustering via Multiparameter Persistence* ([arXiv:2005.09048](https://arxiv.org/abs/2005.09048), 2020) | 1,073 | 1/55 | 54 | 0/7 | 1 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
+| [P2005_09048](P2005_09048/README.md) | Alexander Rolle, Luis Scoccola, *Stable and Consistent Density-Based Clustering via Multiparameter Persistence* ([arXiv:2005.09048](https://arxiv.org/abs/2005.09048), 2020) | 9,855 | 307/307 | 0 | 7/7 | 6 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
 
 <!-- END GENERATED: projects -->
 
