@@ -896,10 +896,776 @@ theorem lemmaA_19 {T T' : PMod P k} {m m' : HookIdx P → ℕ} (hT : IsHookDecom
         simp only [map_sum, φ.2]
       _ = φ.1 x := congrArg φ.1 hx
 
+private theorem exists_min_hook_cover (M : PMod P k) (hM : PFD M) :
+    ∃ (T : PMod P k) (q : T ⟶ M), ProjectiveCover (rankExactClass P k) q ∧
+      rankExactClass P k (ShortComplex.mk (kernel.ι q) q (kernel.condition q)) := by
+  classical
+  let HK (i : HookIdx P) := hook k i.1.1.1 i.1.1.2
+  let J (i : HookIdx P) : Hook P := ⟨i.1.1.1, i.1.1.2, i.2⟩
+  let A (n : ℕ) := ∃ (H : Fin n → HookIdx P) (q : (⨁ fun i => HK (H i)) ⟶ M),
+    ∀ i : HookIdx P, ∀ f : HK i ⟶ M, ∃ g : HK i ⟶ _, g ≫ q = f
+  have ha : ∃ n, A n := exists_hook_lift M hM
+  let n := Nat.find ha
+  obtain ⟨H, q, hq⟩ := Nat.find_spec ha
+  let G := HK ∘ H
+  let T := ⨁ G
+  change T ⟶ M at q
+  let S := ShortComplex.mk (kernel.ι q) q (kernel.condition q)
+  have hepi : Epi q := (NatTrans.epi_iff_epi_app _).mpr fun a =>
+    (ModuleCat.epi_iff_surjective _).mpr fun x => by
+      let j : HookIdx P := ⟨⟨(a, ⊤), le_top⟩, WithTop.coe_lt_top a⟩
+      obtain ⟨z, hz⟩ := ((hook_eval (J j) M).2 x).mpr (fun b hb => (WithTop.coe_ne_top hb.symm).elim)
+      obtain ⟨w, hw⟩ := hq j z
+      exact ⟨(w.app a).hom ⟨1, hook_birth_one (J j)⟩, (congrArg (fun s : HK j ⟶ M =>
+        (s.app a).hom ⟨1, hook_birth_one (J j)⟩) hw).trans hz⟩
+  let : Epi q := hepi
+  have hT : PFD T := hook_biprod_finite H
+  have hK : PFD (kernel q) := by
+    intro a
+    letI := hT a
+    exact Module.Finite.of_injective ((kernel.ι q).app a).hom ((ModuleCat.mono_iff_injective _).mp inferInstance)
+  have hs : S.ShortExact := {exact := ShortComplex.exact_kernel q}
+  have hr : RankExact S := (rankExact_hook_lifts S hK hT hM hs).mpr fun X f =>
+    hq ⟨⟨(X.birth, X.death), X.birth_lt_death.le⟩, X.birth_lt_death⟩ f
+  have hS : rankExactClass P k S := ⟨hK, hT, hM, hr⟩
+  have hp : (rankExactClass P k).Projective T := by
+    refine ⟨hT, fun V hV f => ?_⟩
+    have hv := (rankExact_hook_lifts V hV.1 hV.2.1 hV.2.2.1 hV.2.2.2.1).mp hV.2.2.2
+    have hl (i : Fin n) : ∃ g : G i ⟶ V.X₂, g ≫ V.g = biproduct.ι G i ≫ f := hv (J (H i)) _
+    choose g hg using hl
+    exact ⟨biproduct.desc g, biproduct.hom_ext' _ _ fun i => by rw [biproduct.ι_desc_assoc, hg]⟩
+  refine ⟨T, q, ⟨hp, ⟨kernel q, kernel.ι q, kernel.condition q, hS⟩, ?_⟩, hS⟩
+  intro e he
+  let x : T ⟶ T := 𝟙 T - e
+  have hxq : x ≫ q = 0 := by rw [Preadditive.sub_comp, Category.id_comp, he, sub_self]
+  let D (i j : Fin n) := biproduct.ι G i ≫ x ≫ biproduct.π G j
+  have hD (i j : Fin n) (he : H i = H j) : D i j = 0 := by
+    by_contra hn
+    let f := D i j
+    let z : G j ≅ G i := eqToIso (congrArg HK he.symm)
+    have hne : f ≫ z.hom ≠ 0 := fun hz => hn ((cancel_mono z.hom).mp (hz.trans zero_comp.symm))
+    let : IsIso (f ≫ z.hom) := hook_self_iso (J (H i)) _ hne
+    let : IsIso f := IsIso.of_isIso_comp_right f z.hom
+    let I := {l : Fin n // l ≠ j}
+    let G' (l : I) := G l.1
+    let q' : (⨁ G') ⟶ M := biproduct.desc (fun l => biproduct.ι G l.1 ≫ q)
+    have hsum : (∑ l : Fin n, D i l ≫ biproduct.ι G l ≫ q) = 0 := by
+      calc
+        _ = (biproduct.ι G i ≫ x) ≫ (∑ l, biproduct.π G l ≫ biproduct.ι G l) ≫ q := by
+          simp only [D, Preadditive.sum_comp, Preadditive.comp_sum, Category.assoc]
+          rfl
+        _ = 0 := by rw [biproduct.total, Category.id_comp, Category.assoc, hxq, comp_zero]
+    have hs₁ : (∑ l : I, D i l.1 ≫ biproduct.ι G l.1 ≫ q) = -(f ≫ biproduct.ι G j ≫ q) := by
+      let w (l : Fin n) := D i l ≫ biproduct.ι G l ≫ q
+      change (∑ l : I, w l.1) = -w j
+      have hw : (∑ l : I, w l.1) = ∑ l ∈ (Finset.univ : Finset (Fin n)).erase j, w l := by
+        rw [← Finset.filter_ne']
+        exact (congrArg (fun z : Finset I => ∑ l ∈ z, w l.1)
+          (Finset.subtype_univ (fun l : Fin n => l ≠ j)).symm).trans
+          (Finset.sum_subtype_eq_sum_filter w (p := fun l => l ≠ j))
+      rw [hw]
+      exact eq_neg_of_add_eq_zero_left ((Finset.sum_erase_add _ w (Finset.mem_univ j)).trans hsum)
+    let t : G j ⟶ (⨁ G') := -(inv f ≫ biproduct.lift (fun l : I => D i l.1))
+    have ht : t ≫ q' = biproduct.ι G j ≫ q := by
+      have hd : biproduct.lift (fun l : I => D i l.1) ≫ q' =
+          ∑ l : I, D i l.1 ≫ biproduct.ι G l.1 ≫ q := biproduct.lift_desc
+      simp only [t, Preadditive.neg_comp, Category.assoc, hd, hs₁, Preadditive.comp_neg,
+        neg_neg, IsIso.inv_hom_id_assoc]
+    let u : T ⟶ (⨁ G') := biproduct.desc (fun l =>
+      if hl : l = j then eqToHom (congrArg G hl) ≫ t else biproduct.ι G' ⟨l, hl⟩)
+    have hu : u ≫ q' = q := by
+      apply biproduct.hom_ext'
+      intro l
+      rw [biproduct.ι_desc_assoc]
+      by_cases hl : l = j
+      · subst l
+        simpa only [dite_true, eqToHom_refl, Category.id_comp] using ht
+      · rw [dite_eq_right hl, biproduct.ι_desc]
+    let d := (Fintype.equivFin I).symm
+    let z' := biproduct.reindex d G'
+    have hl : A (Fintype.card I) := ⟨fun l => H (d l).1, z'.hom ≫ q', fun l a => by
+      obtain ⟨b, hb⟩ := hq l a
+      exact ⟨b ≫ u ≫ z'.inv, by simp [Category.assoc, hu, hb]⟩⟩
+    have hc : Fintype.card I < n := (Fintype.card_subtype_lt (p := fun l : Fin n => l ≠ j)
+      (x := j) (not_not_intro rfl)).trans_eq (Fintype.card_fin n)
+    exact (Nat.not_lt_of_ge (Nat.find_min' ha hl)) hc
+  let L (i : Fin n) := (H i).1
+  have hd (i j : Fin n) (h : D i j ≠ 0) : L j < L i := by
+    have hle : L j ≤ L i := hook_nonzero_direction (J (H i)) (J (H j)) h
+    exact lt_of_le_of_ne hle (fun eq => h (hD i j (Subtype.ext eq.symm)))
+  have ee : Epi e := by
+    constructor
+    intro V f g hfg
+    let w := f - g
+    have hw : e ≫ w = 0 := by rw [Preadditive.comp_sub, hfg, sub_self]
+    have hxw : x ≫ w = w := by rw [Preadditive.sub_comp, Category.id_comp, hw, sub_zero]
+    have hz (i : Fin n) : biproduct.ι G i ≫ w = 0 := by
+      have wf : WellFounded (fun i j : Fin n => L i < L j) := InvImage.wf L Finite.to_wellFoundedLT
+      induction i using wf.induction with
+      | _ i ih =>
+        calc
+          _ = (biproduct.ι G i ≫ x) ≫ (∑ l, biproduct.π G l ≫ biproduct.ι G l) ≫ w := by
+            rw [biproduct.total, Category.id_comp, Category.assoc, hxw]
+          _ = ∑ l, D i l ≫ biproduct.ι G l ≫ w := by
+            simp only [D, Preadditive.sum_comp, Preadditive.comp_sum, Category.assoc]
+            rfl
+          _ = 0 := by
+            apply Finset.sum_eq_zero
+            intro l _
+            by_cases h : D i l = 0
+            · rw [h, zero_comp]
+            · rw [ih l (hd i l h), comp_zero]
+    exact sub_eq_zero.mp (biproduct.hom_ext' _ _ fun i => (hz i).trans comp_zero.symm)
+  apply (NatTrans.isIso_iff_isIso_app _).mpr
+  intro a
+  letI := hT a
+  have hsurj := (ModuleCat.epi_iff_surjective (e.app a)).mp ((NatTrans.epi_iff_epi_app _).mp ee a)
+  exact (ConcreteCategory.isIso_iff_bijective _).mpr
+    ⟨LinearMap.injective_iff_surjective.mpr hsurj, hsurj⟩
+
+private theorem exists_min_rank_resolution (M : PMod P k) (hM : PFD M) :
+    ∃ R : FiniteRelativeResolution (rankExactClass P k) M, R.Minimal := by
+  let V := {T : PMod P k // PFD T}
+  let X (v : V) := (exists_min_hook_cover v.1 v.2).choose
+  let p (v : V) := (exists_min_hook_cover v.1 v.2).choose_spec.choose
+  have hp (v : V) := (exists_min_hook_cover v.1 v.2).choose_spec.choose_spec
+  let Y : ℕ → V := Nat.rec ⟨M, hM⟩ (fun _ v => ⟨kernel (p v), (hp v).2.1⟩)
+  exact ⟨{
+    term n := X (Y n)
+    syzygy n := (Y n).1
+    start := Iso.refl M
+    inclusion n := kernel.ι (p (Y n))
+    quotient n := p (Y n)
+    zero n := kernel.condition (p (Y n))
+    exact n := (hp (Y n)).2
+    projective n := (hp (Y n)).1.1 }, fun n => (hp (Y n)).1⟩
+
+private theorem short_exact_pointwise {Q : Type} [PartialOrder Q] (S : ShortComplex (PMod Q k))
+    (hf : ∀ a, Function.Injective (S.f.app a).hom)
+    (hg : ∀ a, Function.Surjective (S.g.app a).hom)
+    (he : ∀ a, LinearMap.range (S.f.app a).hom = LinearMap.ker (S.g.app a).hom) : S.ShortExact := by
+  refine ShortComplex.ShortExact.mk' ?_ ((NatTrans.mono_iff_mono_app _).mpr
+    (fun a => (ModuleCat.mono_iff_injective _).mpr (hf a))) ((NatTrans.epi_iff_epi_app _).mpr
+    (fun a => (ModuleCat.epi_iff_surjective _).mpr (hg a)))
+  rw [S.exact_iff_isZero_homology, IsZero.iff_id_eq_zero]
+  refine NatTrans.ext (funext fun a => ?_)
+  let E := (evaluation Q (ModuleCat.{0} k)).obj a
+  have hex : (S.map E).Exact := (ShortComplex.moduleCat_exact_iff_range_eq_ker _).mpr (he a)
+  exact (((S.map E).exact_iff_isZero_homology.mp hex).of_iso (S.mapHomologyIso E).symm).eq_of_src _ _
+
+private theorem kerSub_mem_iff {M : PMod P k} {x : IntP P} {v : M.obj x.1.1} :
+    v ∈ kerSub M x ↔ ∀ (b : P) (hb : x.1.2 = (b : WithTop P)),
+      (M.map (homOfLE (WithTop.coe_le_coe.mp (hb ▸ x.2)))).hom v = 0 := by
+  simp only [kerSub, Submodule.mem_iInf, LinearMap.mem_ker]
+  constructor
+  · intro h b hb
+    exact h b (hb ▸ le_rfl)
+  · intro h b hb
+    obtain ⟨d, hd'⟩ := WithTop.ne_top_iff_exists.mp (fun he => WithTop.not_top_le_coe b (he ▸ hb))
+    have hd := hd'.symm
+    let u := homOfLE (WithTop.coe_le_coe.mp (hd ▸ x.2))
+    let w := homOfLE (WithTop.coe_le_coe.mp (hd ▸ hb))
+    change (M.map (u ≫ w)).hom v = 0
+    rw [M.map_comp, ModuleCat.hom_comp, LinearMap.comp_apply, h d hd, map_zero]
+
+private theorem kerSub_map_mem {M N : PMod P k} (f : M ⟶ N) (x : IntP P)
+    (v : kerSub M x) : (f.app x.1.1).hom v ∈ kerSub N x := by
+  apply kerSub_mem_iff.mpr
+  intro b hb
+  let u := homOfLE (WithTop.coe_le_coe.mp (hb ▸ x.2))
+  change (N.map u).hom ((f.app x.1.1).hom v) = 0
+  rw [← naturality_apply, kerSub_mem_iff.mp v.2 b hb, map_zero]
+
+private theorem exists_kernel_functor :
+    ∃ (F : PMod P k ⥤ PMod (IntP P) k) (_ : F.Additive)
+      (e : ∀ M, F.obj M = kernelModule M),
+      (∀ {M N : PMod P k} (f : M ⟶ N) (x : IntP P) (v : kerSub M x),
+        ((eqToHom (e M).symm ≫ F.map f ≫ eqToHom (e N)).app x).hom v =
+          ⟨(f.app x.1.1).hom v, kerSub_map_mem f x v⟩) ∧
+      (∀ S : ShortComplex (PMod P k), rankExactClass P k S → (S.map F).ShortExact) := by
+  let F : PMod P k ⥤ PMod (IntP P) k :=
+    { obj := kernelModule
+      map f := {
+        app x := ModuleCat.ofHom ((f.app x.1.1).hom.restrict (fun v hv => kerSub_map_mem f x ⟨v, hv⟩))
+        naturality := by
+          intro x y p
+          apply ModuleCat.hom_ext
+          apply LinearMap.ext
+          intro v
+          change kerSub _ x at v
+          exact Subtype.ext (naturality_apply f (homOfLE (show x.1 ≤ y.1 from leOfHom p).1) v.1) }
+      map_id M := by
+        apply NatTrans.ext
+        funext x
+        apply ModuleCat.hom_ext
+        exact LinearMap.ext fun v => Subtype.ext rfl
+      map_comp f g := by
+        apply NatTrans.ext
+        funext x
+        apply ModuleCat.hom_ext
+        exact LinearMap.ext fun v => Subtype.ext rfl }
+  have hF : F.Additive := ⟨fun {M N} f g => by
+    apply NatTrans.ext
+    funext x
+    apply ModuleCat.hom_ext
+    exact LinearMap.ext fun v => Subtype.ext rfl⟩
+  letI := hF
+  refine ⟨F, hF, fun _ => rfl, ?_, ?_⟩
+  · intro M N f x v
+    simp only [eqToHom_refl, Category.id_comp, Category.comp_id]
+    rfl
+  · intro S hS
+    have hshort := hS.2.2.2.1
+    have hpoint (b : P) := hshort.map_of_exact ((evaluation P (ModuleCat.{0} k)).obj b)
+    have hf (b : P) : Function.Injective (S.f.app b).hom :=
+      (ModuleCat.mono_iff_injective _).mp (hpoint b).mono_f
+    have he (b : P) : LinearMap.range (S.f.app b).hom = LinearMap.ker (S.g.app b).hom :=
+      (ShortComplex.moduleCat_exact_iff_range_eq_ker _).mp (hpoint b).exact
+    have hlift := (rankExact_hook_lifts S hS.1 hS.2.1 hS.2.2.1 hshort).mp hS.2.2.2
+    apply short_exact_pointwise
+    · intro x v w h
+      exact Subtype.ext (hf x.1.1 (congrArg Subtype.val h))
+    · intro x w
+      by_cases hx : (x.1.1 : WithTop P) = x.1.2
+      · have hw := kerSub_mem_iff.mp w.2 x.1.1 hx.symm
+        have hz : w.1 = 0 := (congrArg (fun z => z.hom w.1) (S.X₃.map_id x.1.1)).symm.trans hw
+        refine ⟨0, ?_⟩
+        rw [map_zero]
+        exact Subtype.ext hz.symm
+      · let H : Hook P := ⟨x.1.1, x.1.2, lt_of_le_of_ne x.2 hx⟩
+        obtain ⟨g, hg⟩ := ((hook_eval H S.X₃).2 w.1).mpr (kerSub_mem_iff.mp w.2)
+        obtain ⟨f, hf'⟩ := hlift H g
+        refine ⟨⟨(f.app H.birth).hom ⟨1, hook_birth_one H⟩,
+          kerSub_mem_iff.mpr (((hook_eval H S.X₂).2 _).mp ⟨f, rfl⟩)⟩, ?_⟩
+        exact Subtype.ext ((congrArg (fun u : hook k H.birth H.death ⟶ S.X₃ =>
+          (u.app H.birth).hom ⟨1, hook_birth_one H⟩) hf').trans hg)
+    · intro x
+      apply le_antisymm
+      · rw [LinearMap.range_le_ker_iff]
+        exact congrArg ModuleCat.Hom.hom (congrArg (fun f => f.app x) (S.map F).zero)
+      · intro v hv
+        have hh := LinearMap.mem_ker.mp hv
+        have hz : (S.g.app x.1.1).hom v.1 = 0 := congrArg (fun z : kerSub S.X₃ x => z.1) hh
+        obtain ⟨w, hw⟩ : v.1 ∈ LinearMap.range (S.f.app x.1.1).hom :=
+          (he x.1.1).symm ▸ LinearMap.mem_ker.mpr hz
+        have hker : w ∈ kerSub S.X₁ x := by
+          apply kerSub_mem_iff.mpr
+          intro b hb
+          let p := homOfLE (WithTop.coe_le_coe.mp (hb ▸ x.2))
+          apply hf b
+          rw [naturality_apply, hw, kerSub_mem_iff.mp v.2 b hb, map_zero]
+        exact ⟨⟨w, hker⟩, Subtype.ext hw⟩
+
+private theorem ker_hook_mem (i : HookIdx P) (y : IntP P)
+    (v : (hookSupport i.1.1.1 i.1.1.2).value k y.1.1) :
+    v ∈ kerSub (hook k i.1.1.1 i.1.1.2) y ↔
+      ((v : k) = 0 ∨ (i.1 ≤ y ∧ ¬ i.1.1.2 ≤ (y.1.1 : WithTop P))) := by
+  let U := hookSupport i.1.1.1 i.1.1.2
+  constructor
+  · intro hv
+    by_cases he : (v : k) = 0
+    · exact Or.inl he
+    have hu : y.1.1 ∈ U.set := by by_contra h; exact he (U.value_coe_eq_zero h v)
+    refine Or.inr ⟨⟨hu.1, ?_⟩, hu.2⟩
+    by_contra hd
+    have htop : y.1.2 ≠ ⊤ := fun h => hd (by rw [h]; exact le_top)
+    obtain ⟨b, hb'⟩ := WithTop.ne_top_iff_exists.mp htop
+    have hb := hb'.symm
+    let u := homOfLE (WithTop.coe_le_coe.mp (hb ▸ y.2))
+    have hzero : (U.map u).hom v = 0 := kerSub_mem_iff.mp hv b hb
+    have hs : b ∈ U.set := ⟨hu.1.trans (leOfHom u), fun h => hd (hb.symm ▸ h)⟩
+    exact he (((U.map_coe u v).trans (ite_eq_left hs)).symm.trans (congrArg Subtype.val hzero))
+  · rintro (hz | ⟨h, hn⟩)
+    · have he : v = 0 := Subtype.ext hz
+      rw [he]
+      exact Submodule.zero_mem _
+    · apply kerSub_mem_iff.mpr
+      intro b hb
+      let u := homOfLE (WithTop.coe_le_coe.mp (hb ▸ y.2))
+      have hs : b ∉ U.set := fun hs => hs.2 (hb ▸ (show i.1.1 ≤ y.1 from h).2)
+      exact Subtype.ext (((U.map_coe u v).trans (ite_eq_right hs)))
+
+private theorem rank_zero_subsingleton {V : Type} [AddCommGroup V] [Module k V]
+    (h : Module.rank k V = 0) : Subsingleton V := rank_zero_iff.mp h
+
+private theorem linear_equiv_of_exact_subsingleton
+    {U V W Z : Type} [AddCommGroup U] [Module k U] [AddCommGroup V] [Module k V]
+    [AddCommGroup W] [Module k W] [AddCommGroup Z] [Module k Z]
+    (f : U →ₗ[k] V) (g : V →ₗ[k] W) (h : W →ₗ[k] Z)
+    (hf : LinearMap.range f = LinearMap.ker g) (hg : LinearMap.range g = LinearMap.ker h)
+    (h₁ : Subsingleton U) (h₂ : Subsingleton Z) : Nonempty (V ≃ₗ[k] W) := by
+  have hf' : f = 0 := LinearMap.ext fun x => (congrArg f (h₁.elim x 0)).trans f.map_zero
+  have hh' : h = 0 := LinearMap.ext fun x => h₂.elim _ _
+  refine ⟨LinearEquiv.ofBijective g ⟨LinearMap.ker_eq_bot.mp ?_, LinearMap.range_eq_top.mp ?_⟩⟩
+  · rw [← hf, hf', LinearMap.range_zero]
+  · rw [hg, hh', LinearMap.ker_zero]
+
+private theorem proj_scalar {Q : Type} [PartialOrder Q] (x y : Q) :
+    ∃ c : (proj k x).obj y →ₗ[k] k, Function.Injective c ∧
+      (∀ v, c v = (v : Finsupp.supported k k {i : Unit | x ≤ y}).1 ()) ∧
+      (∀ r : k, x ≤ y → ∃ v, c v = r) ∧ (¬ x ≤ y → ∀ v, c v = 0) := by
+  obtain ⟨c, hc⟩ := exists_coord (k := k) (fun _ : Unit => x) y ()
+  refine ⟨c, ?_, hc, ?_, ?_⟩
+  · intro u v h
+    apply Subtype.ext
+    apply Finsupp.ext
+    rintro ⟨⟩
+    exact (hc u).symm.trans (h.trans (hc v))
+  · intro r h
+    exact ⟨⟨Finsupp.single () r, Finsupp.single_mem_supported k r h⟩, (hc _).trans Finsupp.single_eq_same⟩
+  · intro hn v
+    exact (hc v).trans (Finsupp.notMem_support_iff.mp (fun h => hn (v.2 h)))
+
+private theorem hook_kernel_presentation (i : HookIdx P) :
+    ∃ p : proj k i.1 ⟶ kernelModule (hook k i.1.1.1 i.1.1.2),
+      (∀ y, Function.Surjective (p.app y).hom) ∧
+      (∀ y, ¬ i.1.1.2 ≤ (y.1.1 : WithTop P) → Function.Injective (p.app y).hom) ∧
+      (∀ y, i.1.1.2 ≤ (y.1.1 : WithTop P) → (p.app y).hom = 0) := by
+  let U := hookSupport i.1.1.1 i.1.1.2
+  let H : Hook P := ⟨i.1.1.1, i.1.1.2, i.2⟩
+  let V := kernelModule (hook k H.birth H.death)
+  let t : V.obj i.1 := ⟨⟨1, hook_birth_one H⟩, (ker_hook_mem i i.1 _).mpr (Or.inr ⟨le_rfl, i.2.not_ge⟩)⟩
+  let p : proj k i.1 ⟶ V := freeDesc V (fun _ : Unit => i.1) (fun _ => t)
+  have hh (y : IntP P) : Function.Surjective (p.app y).hom ∧
+      (¬ H.death ≤ (y.1.1 : WithTop P) → Function.Injective (p.app y).hom) ∧
+      (H.death ≤ (y.1.1 : WithTop P) → (p.app y).hom = 0) := by
+    obtain ⟨c, hinj, hc, hsurj, hz⟩ := proj_scalar (k := k) i.1 y
+    have hc' (v : (proj k i.1).obj y) : ((p.app y).hom v : kerSub (hook k H.birth H.death) y).1.1 =
+        if i.1 ≤ y ∧ ¬ H.death ≤ (y.1.1 : WithTop P) then c v else 0 := by
+      by_cases h : i.1 ≤ y
+      · let u := homOfLE h
+        let w := ((proj k i.1).map u).hom (gen Unit (fun _ => i.1) ())
+        have hcw : c w = 1 := (hc w).trans Finsupp.single_eq_same
+        have hw : v = c v • w := hinj (by rw [map_smul, hcw, smul_eq_mul, mul_one])
+        have hap := app_map_gen p () h
+        change (p.app y).hom w = (V.map u).hom ((p.app i.1).hom (gen Unit (fun _ => i.1) ())) at hap
+        have ht := freeDesc_gen V (fun _ : Unit => i.1) (fun _ => t) ()
+        change (p.app i.1).hom (gen Unit (fun _ => i.1) ()) = t at ht
+        have hval : ((V.map u).hom t : kerSub (hook k H.birth H.death) y).1.1 =
+            if y.1.1 ∈ U.set then 1 else 0 := U.map_coe (homOfLE (show i.1.1 ≤ y.1 from h).1) t.1
+        have ha : y.1.1 ∈ U.set ↔ ¬ H.death ≤ (y.1.1 : WithTop P) :=
+          ⟨fun h => h.2, fun hn => ⟨(show i.1.1 ≤ y.1 from h).1, hn⟩⟩
+        conv_lhs => rw [hw, map_smul, hap, ht]
+        change c v * ((V.map u).hom t : kerSub (hook k H.birth H.death) y).1.1 = _
+        rw [hval]
+        by_cases hn : H.death ≤ (y.1.1 : WithTop P)
+        · rw [ite_eq_right (fun hs => ha.mp hs hn), mul_zero, ite_eq_right (fun hs => hs.2 hn)]
+        · rw [ite_eq_left (ha.mpr hn), mul_one, ite_eq_left ⟨h, hn⟩]
+      · have hv : v = 0 := hinj ((hz h v).trans c.map_zero.symm)
+        rw [hv, map_zero, ite_eq_right (fun hh => h hh.1)]
+        rfl
+    refine ⟨?_, ?_, ?_⟩
+    · intro w
+      by_cases hs : i.1 ≤ y ∧ ¬ H.death ≤ (y.1.1 : WithTop P)
+      · obtain ⟨v, hv⟩ := hsurj w.1.1 hs.1
+        exact ⟨v, Subtype.ext (Subtype.ext ((hc' v).trans ((ite_eq_left hs).trans hv)))⟩
+      · have hw : w.1.1 = 0 := ((ker_hook_mem i y _).mp w.2).resolve_right hs
+        refine ⟨0, Subtype.ext (Subtype.ext ((hc' 0).trans ((ite_eq_right hs).trans hw.symm)))⟩
+    · intro hn v w h
+      by_cases hy : i.1 ≤ y
+      · apply hinj
+        exact ((ite_eq_left ⟨hy, hn⟩).symm.trans (hc' v).symm).trans
+          ((congrArg (fun z : V.obj y => z.1.1) h).trans ((hc' w).trans (ite_eq_left ⟨hy, hn⟩)))
+      · exact hinj ((hz hy v).trans (hz hy w).symm)
+    · intro h
+      apply LinearMap.ext
+      intro v
+      exact Subtype.ext (Subtype.ext ((hc' v).trans (ite_eq_right (fun hs => hs.2 h))))
+  exact ⟨p, fun y => (hh y).1, fun y => (hh y).2.1, fun y => (hh y).2.2⟩
+
+private theorem proj_transition {Q : Type} [PartialOrder Q] {x z : Q} (h : x ≤ z) :
+    ∃ f : proj k z ⟶ proj k x,
+      ∀ y, Function.Injective (f.app y).hom ∧ (z ≤ y → Function.Surjective (f.app y).hom) := by
+  let f : proj k z ⟶ proj k x := freeDesc _ (fun _ : Unit => z)
+    (fun _ => ((proj k x).map (homOfLE h)).hom (gen Unit (fun _ => x) ()))
+  refine ⟨f, fun y => ?_⟩
+  obtain ⟨a, ha, ha', has, haz⟩ := proj_scalar (k := k) z y
+  obtain ⟨b, hb, hb', hbs, hbz⟩ := proj_scalar (k := k) x y
+  by_cases hy : z ≤ y
+  · let u := ((proj k z).map (homOfLE hy)).hom (gen Unit (fun _ => z) ())
+    let v := ((proj k x).map (homOfLE (h.trans hy))).hom (gen Unit (fun _ => x) ())
+    have hu : a u = 1 := (ha' u).trans Finsupp.single_eq_same
+    have hv : b v = 1 := (hb' v).trans Finsupp.single_eq_same
+    have hfv : (f.app y).hom u = v := by
+      have hap := app_map_gen f () hy
+      have hf := freeDesc_gen (proj k x) (fun _ : Unit => z)
+        (fun _ => ((proj k x).map (homOfLE h)).hom (gen Unit (fun _ => x) ())) ()
+      change (f.app y).hom u = ((proj k x).map (homOfLE hy)).hom
+        ((f.app z).hom (gen Unit (fun _ => z) ())) at hap
+      change (f.app z).hom (gen Unit (fun _ => z) ()) = _ at hf
+      rw [hap, hf]
+      rfl
+    have he (w : (proj k z).obj y) : b ((f.app y).hom w) = a w := by
+      have hw : w = a w • u := ha (by rw [map_smul, hu, smul_eq_mul, mul_one])
+      conv_lhs => rw [hw, map_smul, hfv, map_smul, hv, smul_eq_mul, mul_one]
+    exact ⟨fun r s hrs => ha ((he r).symm.trans ((congrArg b hrs).trans (he s))),
+      fun _ w => by
+        obtain ⟨u', hu'⟩ := has (b w) hy
+        exact ⟨u', hb ((he u').trans hu')⟩⟩
+  · exact ⟨fun r s _ => ha ((haz hy r).trans (haz hy s).symm), fun h => (hy h).elim⟩
+
+private theorem homologyMap_comp_apply {Q : Type} [PartialOrder Q] [Fintype Q]
+    {A B C : PMod Q k} (f : A ⟶ B) (g : B ⟶ C) (n : ℕ) (i : Q)
+    (v : mobiusHomology A n i) : homologyMap (f ≫ g) n i v = homologyMap g n i (homologyMap f n i v) := by
+  obtain ⟨x, rfl⟩ := Submodule.Quotient.mk_surjective _ v
+  rfl
+
+private theorem homologyMap_id_apply {Q : Type} [PartialOrder Q] [Fintype Q]
+    {A : PMod Q k} (n : ℕ) (i : Q) (v : mobiusHomology A n i) : homologyMap (𝟙 A) n i v = v := by
+  obtain ⟨x, rfl⟩ := Submodule.Quotient.mk_surjective _ v
+  rfl
+
+private theorem homologyMap_sum_apply {Q I : Type} [PartialOrder Q] [Fintype Q]
+    {A B : PMod Q k} (s : Finset I) (f : I → (A ⟶ B)) (n : ℕ) (i : Q)
+    (v : mobiusHomology A n i) : homologyMap (∑ j ∈ s, f j) n i v = ∑ j ∈ s, homologyMap (f j) n i v := by
+  classical
+  obtain ⟨x, rfl⟩ := Submodule.Quotient.mk_surjective _ v
+  induction s using Finset.induction_on with
+  | empty =>
+    simp only [Finset.sum_empty]
+    exact congrArg (fun z => (Submodule.Quotient.mk z : mobiusHomology B n i)) (Subtype.ext rfl)
+  | @insert a s ha ih =>
+    simp only [Finset.sum_insert ha]
+    rw [← ih]
+    exact congrArg (fun z => (Submodule.Quotient.mk z : mobiusHomology B n i)) (Subtype.ext rfl)
+
+private theorem dual_sum_equiv {Q I : Type} [PartialOrder Q] [Fintype Q] [Fintype I]
+    {T : PMod Q k} {G : I → PMod Q k} (u : ∀ j, G j ⟶ T) (v : ∀ j, T ⟶ G j)
+    (hvu : ∀ j l, u j ≫ v l = if h : j = l then eqToHom (congrArg G h) else 0)
+    (ht : ∑ j, v j ≫ u j = 𝟙 T) (n : ℕ) (i : Q) [DecidableEq I] :
+    ∃ e : mobiusDual T n i ≃ₗ[k] (∀ j, mobiusDual (G j) n i),
+      ∀ a j, e a j = (homologyMap (u j) n i).dualMap a := by
+  classical
+  let f : mobiusDual T n i →ₗ[k] (∀ j, mobiusDual (G j) n i) :=
+    LinearMap.pi fun j => (homologyMap (u j) n i).dualMap
+  let g (w : ∀ j, mobiusDual (G j) n i) : mobiusDual T n i := ∑ j, (homologyMap (v j) n i).dualMap (w j)
+  have hgf (a : mobiusDual T n i) : g (f a) = a := by
+    apply LinearMap.ext
+    intro x
+    change (∑ j, (homologyMap (v j) n i).dualMap (f a j)) x = a x
+    simp only [LinearMap.sum_apply, LinearMap.dualMap_apply]
+    change (∑ j, a (homologyMap (u j) n i (homologyMap (v j) n i x))) = a x
+    simp_rw [← homologyMap_comp_apply]
+    rw [← map_sum, ← homologyMap_sum_apply, ht, homologyMap_id_apply]
+  have hfg (w : ∀ j, mobiusDual (G j) n i) : f (g w) = w := by
+    funext j
+    apply LinearMap.ext
+    intro x
+    change (∑ l, (homologyMap (v l) n i).dualMap (w l)) (homologyMap (u j) n i x) = w j x
+    simp only [LinearMap.sum_apply, LinearMap.dualMap_apply, ← homologyMap_comp_apply]
+    rw [Finset.sum_eq_single j]
+    · simp only [hvu, dite_true, eqToHom_refl, homologyMap_id_apply]
+    · intro l _ hlj
+      rw [hvu, dif_neg (Ne.symm hlj)]
+      have hz : homologyMap (0 : G j ⟶ G l) n i x = 0 := by
+        simpa using (homologyMap_sum_apply (∅ : Finset Unit) (fun _ => (0 : G j ⟶ G l)) n i x)
+      rw [hz, map_zero]
+    · simp
+  exact ⟨LinearEquiv.ofBijective f ⟨Function.LeftInverse.injective hgf, Function.RightInverse.surjective hfg⟩,
+    fun _ _ => rfl⟩
+
+private theorem hook_kernel_dual (i x : HookIdx P) (n : ℕ) :
+    Nonempty (mobiusDual (kernelModule (hook k i.1.1.1 i.1.1.2)) n x.1 ≃ₗ[k]
+      mobiusDual (proj k i.1) n x.1) := by
+  obtain ⟨p, hs, hi, hz⟩ := hook_kernel_presentation (k := k) i
+  by_cases htop : i.1.1.2 = ⊤
+  · let : IsIso p := (NatTrans.isIso_iff_isIso_app _).mpr fun y =>
+      (ConcreteCategory.isIso_iff_bijective _).mpr ⟨hi y (by simp [htop]), hs y⟩
+    let f := (homologyMap p n x.1).dualMap
+    let g := (homologyMap (inv p) n x.1).dualMap
+    have hfg : Function.RightInverse g f := fun v => LinearMap.ext fun w => by
+      change v (homologyMap (inv p) n x.1 (homologyMap p n x.1 w)) = v w
+      rw [← homologyMap_comp_apply, IsIso.hom_inv_id, homologyMap_id_apply]
+    have hgf : Function.LeftInverse g f := fun v => LinearMap.ext fun w => by
+      change v (homologyMap p n x.1 (homologyMap (inv p) n x.1 w)) = v w
+      rw [← homologyMap_comp_apply, IsIso.inv_hom_id, homologyMap_id_apply]
+    exact ⟨LinearEquiv.ofBijective f ⟨hgf.injective, hfg.surjective⟩⟩
+  · obtain ⟨d, hd'⟩ := WithTop.ne_top_iff_exists.mp htop
+    have hd : (d : WithTop P) = i.1.1.2 := hd'
+    let j : IntP P := ⟨(d, d), le_rfl⟩
+    have hij : i.1 ≤ j := ⟨WithTop.coe_le_coe.mp (hd.symm ▸ i.1.2), hd.symm.le⟩
+    have hj (y : IntP P) : j ≤ y ↔ i.1.1.2 ≤ (y.1.1 : WithTop P) := by
+      refine ⟨fun h => hd ▸ WithTop.coe_le_coe.mpr (show j.1 ≤ y.1 from h).1, fun h => ?_⟩
+      exact ⟨WithTop.coe_le_coe.mp (hd.symm ▸ h), (hd.symm ▸ h).trans y.2⟩
+    obtain ⟨f, hf⟩ := proj_transition (k := k) hij
+    have hap (y : IntP P) : LinearMap.range (f.app y).hom = LinearMap.ker (p.app y).hom := by
+      by_cases hy : j ≤ y
+      · rw [LinearMap.range_eq_top.mpr ((hf y).2 hy), hz y ((hj y).mp hy), LinearMap.ker_zero]
+      · have hzero : (f.app y).hom = 0 := by
+          obtain ⟨c, hc, _, _, hz'⟩ := proj_scalar (k := k) j y
+          exact LinearMap.ext fun v => (congrArg (f.app y).hom (hc ((hz' hy v).trans c.map_zero.symm))).trans (map_zero _)
+        rw [hzero, LinearMap.range_zero, LinearMap.ker_eq_bot.mpr (hi y (fun h => hy ((hj y).mpr h)))]
+    have hfp : f ≫ p = 0 := by
+      apply NatTrans.ext
+      funext y
+      apply ModuleCat.hom_ext
+      apply LinearMap.ext
+      intro v
+      have hv : (f.app y).hom v ∈ LinearMap.ker (p.app y).hom :=
+        (hap y) ▸ LinearMap.mem_range_self (f.app y).hom v
+      exact LinearMap.mem_ker.mp hv
+    let S := ShortComplex.mk f p hfp
+    have he : S.ShortExact := short_exact_pointwise S (fun y => (hf y).1) hs hap
+    obtain ⟨hzero, δ, hδ⟩ := lemmaA_7 S he x.1
+    have hne : x.1 ≠ j := fun h => x.2.ne (by rw [h])
+    have h₁ (n : ℕ) : Subsingleton (mobiusDual (proj k j) n x.1) := by
+      apply rank_zero_subsingleton (k := k)
+      simpa [hne] using lemmaA_8 (k := k) j x.1 n
+    cases n with
+    | zero =>
+      refine ⟨LinearEquiv.ofBijective (homologyMap p 0 x.1).dualMap ⟨hzero, ?_⟩⟩
+      apply LinearMap.range_eq_top.mp
+      rw [(hδ 0).1]
+      have hf₀ : (homologyMap S.f 0 x.1).dualMap = 0 := LinearMap.ext fun v => (h₁ 0).elim _ _
+      rw [hf₀, LinearMap.ker_zero]
+    | succ n =>
+      exact linear_equiv_of_exact_subsingleton (δ n) (homologyMap p (n + 1) x.1).dualMap
+        (homologyMap f (n + 1) x.1).dualMap (hδ n).2.2 (hδ (n + 1)).1 (h₁ n) (h₁ (n + 1))
+
+private theorem kernel_decomp_dual_rank (F : PMod P k ⥤ PMod (IntP P) k) [F.Additive]
+    (e : ∀ M, F.obj M = kernelModule M) {T : PMod P k} {m : HookIdx P → ℕ}
+    (hm : IsHookDecomp T m) (n : ℕ) (x : HookIdx P) :
+    (Module.finrank k (mobiusDual (F.obj T) n x.1) = if n = 0 then m x else 0) ∧
+      (n ≠ 0 → Subsingleton (mobiusDual (F.obj T) n x.1)) := by
+  classical
+  obtain ⟨w⟩ := hm
+  let I := Σ a : HookIdx P, Fin (m a)
+  let G (j : I) := hook k j.1.1.1.1 j.1.1.1.2
+  let u (j : I) := biproduct.ι G j ≫ w.inv
+  let v (j : I) := w.hom ≫ biproduct.π G j
+  have htotal : ∑ j, v j ≫ u j = 𝟙 T := by
+    calc
+      _ = w.hom ≫ (∑ j, biproduct.π G j ≫ biproduct.ι G j) ≫ w.inv := by
+        simp only [u, v, Preadditive.sum_comp, Preadditive.comp_sum, Category.assoc]
+      _ = _ := by rw [biproduct.total, Category.id_comp, w.hom_inv_id]
+  letI : DecidableEq I := Classical.decEq I
+  have hvu (j l : I) : F.map (u j) ≫ F.map (v l) =
+      if h : j = l then eqToHom (congrArg (F.obj ∘ G) h) else 0 := by
+    rw [← F.map_comp]
+    have hs : u j ≫ v l = biproduct.ι G j ≫ biproduct.π G l := by simp [u, v]
+    rw [hs]
+    by_cases h : j = l
+    · subst l
+      simp
+    · rw [biproduct.ι_π_ne G h, F.map_zero, dif_neg h]
+  obtain ⟨f, _⟩ := dual_sum_equiv (fun j => F.map (u j)) (fun j => F.map (v j)) hvu
+    (by simp_rw [← F.map_comp]; rw [← F.map_sum, htotal, F.map_id]) n x.1
+  have hrank (j : I) : Module.rank k (mobiusDual (F.obj (G j)) n x.1) =
+      if n = 0 ∧ x = j.1 then 1 else 0 := by
+    rw [e]
+    obtain ⟨f⟩ := hook_kernel_dual (k := k) j.1 x n
+    rw [f.rank_eq, lemmaA_8]
+    have h : x.1 = j.1.1 ↔ x = j.1 := ⟨Subtype.ext, congrArg Subtype.val⟩
+    simp only [h]
+  refine ⟨?_, fun hn => ?_⟩
+  swap
+  · letI (j : I) : Subsingleton (mobiusDual (F.obj (G j)) n x.1) :=
+      rank_zero_subsingleton (k := k) (by rw [hrank]; simp [hn])
+    exact f.injective.subsingleton
+  letI (j : I) : Module.Finite k (mobiusDual (F.obj (G j)) n x.1) :=
+    Module.rank_lt_aleph0_iff.mp (by
+      rw [hrank]
+      split
+      · exact Cardinal.one_lt_aleph0
+      · exact zero_lt_one.trans Cardinal.one_lt_aleph0)
+  rw [f.finrank_eq, Module.finrank_pi_fintype]
+  have hterm (j : I) : Module.finrank k (mobiusDual (F.obj (G j)) n x.1) =
+      if n = 0 ∧ x = j.1 then 1 else 0 := by
+    rw [Module.finrank, hrank]
+    split <;> simp
+  simp_rw [hterm]
+  cases n with
+  | zero =>
+    simp only [true_and, ite_true]
+    rw [Fintype.sum_sigma (fun j : (Σ a : HookIdx P, Fin (m a)) => if x = j.1 then (1 : ℕ) else 0)]
+    rw [Finset.sum_eq_single x]
+    · simp
+    · intro b _ hb
+      simp [Ne.symm hb]
+    · simp
+  | succ n => simp
+
+private theorem hook_cover_vanish {T M : PMod P k} {q : T ⟶ M}
+    (hq : ProjectiveCover (rankExactClass P k) q) (x : HookIdx P)
+    (g : hook k x.1.1.1 x.1.1.2 ⟶ T) (p : T ⟶ hook k x.1.1.1 x.1.1.2)
+    (hg : g ≫ q = 0) : g ≫ p = 0 := by
+  by_contra hn
+  let f := g ≫ p
+  let : IsIso f := hook_self_iso ⟨x.1.1.1, x.1.1.2, x.2⟩ f hn
+  let e := 𝟙 T - p ≫ inv f ≫ g
+  let : IsIso e := hq.2.2 e (by
+    dsimp [e]
+    rw [Preadditive.sub_comp, Category.id_comp, Category.assoc, Category.assoc, hg, comp_zero, comp_zero, sub_zero])
+  have he : g ≫ e = 0 := by
+    dsimp [e]
+    rw [Preadditive.comp_sub, Category.comp_id, ← Category.assoc g p, IsIso.hom_inv_id_assoc, sub_self]
+  exact hn (by rw [(cancel_mono e).mp (he.trans zero_comp.symm), zero_comp])
+
+private theorem kernel_dual_cover_vanish
+    (F : PMod P k ⥤ PMod (IntP P) k) [F.Additive]
+    (e : ∀ N, F.obj N = kernelModule N)
+    {A T M : PMod P k} {q : T ⟶ M} (hq : ProjectiveCover (rankExactClass P k) q)
+    (p : A ⟶ T) (hp : p ≫ q = 0) {mA mT : HookIdx P → ℕ}
+    (hA : IsHookDecomp A mA) (hT : IsHookDecomp T mT) (x : HookIdx P) :
+    (homologyMap (F.map p) 0 x.1).dualMap = 0 := by
+  classical
+  obtain ⟨wA⟩ := hA
+  obtain ⟨wT⟩ := hT
+  let I := Σ a : HookIdx P, Fin (mA a)
+  let J := Σ a : HookIdx P, Fin (mT a)
+  let H (a : HookIdx P) := hook k a.1.1.1 a.1.1.2
+  let G (a : I) := H a.1
+  let K (a : J) := H a.1
+  have hzero (a : HookIdx P) (ha : a ≠ x) : Subsingleton (F.obj (H a) ⟶ simpleAt k x.1) := by
+    obtain ⟨z, _⟩ := lemmaA_9 (k := k) x.1
+    have hh : Subsingleton (mobiusDual (F.obj (H a)) 0 x.1) := by
+      rw [e]
+      obtain ⟨f⟩ := hook_kernel_dual (k := k) a x 0
+      have hn : x.1 ≠ a.1 := fun h => ha (Subtype.ext h.symm)
+      letI : Subsingleton (mobiusDual (proj k a.1) 0 x.1) := rank_zero_subsingleton (k := k)
+        (by simpa [hn] using lemmaA_8 (k := k) a.1 x.1 0)
+      exact f.injective.subsingleton
+    letI := hh
+    exact (z (F.obj (H a))).symm.injective.subsingleton
+  obtain ⟨z, hz⟩ := lemmaA_9 (k := k) x.1
+  apply LinearMap.ext
+  intro φ
+  apply (z (F.obj A)).injective
+  rw [hz, LinearMap.zero_apply, map_zero]
+  let ℓ := z (F.obj T) φ
+  change F.map p ≫ ℓ = 0
+  have hU (I : Type) [Fintype I] {X : PMod P k} (V : I → PMod P k) (w : X ≅ ⨁ V) :
+      ∑ j, F.map (w.hom ≫ biproduct.π V j) ≫ F.map (biproduct.ι V j ≫ w.inv) = 𝟙 (F.obj X) := by
+    simp_rw [← F.map_comp]
+    rw [← F.map_sum, ← F.map_id]
+    apply congrArg F.map
+    calc
+      _ = w.hom ≫ (∑ j, biproduct.π V j ≫ biproduct.ι V j) ≫ w.inv := by
+        simp only [Preadditive.sum_comp, Preadditive.comp_sum, Category.assoc]
+      _ = _ := by simp
+  have ha (a : I) : F.map (biproduct.ι G a ≫ wA.inv) ≫ F.map p ≫ ℓ = 0 := by
+    by_cases hax : a.1 = x
+    · conv_lhs => rw [← Category.id_comp ℓ, ← hU J K wT]
+      simp only [Preadditive.sum_comp, Preadditive.comp_sum, Category.assoc]
+      apply Finset.sum_eq_zero
+      intro j _
+      by_cases hjx : j.1 = x
+      · have h := hook_cover_vanish hq x
+          (eqToHom (congrArg H hax.symm) ≫ biproduct.ι G a ≫ wA.inv ≫ p)
+          (wT.hom ≫ biproduct.π K j ≫ eqToHom (congrArg H hjx)) (by simp [Category.assoc, hp])
+        have h' : (biproduct.ι G a ≫ wA.inv) ≫ p ≫ wT.hom ≫ biproduct.π K j = 0 := by
+          apply (cancel_mono (eqToHom (congrArg H hjx))).mp
+          apply (cancel_epi (eqToHom (congrArg H hax.symm))).mp
+          simpa only [Category.assoc, comp_zero, zero_comp] using h
+        have hh : F.map (biproduct.ι G a ≫ wA.inv) ≫ F.map p ≫ F.map (wT.hom ≫ biproduct.π K j) = 0 := by
+          rw [← F.map_comp, ← F.map_comp, h', F.map_zero]
+        calc
+          _ = (F.map (biproduct.ι G a ≫ wA.inv) ≫ F.map p ≫ F.map (wT.hom ≫ biproduct.π K j)) ≫
+              F.map (biproduct.ι K j ≫ wT.inv) ≫ ℓ := by simp only [Category.assoc]
+          _ = 0 := by rw [hh, zero_comp]
+      · have hz' : F.map (biproduct.ι K j ≫ wT.inv) ≫ ℓ = 0 := (hzero j.1 hjx).elim _ _
+        rw [hz', comp_zero, comp_zero, comp_zero]
+    · exact (hzero a.1 hax).elim _ _
+  conv_lhs => rw [← Category.id_comp (F.map p), ← hU I G wA]
+  simp only [Preadditive.sum_comp, Category.assoc, ha, comp_zero, Finset.sum_const_zero]
+
+set_option maxHeartbeats 1200000 in
 /-- Theorem A.2, p. 22. For `M ∈ vec P` and `a < b`, `dim (H↓ₙ K_M)(a, b) = ρⁿ_M(a, b)`. Results
 used: Theorem A.1, Lemmas A.17, A.19, Proposition A.18. -/
 theorem theoremA_2 (M : PMod P k) (hM : PFD M) (n : ℕ) (x : HookIdx P) :
     Module.finrank k (mobiusHomology (kernelModule M) n x.1) = relBetti M n x := by
-  sorry
+  classical
+  obtain ⟨F, hF, e, _, hFex⟩ := exists_kernel_functor (P := P) (k := k)
+  letI := hF
+  have decomp (T : PMod P k) (hT : (rankExactClass P k).Projective T) : ∃ m, IsHookDecomp T m :=
+    ((propositionA_16_projective T).mp hT).2
+  obtain ⟨R₀, hR₀⟩ := exists_min_rank_resolution M hM
+  obtain ⟨m₀, hm₀⟩ := decomp (R₀.term n) (R₀.projective n)
+  have h : ∃ (R : FiniteRelativeResolution (rankExactClass P k) M) (m : HookIdx P → ℕ),
+      R.Minimal ∧ IsHookDecomp (R.term n) m := ⟨R₀, m₀, hR₀, hm₀⟩
+  unfold relBetti
+  rw [dif_pos h]
+  let R := h.choose
+  let m := h.choose_spec.choose
+  have hR : R.Minimal := h.choose_spec.choose_spec.1
+  have hm : IsHookDecomp (R.term n) m := h.choose_spec.choose_spec.2
+  let S (s : ℕ) := (ShortComplex.mk (R.inclusion s) (R.quotient s) (R.zero s)).map F
+  have hS (s : ℕ) : (S s).ShortExact := hFex _ (R.exact s)
+  have hD (s : ℕ) := lemmaA_7 (S s) (hS s) x.1
+  have hv (s : ℕ) : (homologyMap (S s).f 0 x.1).dualMap = 0 := by
+    let p := R.quotient (s + 1) ≫ R.inclusion s
+    obtain ⟨a, ha⟩ := decomp _ (R.projective (s + 1))
+    obtain ⟨b, hb⟩ := decomp _ (R.projective s)
+    have hp := kernel_dual_cover_vanish F e (hR s) p (by simp [p, R.zero]) ha hb x
+    apply LinearMap.ext
+    intro v
+    apply (hD (s + 1)).1
+    change (homologyMap (F.map (R.quotient (s + 1))) 0 x.1).dualMap
+      ((homologyMap (F.map (R.inclusion s)) 0 x.1).dualMap v) = _
+    have hh : (homologyMap (F.map (R.quotient (s + 1))) 0 x.1).dualMap
+        ((homologyMap (F.map (R.inclusion s)) 0 x.1).dualMap v) =
+        (homologyMap (F.map p) 0 x.1).dualMap v := by
+      apply LinearMap.ext
+      intro w
+      simp only [LinearMap.dualMap_apply, p, F.map_comp, homologyMap_comp_apply]
+    rw [hh, hp, LinearMap.zero_apply, LinearMap.zero_apply, map_zero]
+  have ha (s d : ℕ) : Subsingleton (mobiusDual (F.obj (R.term s)) (d + 1) x.1) := by
+    obtain ⟨b, hb⟩ := decomp _ (R.projective s)
+    exact (kernel_decomp_dual_rank F e hb (d + 1) x).2 (Nat.succ_ne_zero d)
+  have hshift (s d : ℕ) : Nonempty (mobiusDual (F.obj (R.syzygy (s + 1))) d x.1 ≃ₗ[k]
+      mobiusDual (F.obj (R.syzygy s)) (d + 1) x.1) := by
+    obtain ⟨_, δ, hδ⟩ := hD s
+    have hi : Function.Injective (δ d) := LinearMap.ker_eq_bot.mp (by
+      rw [← (hδ d).2.1]
+      cases d with
+      | zero => exact (congrArg LinearMap.range (hv s)).trans LinearMap.range_zero
+      | succ d =>
+        have hf : (homologyMap (S s).f (d + 1) x.1).dualMap = 0 :=
+          LinearMap.ext fun v => (congrArg ((homologyMap (S s).f (d + 1) x.1).dualMap)
+            ((ha s d).elim v 0)).trans (map_zero _)
+        rw [hf, LinearMap.range_zero])
+    have hs : Function.Surjective (δ d) := LinearMap.range_eq_top.mp (by
+      rw [(hδ d).2.2]
+      have hg : (homologyMap (S s).g (d + 1) x.1).dualMap = 0 := LinearMap.ext fun v => (ha s d).elim _ _
+      rw [hg, LinearMap.ker_zero])
+    exact ⟨LinearEquiv.ofBijective (δ d) ⟨hi, hs⟩⟩
+  have hbase (s : ℕ) : Nonempty (mobiusDual (F.obj (R.syzygy s)) 0 x.1 ≃ₗ[k]
+      mobiusDual (F.obj (R.term s)) 0 x.1) := by
+    obtain ⟨hi, _, hδ⟩ := hD s
+    refine ⟨LinearEquiv.ofBijective ((homologyMap (S s).g 0 x.1).dualMap)
+      ⟨hi, LinearMap.range_eq_top.mp ?_⟩⟩
+    rw [(hδ 0).1, hv s, LinearMap.ker_zero]
+  have hrec (d s : ℕ) : Nonempty (mobiusDual (F.obj (R.syzygy s)) d x.1 ≃ₗ[k]
+      mobiusDual (F.obj (R.term (s + d))) 0 x.1) := by
+    induction d generalizing s with
+    | zero => exact hbase s
+    | succ d ih =>
+      obtain ⟨a⟩ := hshift s d
+      obtain ⟨b⟩ := ih (s + 1)
+      have he : s + (d + 1) = (s + 1) + d := by omega
+      change Nonempty (mobiusDual (F.obj (R.syzygy s)) (d + 1) x.1 ≃ₗ[k]
+        mobiusDual (F.obj (R.term (s + (d + 1)))) 0 x.1)
+      rw [he]
+      exact ⟨a.symm.trans b⟩
+  have hfinal := hrec n 0
+  rw [Nat.zero_add] at hfinal
+  obtain ⟨a⟩ := hfinal
+  have hsame : Module.finrank k (mobiusDual (F.obj M) n x.1) =
+      Module.finrank k (mobiusDual (F.obj (R.syzygy 0)) n x.1) := by
+    let u := (F.mapIso R.start).hom
+    let v := (F.mapIso R.start).inv
+    let f := (homologyMap u n x.1).dualMap
+    let g := (homologyMap v n x.1).dualMap
+    have hfg : Function.RightInverse g f := fun a => LinearMap.ext fun b => by
+      change a (homologyMap v n x.1 (homologyMap u n x.1 b)) = a b
+      rw [← homologyMap_comp_apply, (F.mapIso R.start).hom_inv_id, homologyMap_id_apply]
+    have hgf : Function.LeftInverse g f := fun a => LinearMap.ext fun b => by
+      change a (homologyMap u n x.1 (homologyMap v n x.1 b)) = a b
+      rw [← homologyMap_comp_apply, (F.mapIso R.start).inv_hom_id, homologyMap_id_apply]
+    exact (LinearEquiv.ofBijective f ⟨hgf.injective, hfg.surjective⟩).finrank_eq
+  rw [← Subspace.dual_finrank_eq (K := k) (V := mobiusHomology (kernelModule M) n x.1)]
+  change Module.finrank k (mobiusDual (kernelModule M) n x.1) = m x
+  rw [← e M, hsame, a.finrank_eq]
+  exact (kernel_decomp_dual_rank F e hm 0 x).1
 
 end P2604_07022
