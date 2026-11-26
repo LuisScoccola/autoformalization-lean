@@ -370,3 +370,42 @@ name = "P2010_05378.theoremB_sSet"
 [[P2010_05378.main]]
 label = "Theorem B (persistent Whitehead, Top)"
 name = "P2010_05378.theoremB_top"
+
+[P2406_07224]
+title = "Differentiability and Optimization of Multiparameter Persistent Homology"
+author = "Luis Scoccola, Siddharth Setlur, David Loiseaux, Mathieu Carrière, Steve Oudot"
+kind = "[arXiv:2406.07224](https://arxiv.org/abs/2406.07224)"
+year = 2024
+namespace = "P2406_07224"
+
+[[P2406_07224.main]]
+label = "Theorem 1.1 (semilinearity and cellwise factorization)"
+name = "P2406_07224.theorem1_1"
+
+[[P2406_07224.main]]
+label = "Theorem 1.2 (Hilbert decomposition and landscape determined on grids)"
+name = "P2406_07224.theorem1_2"
+
+[[P2406_07224.main]]
+label = "Theorem 3.19 (determined on grids implies semilinear)"
+name = "P2406_07224.theorem3_19"
+
+[[P2406_07224.main]]
+label = "Corollary 3.13 (cells are open convex semilinear)"
+name = "P2406_07224.corollary3_13"
+
+[[P2406_07224.main]]
+label = "Proposition D.5 (sorted Hilbert decomposition)"
+name = "P2406_07224.propositionD_5"
+
+[[P2406_07224.main]]
+label = "Proposition D.8 (evaluated landscape)"
+name = "P2406_07224.propositionD_8"
+
+[[P2406_07224.main]]
+label = "Proposition E.3 (Lipschitz Hilbert decomposition)"
+name = "P2406_07224.propositionE_3"
+
+[[P2406_07224.main]]
+label = "Proposition E.4 (locally Lipschitz objectives)"
+name = "P2406_07224.propositionE_4"
