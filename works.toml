@@ -340,3 +340,33 @@ name = "P2306_03801.theorem3_stability"
 label = "Theorem 3 (sliced Wasserstein kernel, corrected)"
 name = "P2306_03801.theorem3_kernel"
 
+[P2010_05378]
+title = "Rectification of interleavings and a persistent Whitehead theorem"
+author = "Edoardo Lanari, Luis Scoccola"
+kind = "[arXiv:2010.05378](https://arxiv.org/abs/2010.05378)"
+year = 2020
+namespace = "P2010_05378"
+
+[[P2010_05378.main]]
+label = "Theorem A (rectification of interleavings)"
+name = "P2010_05378.theoremA"
+
+[[P2010_05378.main]]
+label = "Proposition 3.12 (lower bound 3/2)"
+name = "P2010_05378.proposition3_12"
+
+[[P2010_05378.main]]
+label = "Proposition 3.14 (no rectification for m = 2)"
+name = "P2010_05378.proposition3_14"
+
+[[P2010_05378.main]]
+label = "Proposition 4.5 (filtered iff projective cofibrant)"
+name = "P2010_05378.proposition4_5"
+
+[[P2010_05378.main]]
+label = "Theorem B (persistent Whitehead, sSet)"
+name = "P2010_05378.theoremB_sSet"
+
+[[P2010_05378.main]]
+label = "Theorem B (persistent Whitehead, Top)"
+name = "P2010_05378.theoremB_top"
