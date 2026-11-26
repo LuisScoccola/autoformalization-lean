@@ -874,18 +874,504 @@ theorem lemma3_3_dual (M : ScoccolaPhd.ModelCategory C) (Y : ℤ ⥤ C) :
       | zero => exact hp _
       | succ n => exact hp _
 
+private theorem mathlibWfs (M : ScoccolaPhd.ModelCategory C) :
+    M.str.Cof.IsWeakFactorizationSystem (M.str.Fib ⊓ M.str.W) ∧
+    (M.str.Cof ⊓ M.str.W).IsWeakFactorizationSystem M.str.Fib := by
+  have make (R : ScoccolaPhd.FunctorialWFS C) : R.L.IsWeakFactorizationSystem R.R := by
+    refine ⟨R.R_eq.symm, R.L_eq.symm, ⟨fun f => ⟨{
+      Z := R.mid.obj (Arrow.mk f)
+      i := R.ι.app (Arrow.mk f)
+      p := R.π.app (Arrow.mk f)
+      fac := R.fac _
+      hi := R.ι_mem _
+      hp := R.π_mem _ }⟩⟩⟩
+  constructor
+  · rw [← M.str.wfs₁_L, ← M.str.wfs₁_R]
+    exact make _
+  · rw [← M.str.wfs₂_L, ← M.str.wfs₂_R]
+    exact make _
+
+open HomotopicalAlgebra in
+private theorem chain_essSurj (M : ScoccolaPhd.ModelCategory C) (T : ℤ ⥤ M.str.W.Localization) :
+    ∃ D : ℤ ⥤ C, Nonempty (D ⋙ M.str.W.Q ≅ T) := by
+  let : HasLimits C := M.hasLimits
+  let : HasColimits C := M.hasColimits
+  let : CategoryWithWeakEquivalences C := ⟨M.str.W⟩
+  let : CategoryWithCofibrations C := ⟨M.str.Cof⟩
+  let : CategoryWithFibrations C := ⟨M.str.Fib⟩
+  let : (weakEquivalences C).HasTwoOutOfThreeProperty := M.str.twoOutOfThree
+  let : (cofibrations C).IsWeakFactorizationSystem (trivialFibrations C) := (mathlibWfs M).1
+  let : (trivialCofibrations C).IsWeakFactorizationSystem (fibrations C) := (mathlibWfs M).2
+  let : HomotopicalAlgebra.ModelCategory C := HomotopicalAlgebra.ModelCategory.mk' C
+  let L := (weakEquivalences C).Q
+  let X (i : ℤ) := (Localization.Construction.objEquiv M.str.W).symm (T.obj i)
+  have hx (i : ℤ) : M.str.W.Q.obj (X i) = T.obj i :=
+    (Localization.Construction.objEquiv M.str.W).apply_symm_apply _
+  have rep (i : ℤ) : ∃ U : C, IsCofibrant U ∧ IsFibrant U ∧
+      Nonempty (M.str.W.Q.obj U ≅ T.obj i) := by
+    obtain ⟨A, _, p, _, _⟩ := CofibrantObject.HoCat.exists_resolution (X i)
+    obtain ⟨B, j, _, hj, hB⟩ : ∃ (B : C) (j : A ⟶ B), Cofibration j ∧ WeakEquivalence j ∧
+        IsFibrant B :=
+      ⟨_, FibrantObject.HoCat.iResolutionObj A, inferInstance, inferInstance, inferInstance⟩
+    have : IsIso (M.str.W.Q.map p) := M.str.W.Q_inverts p (mem_weakEquivalences p)
+    have : IsIso (M.str.W.Q.map j) := M.str.W.Q_inverts j (mem_weakEquivalences j)
+    exact ⟨B, isCofibrant_of_cofibration j, hB,
+      ⟨(asIso (M.str.W.Q.map j)).symm.trans ((asIso (M.str.W.Q.map p)).trans (eqToIso (hx i)))⟩⟩
+  choose U hc hf e using rep
+  let I (i : ℤ) := (e i).some
+  let edge (i : ℤ) := homOfLE (show i ≤ i + 1 by omega)
+  have lift (i : ℤ) : ∃ f : U i ⟶ U (i + 1),
+      M.str.W.Q.map f = (I i).hom ≫ T.map (edge i) ≫ (I (i + 1)).inv := by
+    let := hc i
+    let := hf (i + 1)
+    exact map_surjective_of_isLocalization L (U i) (U (i+1)) _
+  choose f h using lift
+  obtain ⟨map, mid, mcomp, msucc⟩ := int_chain U f
+  let D : ℤ ⥤ C := ⟨U, fun a => map _ _ (leOfHom a), mid,
+    fun a b => mcomp _ _ _ (leOfHom a) (leOfHom b)⟩
+  refine ⟨D, ⟨NatIso.ofComponents I (fun {_ _} v => int_chain_naturality (F := D ⋙ M.str.W.Q)
+    (G := T) (fun i => (I i).hom) (fun i => ?_) v)⟩⟩
+  change M.str.W.Q.map (map i (i + 1) _) ≫ (I (i + 1)).hom = _
+  rw [msucc, h]
+  simp [Category.assoc, edge]
+
+open HomotopicalAlgebra in
+private theorem chain_cofibrant (M : ScoccolaPhd.ModelCategory C) (X : ℤ ⥤ C) :
+    ∃ (D : ℤ ⥤ C) (p : D ⟶ X), (∀ i, M.str.W (p.app i)) ∧
+      (∀ i, IsCofibrantObj M.str.Cof (D.obj i)) ∧
+      ∀ n : ℕ, M.str.Cof (D.map (homOfLE (show (n : ℤ) ≤ (n : ℤ) + 1 by omega))) := by
+  let : HasLimits C := M.hasLimits
+  let : HasColimits C := M.hasColimits
+  let : CategoryWithWeakEquivalences C := ⟨M.str.W⟩
+  let : CategoryWithCofibrations C := ⟨M.str.Cof⟩
+  let : CategoryWithFibrations C := ⟨M.str.Fib⟩
+  let : (weakEquivalences C).HasTwoOutOfThreeProperty := M.str.twoOutOfThree
+  let : (cofibrations C).IsWeakFactorizationSystem (trivialFibrations C) := (mathlibWfs M).1
+  let : (trivialCofibrations C).IsWeakFactorizationSystem (fibrations C) := (mathlibWfs M).2
+  let : HomotopicalAlgebra.ModelCategory C := HomotopicalAlgebra.ModelCategory.mk' C
+  obtain ⟨Y, q, hq, hc, hs⟩ := lemma3_3 M X
+  let Z : ℤ → C := fun i => match i with
+    | .ofNat n => Y.obj (n : ℤ)
+    | .negSucc n => CofibrantObject.HoCat.resolutionObj (Y.obj (.negSucc n))
+  let r (i : ℤ) : Z i ⟶ Y.obj i := match i with
+    | .ofNat n => 𝟙 _
+    | .negSucc n => CofibrantObject.HoCat.pResolutionObj (Y.obj (.negSucc n))
+  let edge (i : ℤ) := Y.map (homOfLE (show i ≤ i + 1 by omega))
+  let z (i : ℤ) : Z i ⟶ Z (i + 1) := match i with
+    | .ofNat n => edge (.ofNat n)
+    | .negSucc 0 => r (.negSucc 0) ≫ edge (.negSucc 0)
+    | .negSucc (n+1) => CofibrantObject.HoCat.resolutionMap (edge (.negSucc (n+1)))
+  have hz (i : ℤ) : z i ≫ r (i+1) = r i ≫ edge i := by
+    cases i with
+    | ofNat n => change edge (.ofNat n) ≫ 𝟙 _ = 𝟙 _ ≫ edge (.ofNat n); simp
+    | negSucc n =>
+      cases n with
+      | zero => change (r (.negSucc 0) ≫ edge (.negSucc 0)) ≫ 𝟙 _ = _; simp
+      | succ n => exact CofibrantObject.HoCat.resolutionMap_fac _
+  obtain ⟨map, mid, mcomp, msucc⟩ := int_chain Z z
+  let D : ℤ ⥤ C := ⟨Z, fun a => map _ _ (leOfHom a), mid,
+    fun a b => mcomp _ _ _ (leOfHom a) (leOfHom b)⟩
+  let v : D ⟶ Y := ⟨r, fun {_ _} e => int_chain_naturality (F := D) (G := Y) r
+    (fun i => (congrArg (· ≫ r (i+1)) (msucc i)).trans (hz i)) e⟩
+  let := M.str.twoOutOfThree
+  refine ⟨D, v ≫ q, fun i => M.str.W.comp_mem _ _ ?_ (hq i), ?_, ?_⟩
+  · change M.str.W (r i)
+    cases i with
+    | ofNat n => exact (weakEquivalences C).id_mem (Y.obj (n : ℤ))
+    | negSucc n => exact mem_weakEquivalences (CofibrantObject.HoCat.pResolutionObj (Y.obj (.negSucc n)))
+  · intro i
+    cases i with
+    | ofNat n => exact hc n
+    | negSucc n =>
+      intro I hI
+      exact ((isCofibrant_iff_of_isInitial (hI.to _) hI).mp
+        (inferInstanceAs (IsCofibrant (CofibrantObject.HoCat.resolutionObj (Y.obj (.negSucc n)))))).1
+  · intro n
+    change M.str.Cof (map (n : ℤ) ((n : ℤ) + 1) _)
+    rw [msucc]
+    exact hs n
+
+private theorem chain_choose {S : ℤ → Type*}
+    (start : S 0) (succ : ∀ i : ℕ, S (i : ℤ) → S ((i : ℤ) + 1))
+    (pred : ∀ i : ℕ, S (Int.negSucc i + 1) → S (Int.negSucc i))
+    (R : ∀ i : ℤ, S i → S (i+1) → Prop)
+    (hs : ∀ (i : ℕ) s, R (i : ℤ) s (succ i s))
+    (hp : ∀ i s, R (Int.negSucc i) (pred i s) s) :
+    ∃ s : ∀ i, S i, ∀ i, R i (s i) (s (i+1)) := by
+  let pos (n : ℕ) : S (n : ℤ) := Nat.rec start succ n
+  let neg (n : ℕ) : S (Int.negSucc n) := Nat.rec (pred 0 start) (fun n a => pred (n+1) a) n
+  let s (i : ℤ) : S i := match i with
+    | .ofNat n => pos n
+    | .negSucc n => neg n
+  refine ⟨s, fun i => ?_⟩
+  cases i with
+  | ofNat n => exact hs n (pos n)
+  | negSucc n =>
+    cases n with
+    | zero => exact hp 0 start
+    | succ n => exact hp (n+1) (neg n)
+
+open HomotopicalAlgebra in
+private theorem chain_rectify [HomotopicalAlgebra.ModelCategory C] (X Y : ℤ ⥤ C)
+    (hc : ∀ i, IsCofibrant (X.obj i)) (hf : ∀ i, IsFibrant (Y.obj i))
+    (hx : ∀ n : ℕ, Cofibration (X.map (homOfLE (show (n : ℤ) ≤ (n : ℤ) + 1 by omega))))
+    (hy : ∀ i : ℤ, i < 0 → Fibration (Y.map (homOfLE (show i ≤ i + 1 by omega))))
+    (α : X ⋙ (weakEquivalences C).Q ⟶ Y ⋙ (weakEquivalences C).Q) :
+    ∃ f : X ⟶ Y, Functor.whiskerRight f (weakEquivalences C).Q = α := by
+  let L := (weakEquivalences C).Q
+  let edge (i : ℤ) := homOfLE (show i ≤ i + 1 by omega)
+  let S (i : ℤ) := {f : X.obj i ⟶ Y.obj i // L.map f = α.app i}
+  let R (i : ℤ) (a : S i) (b : S (i + 1)) : Prop := X.map (edge i) ≫ b.val = a.val ≫ Y.map (edge i)
+  have rep (i : ℤ) : Nonempty (S i) := by
+    let := hc i
+    let := hf i
+    obtain ⟨f, h⟩ := map_surjective_of_isLocalization L (X.obj i) (Y.obj i) (α.app i)
+    exact ⟨⟨f, h⟩⟩
+  have mapEq (i : ℤ) (a : S i) (b : S (i+1)) :
+      L.map (X.map (edge i) ≫ b.val) = L.map (a.val ≫ Y.map (edge i)) := by
+    rw [L.map_comp, L.map_comp, a.property, b.property]
+    exact α.naturality (edge i)
+  have succ (n : ℕ) (a : S (n : ℤ)) : ∃ b, R (n : ℤ) a b := by
+    let i : ℤ := n
+    let := hc i
+    let := hf (i+1)
+    let : Cofibration (X.map (edge i)) := hx n
+    let b := (rep (i+1)).some
+    have h := (RightHomotopyRel.iff_map_eq L (X.obj i) (Y.obj (i+1))).mpr (mapEq i a b)
+    obtain ⟨P, _, ⟨H⟩⟩ := h.exists_good_pathObject
+    obtain ⟨b', H', h'⟩ := H.homotopy_extension (X.map (edge i)) b.val rfl
+    let := hc (i+1)
+    refine ⟨⟨b', ((RightHomotopyRel.iff_map_eq L (X.obj (i+1)) (Y.obj (i+1))).mp
+      H'.rightHomotopyRel).symm.trans b.property⟩, ?_⟩
+    dsimp [R]
+    rw [← H'.h₁, ← Category.assoc, h', H.h₁]
+  have pred (n : ℕ) (b : S (Int.negSucc n + 1)) : ∃ a, R (Int.negSucc n) a b := by
+    let i := Int.negSucc n
+    let := hc i
+    let := hf (i+1)
+    let : Fibration (Y.map (edge i)) := hy i (by dsimp [i]; omega)
+    let a := (rep i).some
+    have h := (LeftHomotopyRel.iff_map_eq L (X.obj i) (Y.obj (i+1))).mpr (mapEq i a b).symm
+    obtain ⟨P, _, ⟨H⟩⟩ := h.exists_good_cylinder
+    obtain ⟨a', H', h'⟩ := H.covering_homotopy (Y.map (edge i)) a.val rfl
+    let := hf i
+    refine ⟨⟨a', ((LeftHomotopyRel.iff_map_eq L (X.obj i) (Y.obj i)).mp
+      H'.leftHomotopyRel).symm.trans a.property⟩, ?_⟩
+    dsimp [R]
+    rw [← H'.h₁, Category.assoc, h', H.h₁]
+  obtain ⟨f, hn⟩ := chain_choose (rep 0).some (fun n a => (succ n a).choose)
+    (fun n b => (pred n b).choose) R (fun n a => (succ n a).choose_spec)
+    (fun n b => (pred n b).choose_spec)
+  let F : X ⟶ Y := ⟨fun i => (f i).val, fun {_ _} e =>
+    int_chain_naturality (F := X) (G := Y) (fun i => (f i).val) hn e⟩
+  exact ⟨F, NatTrans.ext (funext fun i => (f i).property)⟩
+
+open HomotopicalAlgebra in
+private theorem chain_rectify_replacement (M : ScoccolaPhd.ModelCategory C) (X Y : ℤ ⥤ C)
+    (α : X ⋙ M.str.W.Q ⟶ Y ⋙ M.str.W.Q) :
+    ∃ (A B : ℤ ⥤ C) (p : A ⟶ X) (q : Y ⟶ B) (f : A ⟶ B),
+      projW M.str.W ℤ p ∧ projW M.str.W ℤ q ∧
+      Functor.whiskerRight f M.str.W.Q = Functor.whiskerRight p M.str.W.Q ≫ α ≫
+        Functor.whiskerRight q M.str.W.Q := by
+  let : HasLimits C := M.hasLimits
+  let : HasColimits C := M.hasColimits
+  let : CategoryWithWeakEquivalences C := ⟨M.str.W⟩
+  let : CategoryWithCofibrations C := ⟨M.str.Cof⟩
+  let : CategoryWithFibrations C := ⟨M.str.Fib⟩
+  let : (weakEquivalences C).HasTwoOutOfThreeProperty := M.str.twoOutOfThree
+  let : (cofibrations C).IsWeakFactorizationSystem (trivialFibrations C) := (mathlibWfs M).1
+  let : (trivialCofibrations C).IsWeakFactorizationSystem (fibrations C) := (mathlibWfs M).2
+  let : HomotopicalAlgebra.ModelCategory C := HomotopicalAlgebra.ModelCategory.mk' C
+  obtain ⟨A, p, hp, hAc, hA⟩ := chain_cofibrant M X
+  obtain ⟨B, q, hq, hBf, hB⟩ := lemma3_3_dual M Y
+  have hf (i : ℤ) : IsFibrant (B.obj i) := (isFibrant_iff _).mpr ⟨hBf i _ terminalIsTerminal⟩
+  have hc (i : ℤ) : IsCofibrant (A.obj i) := (isCofibrant_iff _).mpr ⟨hAc i _ initialIsInitial⟩
+  obtain ⟨f, h⟩ := chain_rectify A B hc hf (fun n => ⟨hA n⟩) (fun i hi => ⟨hB i hi⟩)
+    (Functor.whiskerRight p M.str.W.Q ≫ α ≫ Functor.whiskerRight q M.str.W.Q)
+  exact ⟨A, B, p, q, f, hp, hq, h⟩
+
+open HomotopicalAlgebra in
+private theorem weak_of_localized_iso [HomotopicalAlgebra.ModelCategory C] {X Y : C} (f : X ⟶ Y)
+    (hf : IsIso ((weakEquivalences C).Q.map f)) : WeakEquivalence f := by
+  let L := (weakEquivalences C).Q
+  have aux {A B : C} [IsCofibrant A] [IsCofibrant B] [IsFibrant A] [IsFibrant B]
+      (g : A ⟶ B) (hg : IsIso (L.map g)) : WeakEquivalence g := by
+    obtain ⟨Z, i, p, eq, hi, hp⟩ := MorphismProperty.factorizationData (cofibrations C) (trivialFibrations C) g
+    have : Cofibration i := ⟨hi⟩
+    have : Fibration p := ⟨hp.1⟩
+    have : WeakEquivalence p := ⟨hp.2⟩
+    have : IsCofibrant Z := isCofibrant_of_cofibration i
+    have : IsFibrant Z := isFibrant_of_fibration p
+    have : IsIso (L.map p) := (weakEquivalences C).Q_inverts p hp.2
+    have : IsIso (L.map i ≫ L.map p) := by rw [← L.map_comp, eq]; exact hg
+    have : IsIso (L.map i) := IsIso.of_isIso_comp_right (L.map i) (L.map p)
+    obtain ⟨r, hr⟩ := map_surjective_of_isLocalization L Z A (inv (L.map i))
+    have hh : L.map (i ≫ r) = L.map (𝟙 A) := by simp [L.map_comp, hr]
+    have h := (RightHomotopyRel.iff_map_eq L A A).mpr hh
+    obtain ⟨P, _, ⟨H⟩⟩ := h.exists_good_pathObject
+    obtain ⟨s, H', hs⟩ := H.homotopy_extension i r rfl
+    have his : i ≫ s = 𝟙 A := by rw [← H'.h₁, ← Category.assoc, hs, H.h₁]
+    have hsi : L.map (s ≫ i) = L.map (𝟙 Z) := by
+      rw [L.map_comp, ← (RightHomotopyRel.iff_map_eq L Z A).mp H'.rightHomotopyRel, hr]
+      simp
+    obtain ⟨_, ⟨K⟩⟩ := (RightHomotopyRel.iff_map_eq L Z Z).mpr hsi
+    have hw : WeakEquivalence (s ≫ i) := K.weakEquivalence_iff.mpr inferInstance
+    have hret : RetractArrow i (s ≫ i) := {
+      i := Arrow.homMk i (𝟙 _) (by simp [← Category.assoc, his])
+      r := Arrow.homMk s (𝟙 _) (by simp)
+      retract := by ext <;> simp [his] }
+    have : WeakEquivalence i := ⟨MorphismProperty.of_retract hret (mem_weakEquivalences (s ≫ i))⟩
+    rw [← eq]
+    infer_instance
+  let Q := CofibrantObject.HoCat.resolutionMap f
+  let R := FibrantObject.HoCat.resolutionMap Q
+  let pX := CofibrantObject.HoCat.pResolutionObj X
+  let pY := CofibrantObject.HoCat.pResolutionObj Y
+  let iX := FibrantObject.HoCat.iResolutionObj (CofibrantObject.HoCat.resolutionObj X)
+  let iY := FibrantObject.HoCat.iResolutionObj (CofibrantObject.HoCat.resolutionObj Y)
+  have : IsIso (L.map pX) := (weakEquivalences C).Q_inverts _ (mem_weakEquivalences pX)
+  have : IsIso (L.map pY) := (weakEquivalences C).Q_inverts _ (mem_weakEquivalences pY)
+  have : IsIso (L.map iX) := (weakEquivalences C).Q_inverts _ (mem_weakEquivalences iX)
+  have : IsIso (L.map iY) := (weakEquivalences C).Q_inverts _ (mem_weakEquivalences iY)
+  have hQ : IsIso (L.map Q ≫ L.map pY) := by
+    rw [← L.map_comp, show Q ≫ pY = pX ≫ f from CofibrantObject.HoCat.resolutionMap_fac f, L.map_comp]
+    exact inferInstanceAs (IsIso (L.map pX ≫ L.map f))
+  have : IsIso (L.map Q) := IsIso.of_isIso_comp_right (L.map Q) (L.map pY)
+  have hR : IsIso (L.map iX ≫ L.map R) := by
+    rw [← L.map_comp, show iX ≫ R = Q ≫ iY from FibrantObject.HoCat.resolutionMap_fac Q, L.map_comp]
+    infer_instance
+  have : IsCofibrant (FibrantObject.HoCat.resolutionObj (CofibrantObject.HoCat.resolutionObj X)) :=
+    isCofibrant_of_cofibration iX
+  have : IsCofibrant (FibrantObject.HoCat.resolutionObj (CofibrantObject.HoCat.resolutionObj Y)) :=
+    isCofibrant_of_cofibration iY
+  have : WeakEquivalence R := aux R (IsIso.of_isIso_comp_left (L.map iX) (L.map R))
+  exact (CofibrantObject.HoCat.weakEquivalence_resolutionMap_iff f).1
+    ((FibrantObject.HoCat.weakEquivalence_resolutionMap_iff Q).1 (show WeakEquivalence R from inferInstance))
+
+open HomotopicalAlgebra in
+private theorem model_weak_of_localized_iso (M : ScoccolaPhd.ModelCategory C) {X Y : C} (f : X ⟶ Y)
+    (hf : IsIso (M.str.W.Q.map f)) : M.str.W f := by
+  let : HasLimits C := M.hasLimits
+  let : HasColimits C := M.hasColimits
+  let : CategoryWithWeakEquivalences C := ⟨M.str.W⟩
+  let : CategoryWithCofibrations C := ⟨M.str.Cof⟩
+  let : CategoryWithFibrations C := ⟨M.str.Fib⟩
+  let : (weakEquivalences C).HasTwoOutOfThreeProperty := M.str.twoOutOfThree
+  let : (cofibrations C).IsWeakFactorizationSystem (trivialFibrations C) := (mathlibWfs M).1
+  let : (trivialCofibrations C).IsWeakFactorizationSystem (fibrations C) := (mathlibWfs M).2
+  let : HomotopicalAlgebra.ModelCategory C := HomotopicalAlgebra.ModelCategory.mk' C
+  exact (weak_of_localized_iso f hf).1
+
+private theorem chain_localized_fraction (M : ScoccolaPhd.ModelCategory C) {X Y : ℤ ⥤ C}
+    (φ : (projW M.str.W ℤ).Q.obj X ⟶ (projW M.str.W ℤ).Q.obj Y) :
+    ∃ (U V T : ℤ ⥤ C) (x : X ⟶ U) (y : Y ⟶ V) (s : T ⟶ U) (t : T ⟶ V),
+      ∃ (hx : projW M.str.W ℤ x) (_ : projW M.str.W ℤ y) (_ : projW M.str.W ℤ s),
+      (projW M.str.W ℤ).Q.map s ≫ (Localization.isoOfHom (projW M.str.W ℤ).Q _ x hx).inv ≫
+        φ ≫ (projW M.str.W ℤ).Q.map y = (projW M.str.W ℤ).Q.map t := by
+  let E := ℤ ⥤ C
+  let : HasLimits C := M.hasLimits
+  let := M.str.twoOutOfThree
+  let W := projW M.str.W ℤ
+  let L := W.Q
+  let N := M.str.wfs₂
+  let TF := M.str.Fib ⊓ M.str.W
+  have hFib : M.str.Fib = (M.str.Cof ⊓ M.str.W).rlp := by
+    rw [← M.str.wfs₂_L, ← M.str.wfs₂_R, M.str.wfs₂.R_eq]
+  have hTF : TF = M.str.Cof.rlp := by
+    dsimp [TF]
+    rw [← M.str.wfs₁_R, M.str.wfs₁.R_eq, M.str.wfs₁_L]
+  have : M.str.Fib.IsStableUnderBaseChange := hFib ▸ inferInstanceAs ((M.str.Cof ⊓ M.str.W).rlp.IsStableUnderBaseChange)
+  have : M.str.Fib.IsStableUnderComposition := hFib ▸ inferInstanceAs ((M.str.Cof ⊓ M.str.W).rlp.IsStableUnderComposition)
+  have : TF.IsStableUnderBaseChange := hTF ▸ inferInstanceAs (M.str.Cof.rlp.IsStableUnderBaseChange)
+  have : TF.ContainsIdentities := hTF ▸ inferInstanceAs (M.str.Cof.rlp.ContainsIdentities)
+  have : TF.IsStableUnderComposition := hTF ▸ inferInstanceAs (M.str.Cof.rlp.IsStableUnderComposition)
+  let K : C ⥤ Arrow C := {
+    obj := fun A => Arrow.mk (terminal.from A)
+    map := fun f => Arrow.homMk f (𝟙 _) (by simp)
+    map_id := fun A => by apply Arrow.hom_ext <;> rfl
+    map_comp := fun f g => by apply Arrow.hom_ext <;> simp }
+  let F := K ⋙ N.mid
+  let η₀ : 𝟭 C ⟶ F := Functor.whiskerLeft K N.ι
+  let R := (Functor.whiskeringRight ℤ C C).obj F
+  let η (A : E) : A ⟶ R.obj A := Functor.whiskerLeft A η₀
+  have hι (g : Arrow C) : M.str.W (N.ι.app g) := by
+    have h := N.ι_mem g
+    rw [show N.L = M.str.Cof ⊓ M.str.W from M.str.wfs₂_L] at h
+    exact h.2
+  have hπ (g : Arrow C) : M.str.Fib (N.π.app g) := by
+    rw [← M.str.wfs₂_R]
+    exact N.π_mem _
+  have hη (A : E) : W (η A) := fun i => hι (K.obj (A.obj i))
+  have hwR {A B : E} (g : A ⟶ B) (hg : W g) : W (R.map g) := by
+    intro i
+    refine M.str.W.of_precomp (η₀.app (A.obj i)) _ (hη A i) ?_
+    erw [← η₀.naturality (g.app i)]
+    exact M.str.W.comp_mem _ _ (hg i) (hη B i)
+  have nη {A B : E} (g : A ⟶ B) : g ≫ η B = η A ≫ R.map g := by
+    apply NatTrans.ext
+    funext i
+    exact η₀.naturality (g.app i)
+  have nηL {A B : E} (g : A ⟶ B) : L.map g ≫ L.map (η B) = L.map (η A) ≫ L.map (R.map g) := by
+    rw [← L.map_comp, ← L.map_comp, nη]
+  have hRF (A : E) (i : ℤ) : M.str.Fib (terminal.from ((R.obj A).obj i)) := by
+    have h : N.π.app (K.obj (A.obj i)) = terminal.from ((R.obj A).obj i) :=
+      terminalIsTerminal.hom_ext _ _
+    exact h ▸ hπ (K.obj (A.obj i))
+  let TF' (A B : E) (g : A ⟶ B) := ∀ i, TF (g.app i)
+  have rev {A B : E} (w : A ⟶ B) (hw : W w) :
+      ∃ (T : E) (a : T ⟶ R.obj B) (b : T ⟶ R.obj A), TF' _ _ a ∧
+        L.map b ≫ L.map (R.map w) = L.map a := by
+    let V := R.obj A
+    let U := R.obj B
+    let u := R.map w
+    let f := prod.lift (𝟙 V) u
+    let G : ℤ ⥤ Arrow C := {
+      obj := fun i => Arrow.mk (f.app i)
+      map := fun g => Arrow.homMk (V.map g) ((V ⨯ U).map g) (f.naturality g)
+      map_id := fun i => by
+        apply Arrow.hom_ext
+        · exact V.map_id i
+        · exact (V ⨯ U).map_id i
+      map_comp := fun g k => by
+        apply Arrow.hom_ext
+        · exact V.map_comp g k
+        · exact (V ⨯ U).map_comp g k }
+    let T := G ⋙ N.mid
+    let j : V ⟶ T := Functor.whiskerLeft G N.ι
+    let p : T ⟶ V ⨯ U := Functor.whiskerLeft G N.π
+    have fac : j ≫ p = f := NatTrans.ext (funext fun i => N.fac (G.obj i))
+    have hj : W j := fun i => hι (G.obj i)
+    have ej : IsIso (L.map j) := W.Q_inverts j hj
+    let a : T ⟶ U := p ≫ prod.snd
+    let b : T ⟶ V := p ≫ prod.fst
+    have ea : j ≫ a = u := by rw [← Category.assoc, fac, prod.lift_snd]
+    have eb : j ≫ b = 𝟙 V := by rw [← Category.assoc, fac, prod.lift_fst]
+    refine ⟨T, a, b, fun i => ⟨?_, ?_⟩, ?_⟩
+    · have pb := (IsPullback.of_hasBinaryProduct' V U).map ((evaluation ℤ C).obj i)
+      have hV : M.str.Fib ((terminal.from V).app i) := by
+        let e := PreservesTerminal.iso ((evaluation ℤ C).obj i)
+        apply (M.str.Fib.cancel_right_of_respectsIso _ e.hom).mp
+        exact (terminalIsTerminal.hom_ext ((terminal.from V).app i ≫ e.hom) _).symm ▸ hRF A i
+      exact M.str.Fib.comp_mem _ _ (hπ (G.obj i)) (M.str.Fib.of_isPullback pb hV)
+    · apply M.str.W.of_precomp (j.app i) _ (hj i)
+      change M.str.W ((j ≫ a).app i)
+      rw [ea]
+      exact hwR w hw i
+    · apply (cancel_epi (L.map j)).mp
+      calc
+        L.map j ≫ (L.map b ≫ L.map (R.map w)) = L.map ((j ≫ b) ≫ u) := by
+          simp only [L.map_comp, Category.assoc]
+          rfl
+        _ = L.map (j ≫ a) := by rw [eb, Category.id_comp, ea]
+        _ = _ := L.map_comp j a
+  let P (g : StructuredArrow (L.obj X) L) : Prop :=
+    ∃ (T : E) (s : T ⟶ R.obj X) (t : T ⟶ R.obj g.right), TF' _ _ s ∧
+      L.map s ≫ (Localization.isoOfHom L W (η X) (hη X)).inv ≫ g.hom ≫ L.map (η g.right) = L.map t
+  suffices H : P (StructuredArrow.mk φ) by
+    obtain ⟨T, s, t, hs, h⟩ := H
+    exact ⟨R.obj X, R.obj Y, T, η X, η Y, s, t, hη X, hη Y, fun i => (hs i).2, h⟩
+  apply Localization.induction_structuredArrow L W P
+  · refine ⟨R.obj X, 𝟙 _, 𝟙 _, fun i => TF.id_mem _, ?_⟩
+    change L.map (𝟙 (R.obj X)) ≫ (Localization.isoOfHom L W (η X) (hη X)).inv ≫
+      𝟙 (L.obj X) ≫ L.map (η X) = L.map (𝟙 (R.obj X))
+    simp only [L.map_id, Category.id_comp, Localization.isoOfHom_inv_hom_id]
+  · intro A B g ψ h
+    obtain ⟨T, s, t, hs, ht⟩ := h
+    refine ⟨T, s, t ≫ R.map g, hs, ?_⟩
+    change L.map s ≫ _ ≫ ψ ≫ L.map (η A) = L.map t at ht
+    change L.map s ≫ _ ≫ (ψ ≫ L.map g) ≫ L.map (η B) = _
+    rw [Category.assoc ψ, nηL, ← Category.assoc ψ, ← Category.assoc (L.map s),
+      ← Category.assoc (L.map s ≫ _), Category.assoc (L.map s), ht, L.map_comp]
+  · intro A B w hw ψ h
+    obtain ⟨T, s, t, hs, ht⟩ := h
+    obtain ⟨U, a, b, ha, hb⟩ := rev w hw
+    let k := pullback.fst t a
+    let l := pullback.snd t a
+    have hpb := IsPullback.of_hasPullback t a
+    have hk (i : ℤ) : TF (k.app i) := TF.of_isPullback (hpb.flip.map ((evaluation ℤ C).obj i)) (ha i)
+    have hkl : k ≫ t = l ≫ a := pullback.condition
+    refine ⟨pullback t a, k ≫ s, l ≫ b, fun i => TF.comp_mem _ _ (hk i) (hs i), ?_⟩
+    have hwr : IsIso (L.map (R.map w)) := W.Q_inverts _ (hwR w hw)
+    have invNat : (Localization.isoOfHom L W w hw).inv ≫ L.map (η A) ≫ L.map (R.map w) =
+        L.map (η B) := by
+      rw [← nηL, ← Category.assoc, Localization.isoOfHom_inv_hom_id, Category.id_comp]
+    apply (cancel_mono (L.map (R.map w))).mp
+    change (L.map (k ≫ s) ≫ _ ≫ (ψ ≫ (Localization.isoOfHom L W w hw).inv) ≫ L.map (η A)) ≫ _ =
+      L.map (l ≫ b) ≫ _
+    rw [L.map_comp, L.map_comp]
+    simp only [Category.assoc]
+    rw [invNat, hb, ← L.map_comp, ← hkl, L.map_comp]
+    exact congrArg (L.map k ≫ ·) (show L.map s ≫ _ ≫ ψ ≫ L.map (η B) = L.map t from ht)
+
 /-- Lemma 3.4. The functor `h : Ho(M^ℤ) → Ho(M)^ℤ` is essentially surjective, conservative,
 and full. -/
 theorem lemma3_4 (M : ScoccolaPhd.ModelCategory C) :
     (hFunctor (P := ℤ) M.str.W).EssSurj ∧ (hFunctor (P := ℤ) M.str.W).ReflectsIsomorphisms ∧
       (hFunctor (P := ℤ) M.str.W).Full := by
-  sorry
+  let F := hFunctor (P := ℤ) M.str.W
+  let L := (projW M.str.W ℤ).Q
+  refine ⟨⟨fun T => ?_⟩, ?_, ⟨fun {A B} f => ?_⟩⟩
+  · obtain ⟨D, e⟩ := chain_essSurj M T
+    exact ⟨L.obj D, e⟩
+  · refine ⟨fun {A B} f hf => ?_⟩
+    obtain ⟨A, rfl⟩ := (Localization.Construction.objEquiv (projW M.str.W ℤ)).surjective A
+    obtain ⟨B, rfl⟩ := (Localization.Construction.objEquiv (projW M.str.W ℤ)).surjective B
+    change L.obj A ⟶ L.obj B at f
+    obtain ⟨U, V, T, a, b, s, t, ha, hb, hs, e⟩ := chain_localized_fraction M f
+    have hbL : IsIso (L.map b) := (projW M.str.W ℤ).Q_inverts b hb
+    have hsL : IsIso (L.map s) := (projW M.str.W ℤ).Q_inverts s hs
+    let k := Localization.isoOfHom L (projW M.str.W ℤ) a ha
+    have hfF : IsIso (F.map f) := hf
+    change L.map s ≫ k.inv ≫ f ≫ L.map b = L.map t at e
+    have ht' : IsIso (F.map (L.map t)) := by
+      rw [← e]
+      simp only [F.map_comp]
+      infer_instance
+    have ht : projW M.str.W ℤ t := by
+      have h : IsIso (Functor.whiskerRight t M.str.W.Q) := (hFunctor_map_Q _ t) ▸ ht'
+      intro i
+      exact model_weak_of_localized_iso M (t.app i)
+        (inferInstanceAs (IsIso ((Functor.whiskerRight t M.str.W.Q).app i)))
+    have hcomp : IsIso (L.map s ≫ k.inv ≫ f ≫ L.map b) :=
+      e.symm ▸ (projW M.str.W ℤ).Q_inverts t ht
+    have ht₁ : IsIso (k.inv ≫ f ≫ L.map b) := IsIso.of_isIso_comp_left (L.map s) _
+    have ht₂ : IsIso (f ≫ L.map b) := IsIso.of_isIso_comp_left k.inv _
+    exact IsIso.of_isIso_comp_right f (L.map b)
+  · obtain ⟨A, rfl⟩ := (Localization.Construction.objEquiv (projW M.str.W ℤ)).surjective A
+    obtain ⟨B, rfl⟩ := (Localization.Construction.objEquiv (projW M.str.W ℤ)).surjective B
+    obtain ⟨X, Y, p, q, g, hp, hq, hg⟩ := chain_rectify_replacement M A B f
+    let ep := Localization.isoOfHom L (projW M.str.W ℤ) p hp
+    let eq := Localization.isoOfHom L (projW M.str.W ℤ) q hq
+    refine ⟨ep.inv ≫ L.map g ≫ eq.inv, ?_⟩
+    change F.map (ep.inv ≫ L.map g ≫ eq.inv) = f
+    apply (cancel_mono (F.map eq.hom)).mp
+    apply (cancel_epi (F.map ep.hom)).mp
+    calc
+      F.map ep.hom ≫ (F.map (ep.inv ≫ L.map g ≫ eq.inv) ≫ F.map eq.hom) = F.map (L.map g) := by
+        rw [← F.map_comp, ← F.map_comp]
+        congr 1
+        simp
+      _ = F.map ep.hom ≫ (f ≫ F.map eq.hom) := by
+        change F.map (L.map g) = F.map (L.map p) ≫ f ≫ F.map (L.map q)
+        exact (hFunctor_map_Q _ g).trans (hg.trans (congrArg₂ (fun x y => x ≫ f ≫ y)
+          (hFunctor_map_Q _ p).symm (hFunctor_map_Q _ q).symm))
 
 /-- Lemma 3.4, second sentence. If `A, B ∈ M^ℤ` become isomorphic in `Ho(M)^ℤ`, then they are
 weakly equivalent. -/
 theorem lemma3_4_weaklyEquivalent (M : ScoccolaPhd.ModelCategory C) (A B : ℤ ⥤ C)
     (h : Nonempty (A ⋙ M.str.W.Q ≅ B ⋙ M.str.W.Q)) : WeaklyEquivalent M.str.W A B := by
-  sorry
+  obtain ⟨e⟩ := h
+  obtain ⟨X, Y, p, q, f, hp, hq, hf⟩ := chain_rectify_replacement M A B e.hom
+  have hw : projW M.str.W ℤ f := by
+    intro i
+    have hpi : IsIso (M.str.W.Q.map (p.app i)) := M.str.W.Q_inverts _ (hp i)
+    have hqi : IsIso (M.str.W.Q.map (q.app i)) := M.str.W.Q_inverts _ (hq i)
+    have heq : M.str.W.Q.map (f.app i) = M.str.W.Q.map (p.app i) ≫ e.hom.app i ≫
+        M.str.W.Q.map (q.app i) := congrArg (fun α => α.app i) hf
+    have : IsIso (M.str.W.Q.map (f.app i)) := by rw [heq]; infer_instance
+    exact model_weak_of_localized_iso M (f.app i) this
+  exact .trans _ _ _ (.symm _ _ (.rel _ _ ⟨p, hp⟩))
+    (.trans _ _ _ (.rel _ _ ⟨f, hw⟩) (.symm _ _ (.rel _ _ ⟨q, hq⟩)))
 
 /-- Proposition 3.5. Let `A, B ∈ M^ℤ` and `m ≥ 1`. If `hA` and `hB` are `m`-interleaved in
 `Ho(M)^ℤ`, then `A` and `B` are `2m`-homotopy interleaved in `M^ℤ`. The proof uses Lemma 3.4
