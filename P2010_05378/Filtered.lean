@@ -21,7 +21,7 @@ def Appears {P : Type} [PartialOrder P] (X : P ⥤ SSet.{0}) {n : SimplexCategor
   ∃ (s : P) (hr : r ≤ s) (ht : t ≤ s) (τ : (X.obj t).obj n),
     (X.map (homOfLE ht)).app n τ = (X.map (homOfLE hr)).app n σ
 
-private theorem filteredOfStages {P : Type} [PartialOrder P] {X : P ⥤ SSet.{0}}
+theorem filteredOfStages {P : Type} [PartialOrder P] {X : P ⥤ SSet.{0}}
     {Y : SSet.{0}} (ι : X ⟶ (Functor.const P).obj Y)
     (hinj : ∀ r n, Function.Injective ((ι.app r).app n))
     (hmin : ∀ (n : SimplexCategoryᵒᵖ) (y : Y.obj n),
@@ -147,7 +147,7 @@ theorem lemma4_3 {P : Type} [PartialOrder P] [IsDirectedOrder P] (X : P ⥤ SSet
       obtain ⟨t, ht, hmin⟩ := hbirth n r σ
       exact ⟨t, (eq t).2 ht, fun u hu => hmin u ((eq u).1 hu)⟩
 
-private theorem filteredOfUnion {P : Type} [PartialOrder P] {X : P ⥤ SSet.{0}}
+theorem filteredOfUnion {P : Type} [PartialOrder P] {X : P ⥤ SSet.{0}}
     {Y : SSet.{0}} (ι : X ⟶ (Functor.const P).obj Y)
     (hinj : ∀ r n, Function.Injective ((ι.app r).app n))
     (hmin : ∀ (r : P) (n : SimplexCategoryᵒᵖ) (x : (X.obj r).obj n),
@@ -179,7 +179,7 @@ private theorem filteredOfUnion {P : Type} [PartialOrder P] {X : P ⥤ SSet.{0}}
     exact ⟨t, ⟨z, Subtype.ext (hz.trans hx)⟩, fun s ⟨w, hw⟩ =>
       ht s ⟨w, (congrArg Subtype.val hw).trans hx.symm⟩⟩
 
-private theorem filteredOfDegreeCocones {P : Type} [PartialOrder P] {X : P ⥤ SSet.{0}}
+theorem filteredOfDegreeCocones {P : Type} [PartialOrder P] {X : P ⥤ SSet.{0}}
     (h : ∀ n : SimplexCategoryᵒᵖ,
       ∃ c : Cocone (X ⋙ (evaluation _ (Type 0)).obj n),
         (∀ r, Function.Injective (c.ι.app r)) ∧
@@ -275,7 +275,7 @@ theorem lemma4_4_retract {P : Type} [PartialOrder P] {A B : P ⥤ SSet.{0}} (h :
       rw [← hw]
       exact ((k.app s).app n w).property
 
-private theorem pushoutSplitBijective {L A D B : Type} {f : L ⟶ A} {g : L ⟶ D}
+theorem pushoutSplitBijective {L A D B : Type} {f : L ⟶ A} {g : L ⟶ D}
     {j : A ⟶ B} {b : D ⟶ B} (h : IsPushout f g j b) (hg : Function.Injective g) :
     Function.Bijective (Sum.elim j (fun z : {z : D // z ∉ Set.range g} => b z.val)) := by
   classical
@@ -307,14 +307,14 @@ private theorem pushoutSplitBijective {L A D B : Type} {f : L ⟶ A} {g : L ⟶ 
     · exact ⟨Sum.inl x, hx⟩
     · exact ⟨Sum.inr ⟨y, hy'⟩, hy⟩
 
-private theorem evalCellBijective {P : Type} [PartialOrder P] (K : SSet.{0}) (r s : P)
+theorem evalCellBijective {P : Type} [PartialOrder P] (K : SSet.{0}) (r s : P)
     (n : SimplexCategoryᵒᵖ) : Function.Bijective
       (fun a : (Σ _ : r ⟶ s, K.obj n) => (Sigma.ι (fun _ : r ⟶ s => K) a.1).app n a.2) :=
   (CofanTypes.equivOfIsColimit
     ((Cofan.isColimit_cofanTypes_iff _).2 ⟨isColimitOfHasCoproductOfPreservesColimit
       ((evaluation SimplexCategoryᵒᵖ (Type 0)).obj n) (fun _ : r ⟶ s => K)⟩)).bijective
 
-private theorem evalCellEquiv_naturality {P : Type} [PartialOrder P] (K : SSet.{0})
+theorem evalCellEquiv_naturality {P : Type} [PartialOrder P] (K : SSet.{0})
     {r s t : P} (f : s ⟶ t) (q : r ⟶ s) (n : SimplexCategoryᵒᵖ) (x : K.obj n) :
     (((evaluationLeftAdjoint SSet.{0} r).obj K).map f).app n
       ((Sigma.ι (fun _ : r ⟶ s => K) q).app n x) =
@@ -323,7 +323,7 @@ private theorem evalCellEquiv_naturality {P : Type} [PartialOrder P] (K : SSet.{
     (fun g : r ⟶ s => Sigma.ι (fun _ : r ⟶ t => K) (g ≫ f)) q
   exact ConcreteCategory.congr_hom (NatTrans.congr_app h n) x
 
-private theorem evalCellEquiv_map {P : Type} [PartialOrder P] {K L : SSet.{0}}
+theorem evalCellEquiv_map {P : Type} [PartialOrder P] {K L : SSet.{0}}
     (g : K ⟶ L) {r s : P} (q : r ⟶ s) (n : SimplexCategoryᵒᵖ) (x : K.obj n) :
     (((evaluationLeftAdjoint SSet.{0} r).map g).app s).app n
       ((Sigma.ι (fun _ : r ⟶ s => K) q).app n x) =
@@ -332,7 +332,7 @@ private theorem evalCellEquiv_map {P : Type} [PartialOrder P] {K L : SSet.{0}}
     (fun f : r ⟶ s => g ≫ Sigma.ι (fun _ : r ⟶ s => L) f) q
   exact ConcreteCategory.congr_hom (NatTrans.congr_app h n) x
 
-private theorem cellNormalForms {P : Type} [PartialOrder P] {A B : P ⥤ SSet.{0}}
+theorem cellNormalForms {P : Type} [PartialOrder P] {A B : P ⥤ SSet.{0}}
     {j : A ⟶ B} (hj : IsCellAttachment j) (n : SimplexCategoryᵒᵖ) :
     ∃ (r : P) (Z : Type) (e : ∀ s : P, ((A.obj s).obj n ⊕ (Σ _ : r ⟶ s, Z)) ≃ (B.obj s).obj n),
       (∀ s x, e s (.inl x) = (j.app s).app n x) ∧
@@ -485,7 +485,7 @@ theorem lemma4_4_cell {P : Type} [PartialOrder P] {A B : P ⥤ SSet.{0}} (j : A 
         contradiction
       · exact leOfHom f
 
-private theorem filteredOfLocalBirths {P : Type} [PartialOrder P]
+theorem filteredOfLocalBirths {P : Type} [PartialOrder P]
     (X : P ⥤ SSet.{0})
     (h : ∀ n : SimplexCategoryᵒᵖ, ∃ β : ∀ r : P, (X.obj r).obj n → P,
       (∀ r s (f : r ⟶ s), Function.Injective ((X.map f).app n)) ∧
@@ -549,7 +549,7 @@ private theorem filteredOfLocalBirths {P : Type} [PartialOrder P]
       rw [← he]
       exact leOfHom (p s z)
 
-private theorem cellInjectiveReflects {P : Type} [PartialOrder P] {A B : P ⥤ SSet.{0}}
+theorem cellInjectiveReflects {P : Type} [PartialOrder P] {A B : P ⥤ SSet.{0}}
     {j : A ⟶ B} (hj : IsCellAttachment j) (n : SimplexCategoryᵒᵖ) :
     (∀ r, Function.Injective ((j.app r).app n)) ∧
     ∀ r s (f : r ⟶ s) (x : (B.obj r).obj n) (y : (A.obj s).obj n),
@@ -562,7 +562,7 @@ private theorem cellInjectiveReflects {P : Type} [PartialOrder P] {A B : P ⥤ S
   · rw [h₁, ← h₀] at h
     exact (Sum.inr_ne_inl ((e s).injective h)).elim
 
-private theorem colimitInjectiveReflects {P J : Type} [PartialOrder P] [PartialOrder J]
+theorem colimitInjectiveReflects {P J : Type} [PartialOrder P] [PartialOrder J]
     [IsDirectedOrder J] [Nonempty J] (F : J ⥤ (P ⥤ SSet.{0})) (c : Cocone F)
     (hc : IsColimit c) (n : SimplexCategoryᵒᵖ)
     (hi : ∀ i j (f : i ⟶ j) r, Function.Injective (((F.map f).app r).app n))
@@ -595,7 +595,7 @@ private theorem colimitInjectiveReflects {P J : Type} [PartialOrder P] [PartialO
     rw [hw] at hwi
     exact hwi.symm.trans hzi
 
-private theorem localBirthData {P : Type} [PartialOrder P] {X : P ⥤ SSet.{0}}
+theorem localBirthData {P : Type} [PartialOrder P] {X : P ⥤ SSet.{0}}
     (hX : IsFilteredSSet X) (n : SimplexCategoryᵒᵖ) :
     ∃ β : ∀ r : P, (X.obj r).obj n → P,
       (∀ r s (f : r ⟶ s), Function.Injective ((X.map f).app n)) ∧
@@ -635,7 +635,7 @@ private theorem localBirthData {P : Type} [PartialOrder P] {X : P ⥤ SSet.{0}}
     rw [hv]
     exact ((i.inv.app r).app n x).property
 
-private theorem orderedCellMaps {P : Type} [PartialOrder P] {J : Type} [LinearOrder J]
+theorem orderedCellMaps {P : Type} [PartialOrder P] {J : Type} [LinearOrder J]
     [SuccOrder J] [OrderBot J] [WellFoundedLT J] (F : J ⥤ (P ⥤ SSet.{0}))
     [F.IsWellOrderContinuous]
     (hF : ∀ j : J, ¬ IsMax j → ∀ n : SimplexCategoryᵒᵖ,
@@ -701,7 +701,7 @@ private theorem orderedCellMaps {P : Type} [PartialOrder P] {J : Type} [LinearOr
         exact gid _
   exact fun i j g => hall j i g
 
-private theorem filteredDirected {P J : Type} [PartialOrder P] [PartialOrder J]
+theorem filteredDirected {P J : Type} [PartialOrder P] [PartialOrder J]
     [IsDirectedOrder J] [Nonempty J] (F : J ⥤ (P ⥤ SSet.{0}))
     (hF : ∀ (n : SimplexCategoryᵒᵖ) i j (g : i ⟶ j),
       (∀ r, Function.Injective (((F.map g).app r).app n)) ∧
@@ -767,7 +767,7 @@ theorem lemma4_4_transfinite {P : Type} [PartialOrder P] {J : Type} [LinearOrder
     IsFilteredSSet c.pt :=
   filteredDirected F (orderedCellMaps F (fun j hj n => cellInjectiveReflects (hF j hj) n)) c hc h
 
-private theorem evalDiscreteBijective {P K : Type} [PartialOrder P]
+theorem evalDiscreteBijective {P K : Type} [PartialOrder P]
     {D : Discrete K ⥤ (P ⥤ SSet.{0})} {c : Cocone D} (hc : IsColimit c)
     (r : P) (n : SimplexCategoryᵒᵖ) :
     @Function.Bijective (Σ k : K, ((D.obj ⟨k⟩).obj r).obj n) ((c.pt.obj r).obj n)
@@ -785,7 +785,7 @@ private theorem evalDiscreteBijective {P K : Type} [PartialOrder P]
   rw [← funext h]
   exact (isIso_iff_bijective i.hom).1 inferInstance
 
-private theorem boundaryGeneratorForms {P : Type} [PartialOrder P] {L D : P ⥤ SSet.{0}}
+theorem boundaryGeneratorForms {P : Type} [PartialOrder P] {L D : P ⥤ SSet.{0}}
     {g : L ⟶ D} (hg : ScoccolaPhd.generatingFunctorCategory (gen sBd) g)
     (n : SimplexCategoryᵒᵖ) :
     (∀ s, Function.Injective ((g.app s).app n)) ∧
@@ -843,7 +843,7 @@ private theorem boundaryGeneratorForms {P : Type} [PartialOrder P] {L D : P ⥤ 
         exact ⟨⟨q, ⟨t, ht'⟩⟩, Subtype.ext ht⟩)
   exact ⟨hind, r, Z, Q, fun s t f q z => evalCellEquiv_naturality D f q n z.val⟩
 
-private theorem boundaryCoproductForms {P : Type} [PartialOrder P] {L D : P ⥤ SSet.{0}}
+theorem boundaryCoproductForms {P : Type} [PartialOrder P] {L D : P ⥤ SSet.{0}}
     {g : L ⟶ D} (hg : (ScoccolaPhd.generatingFunctorCategory (gen sBd)).coproducts.{0} g)
     (n : SimplexCategoryᵒᵖ) :
     (∀ s, Function.Injective ((g.app s).app n)) ∧
@@ -915,7 +915,7 @@ private theorem boundaryCoproductForms {P : Type} [PartialOrder P] {L D : P ⥤ 
   change (d.pt.map f).app n (ed s ⟨k, (Q k s ⟨q, z⟩).val⟩) = ed t ⟨k, (Q k t ⟨q ≫ f, z⟩).val⟩
   rw [hdmap, hQ]
 
-private theorem boundaryPushoutForms {P : Type} [PartialOrder P] {A B : P ⥤ SSet.{0}}
+theorem boundaryPushoutForms {P : Type} [PartialOrder P] {A B : P ⥤ SSet.{0}}
     {j : A ⟶ B} (hj : (ScoccolaPhd.generatingFunctorCategory (gen sBd)).coproducts.{0}.pushouts j)
     (n : SimplexCategoryᵒᵖ) :
     ∃ (K : Type) (r : K → P) (Z : K → Type)
@@ -936,7 +936,7 @@ private theorem boundaryPushoutForms {P : Type} [PartialOrder P] {A B : P ⥤ SS
   rw [← hQ]
   exact (ConcreteCategory.congr_hom (NatTrans.congr_app (b.naturality f) n) _).symm
 
-private theorem boundaryPushoutReflects {P : Type} [PartialOrder P] {A B : P ⥤ SSet.{0}}
+theorem boundaryPushoutReflects {P : Type} [PartialOrder P] {A B : P ⥤ SSet.{0}}
     {j : A ⟶ B} (hj : (ScoccolaPhd.generatingFunctorCategory (gen sBd)).coproducts.{0}.pushouts j)
     (n : SimplexCategoryᵒᵖ) :
     (∀ r, Function.Injective ((j.app r).app n)) ∧
@@ -950,7 +950,7 @@ private theorem boundaryPushoutReflects {P : Type} [PartialOrder P] {A B : P ⥤
   · rw [h₁, ← h₀] at h
     exact (Sum.inr_ne_inl ((e s).injective h)).elim
 
-private theorem filteredBoundaryPushout {P : Type} [PartialOrder P] {A B : P ⥤ SSet.{0}}
+theorem filteredBoundaryPushout {P : Type} [PartialOrder P] {A B : P ⥤ SSet.{0}}
     {j : A ⟶ B} (hj : (ScoccolaPhd.generatingFunctorCategory (gen sBd)).coproducts.{0}.pushouts j)
     (hA : IsFilteredSSet A) : IsFilteredSSet B := by
   apply filteredOfLocalBirths
@@ -995,7 +995,7 @@ private theorem filteredBoundaryPushout {P : Type} [PartialOrder P] {A B : P ⥤
       refine ⟨q, e _ (.inr ⟨k, 𝟙 _, z⟩), ?_⟩
       rw [hr, Category.id_comp]
 
-private theorem filteredOfProjCofibrant {P : Type} [AddCommGroup P] [PartialOrder P]
+theorem filteredOfProjCofibrant {P : Type} [AddCommGroup P] [PartialOrder P]
     [IsOrderedAddMonoid P] (X : P ⥤ SSet.{0}) (h : IsProjCofibrant sBd X) : IsFilteredSSet X := by
   have hI : IsInitial (⊥_ (P ⥤ SSet.{0})) := initialIsInitial
   obtain ⟨A, B, j, q, hj⟩ := h _ hI
@@ -1027,7 +1027,7 @@ private theorem filteredOfProjCofibrant {P : Type} [AddCommGroup P] [PartialOrde
         (F.isColimitOfIsWellOrderContinuous j hj) (fun a => ih a.val a.property)
   exact filteredDirected F allMaps (Cocone.mk _ c.incl) c.isColimit stages
 
-private theorem pushoutOfSplitBijective {L A D B : Type} {f : L ⟶ A} {g : L ⟶ D}
+theorem pushoutOfSplitBijective {L A D B : Type} {f : L ⟶ A} {g : L ⟶ D}
     {j : A ⟶ B} {b : D ⟶ B} (h : f ≫ j = g ≫ b) (hg : Function.Injective g)
     (hb : Function.Bijective (Sum.elim j (fun z : {z : D // z ∉ Set.range g} => b z.val))) :
     IsPushout f g j b := by
@@ -1052,7 +1052,7 @@ private theorem pushoutOfSplitBijective {L A D B : Type} {f : L ⟶ A} {g : L �
     (by simpa only [Iso.refl_hom, Category.id_comp, asIso_hom] using p.inr_desc j b h)
 
 set_option maxHeartbeats 2400000 in
-private theorem projCofibrantOfFiltered {P : Type} [AddCommGroup P] [PartialOrder P]
+theorem projCofibrantOfFiltered {P : Type} [AddCommGroup P] [PartialOrder P]
     [IsOrderedAddMonoid P] (X : P ⥤ SSet.{0}) (h : IsFilteredSSet X) : IsProjCofibrant sBd X := by
   classical
   obtain ⟨F, ⟨e⟩⟩ := h
