@@ -17,7 +17,7 @@ Lean formalizations of papers by Luis Scoccola.
 | [P2505_13412](P2505_13412/README.md) | Thomas Brüstle, Steve Oudot, Luis Scoccola, Hugh Thomas, *Counts and end-curves in two-parameter persistence* ([arXiv:2505.13412](https://arxiv.org/abs/2505.13412v2), 2025) | 28,593 | 1265/1265 | 0 | 8/8 | 13 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
 | [P2306_03801](P2306_03801/README.md) | David Loiseaux, Luis Scoccola, Mathieu Carrière, Magnus Bakke Botnan, Steve Oudot, *Stable Vectorization of Multiparameter Persistent Homology using Signed Barcodes as Measures* ([arXiv:2306.03801](https://arxiv.org/abs/2306.03801v2), 2023) | 2,784 | 100/100 | 0 | 7/7 | 2 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
 | [P2010_05378](P2010_05378/README.md) | Edoardo Lanari, Luis Scoccola, *Rectification of interleavings and a persistent Whitehead theorem* ([arXiv:2010.05378](https://arxiv.org/abs/2010.05378), 2020) | 4,821 | 114/123 | 6 | 2/6 | 8 (8 open) | `Classical.choice`, `Quot.sound`, `propext` |
-| [P2406_07224](P2406_07224/README.md) | Luis Scoccola, Siddharth Setlur, David Loiseaux, Mathieu Carrière, Steve Oudot, *Differentiability and Optimization of Multiparameter Persistent Homology* ([arXiv:2406.07224](https://arxiv.org/abs/2406.07224), 2024) | 572 | 2/31 | 29 | 0/8 | 4 (3 open) | `Classical.choice`, `Quot.sound`, `propext` |
+| [P2406_07224](P2406_07224/README.md) | Luis Scoccola, Siddharth Setlur, David Loiseaux, Mathieu Carrière, Steve Oudot, *Differentiability and Optimization of Multiparameter Persistent Homology* ([arXiv:2406.07224](https://arxiv.org/abs/2406.07224), 2024) | 2,935 | 117/117 | 0 | 8/8 | 4 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
 
 <!-- END GENERATED: projects -->
 
