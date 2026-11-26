@@ -888,7 +888,13 @@ theorem lemma3_4_weaklyEquivalent (M : ScoccolaPhd.ModelCategory C) (A B : ℤ �
   sorry
 
 /-- Proposition 3.5. Let `A, B ∈ M^ℤ` and `m ≥ 1`. If `hA` and `hB` are `m`-interleaved in
-`Ho(M)^ℤ`, then `A` and `B` are `2m`-homotopy interleaved in `M^ℤ`. -/
+`Ho(M)^ℤ`, then `A` and `B` are `2m`-homotopy interleaved in `M^ℤ`. The proof uses Lemma 3.4
+and Proposition 2.3.
+
+**Gap (proof gap).** For `m ≥ 2` the proof uses `e_m(n) = e(n // m) · m`. Then `A` and `e_m^* A`
+are not `(m, 0)`-interleaved: `e_m(m + 1) = 0` and `m + 1 > 0 + m`. The step diagram
+`A(n) = (0 < n)` in `Set^ℤ` shows this. A repair keeps the even blocks of `ℤ` and sends each
+odd block `[km, km + m)` to `km - 1`. Then `n - e'(n) ≤ m`, and the bound `2m` follows. -/
 theorem proposition3_5 (M : ScoccolaPhd.ModelCategory C) (A B : ℤ ⥤ C) {m : ℕ} (hm : 1 ≤ m)
     (h : HomotopyCommutativeInterleaved M.str.W A B (m : ℤ) (m : ℤ)) :
     HomotopyInterleaved M.str.W A B (2 * m : ℤ) (2 * m : ℤ) := by
