@@ -40,10 +40,53 @@ theorem example5_8 {P : Type} [AddCommGroup P] [PartialOrder P] [IsOrderedAddMon
     IsPersistentCW n (A ⋙ SSet.toTop) := by
   sorry
 
+private theorem extension_mem_cellStep {C : Type*} [Category.{0} C] [HasColimits C]
+    {P : Type} [AddCommGroup P] [PartialOrder P] [IsOrderedAddMonoid P]
+    (bd : ℕ → Arrow C) (n : ℕ) {A B : P ⥤ C} (j : A ⟶ B) (hj : IsExtension bd n j) :
+    (ScoccolaPhd.generatingFunctorCategory (D := P) (gen bd)).coproducts.{0}.pushouts j := by
+  obtain ⟨ι, r, a, b, h⟩ := hj
+  apply MorphismProperty.pushouts_mk _ h
+  rw [MorphismProperty.coproducts_iff]
+  refine ⟨ι, ?_⟩
+  apply MorphismProperty.colimitsOfShape_colimMap
+  intro k
+  exact ScoccolaPhd.generatingFunctorCategory.mk (r k.as) (bd n).hom
+    (MorphismProperty.ofHoms.mk n)
+
 /-- Lemma 5.9. Every `n`-dimensional persistent CW-complex is `n`-cofibrant. -/
 theorem lemma5_9 {P : Type} [AddCommGroup P] [PartialOrder P] [IsOrderedAddMonoid P]
     (A : P ⥤ TopCat.{0}) (n : ℕ) (hA : IsPersistentCW n A) : IsNCofibrant tBd n A := by
-  sorry
+  intro I hI
+  refine ⟨?_, ⟨id, hA I hI⟩⟩
+  obtain ⟨F, e₀, e₁, hF, hem⟩ := hA I hI
+  rw [← hem]
+  let W := (ScoccolaPhd.generatingFunctorCategory (D := P) (gen tBd)).coproducts.{0}.pushouts
+  let V := W.transfiniteCompositionsOfShape (Fin (n + 2))
+  have hhom : V F.hom :=
+    ⟨.ofComposableArrows W F (fun i => extension_mem_cellStep tBd i.val _ (hF i i.isLt))⟩
+  apply MorphismProperty.le_retracts
+  change W.transfiniteCompositions.{0} (e₀.inv ≫ F.hom ≫ e₁.hom)
+  apply W.transfiniteCompositionsOfShape_le_transfiniteCompositions (Fin (n + 2))
+  exact (MorphismProperty.cancel_left_of_respectsIso V e₀.inv _).2
+    ((MorphismProperty.cancel_right_of_respectsIso V _ e₁.hom).2 hhom)
+
+private theorem endpoint_anodyne : SSet.anodyneExtensions (SSet.stdSimplex.{0}.δ (1 : Fin 2)) := by
+  have heq : (Λ[1, 0] : (Δ[1] : SSet.{0}).Subcomplex) = SSet.stdSimplex.face {1}ᶜ := by
+    rw [SSet.horn_eq_iSup]
+    refine le_antisymm (iSup_le fun j => ?_) ?_
+    swap
+    · rw [← SSet.horn_eq_iSup]
+      exact SSet.face_le_horn (1 : Fin 2) 0 (by decide)
+    have hj : j.val = (1 : Fin 2) := by
+      rcases j with ⟨j, hj⟩
+      change j ≠ 0 at hj
+      change j = 1
+      fin_cases j <;> simp_all
+    rw [hj]
+  have ha := SSet.anodyneExtensions.horn_ι (0 : Fin 2)
+  rw [heq] at ha
+  rw [← SSet.stdSimplex.faceSingletonComplIso_hom_ι]
+  exact (MorphismProperty.cancel_left_of_respectsIso SSet.anodyneExtensions _ _).2 ha
 
 /-- Lemma 5.11. Let `p : X → Y` be a Kan fibration between Kan complexes, and let
 `α : ∂Δⁿ → X`, `β : Δⁿ → Y` form a commutative square with `p`. Let `h : ∂Δⁿ × Δ¹ → X` and
@@ -56,7 +99,40 @@ theorem lemma5_11 {n : ℕ} {X Y : SSet.{0}} (p : X ⟶ Y) (hp : kanFib p)
     (h₁ : SSet.ι₁ ≫ h = α) (g₁ : SSet.ι₁ ≫ g = β) (hg : h ≫ p = ((∂Δ[n]).ι ▷ Δ[1]) ≫ g)
     (lift₀ : ∃ l : Δ[n] ⟶ X, (∂Δ[n]).ι ≫ l = SSet.ι₀ ≫ h ∧ l ≫ p = SSet.ι₀ ≫ g) :
     ∃ l : Δ[n] ⟶ X, (∂Δ[n]).ι ≫ l = α ∧ l ≫ p = β := by
-  sorry
+  clear hX hY sq
+  obtain ⟨l₀, hl₀, hlp⟩ := lift₀
+  let i := (∂Δ[n]).ι
+  let j := SSet.stdSimplex.{0}.δ (1 : Fin 2)
+  let B : SSet.{0} := Δ[n]
+  let A : SSet.{0} := (∂Δ[n]).toSSet
+  let s := Functor.PushoutObjObj.ofHasPushout (curriedTensor SSet.{0}) i j
+  let fstB := CartesianMonoidalCategory.fst B (Δ[0] : SSet.{0})
+  have endpt (Z : SSet.{0}) : Z ◁ j = CartesianMonoidalCategory.fst Z (Δ[0] : SSet.{0}) ≫ SSet.ι₀ := by
+    apply CartesianMonoidalCategory.hom_ext
+    · simp
+    · simp [j, SSet.stdSimplex.δ_one_eq_const]
+  let a : s.pt ⟶ X := s.isPushout.desc (fstB ≫ l₀) h (by
+    change (i ▷ (Δ[0] : SSet.{0})) ≫ fstB ≫ l₀ = (A ◁ j) ≫ h
+    dsimp only [fstB]
+    rw [CartesianMonoidalCategory.whiskerRight_fst_assoc, endpt, Category.assoc,
+      show i ≫ l₀ = SSet.ι₀ ≫ h from hl₀])
+  have hs : a ≫ p = s.ι ≫ g := by
+    apply s.hom_ext
+    · simp only [a, IsPushout.inl_desc_assoc, Functor.PushoutObjObj.inl_ι_assoc]
+      change fstB ≫ l₀ ≫ p = (B ◁ j) ≫ g
+      rw [hlp, endpt, Category.assoc]
+    · simpa [a] using hg
+  have ha := SSet.anodyneExtensions_pushoutObjObjι s endpoint_anodyne
+  rw [SSet.anodyneExtensions_eq_llp_rlp] at ha
+  let _ := ha p hp
+  let sq' : CommSq a s.ι p g := ⟨hs⟩
+  have hh : (i ▷ (Δ[1] : SSet.{0})) ≫ sq'.lift = h := by
+    rw [← show s.inr ≫ s.ι = i ▷ (Δ[1] : SSet.{0}) from s.inr_ι,
+      Category.assoc, sq'.fac_left]
+    simp [a]
+  refine ⟨SSet.ι₁ ≫ sq'.lift, ?_, ?_⟩
+  · rw [← SSet.ι₁_comp_assoc, hh, h₁]
+  · rw [Category.assoc, sq'.fac_right, g₁]
 
 /-- Lemma 5.12. Let `δ ≥ 0` and let `f : X → Y` in `sSet^{ℝ^m}` induce a `(0, δ)`-interleaving
 in homotopy groups. If `X` and `Y` are projective fibrant and `f` is a projective fibration, then
