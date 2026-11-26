@@ -635,17 +635,22 @@ private theorem localBirthData {P : Type} [PartialOrder P] {X : P ⥤ SSet.{0}}
     rw [hv]
     exact ((i.inv.app r).app n x).property
 
-/-- Lemma 4.4 (3). Let `F : J ⥤ sSet^P` be a well-order continuous diagram whose successor maps
-are cell attachments. If every `F j` is filtered, then the colimit of `F` is filtered. -/
-theorem lemma4_4_transfinite {P : Type} [PartialOrder P] {J : Type} [LinearOrder J]
+private theorem orderedCellMaps {P : Type} [PartialOrder P] {J : Type} [LinearOrder J]
     [SuccOrder J] [OrderBot J] [WellFoundedLT J] (F : J ⥤ (P ⥤ SSet.{0}))
     [F.IsWellOrderContinuous]
-    (hF : ∀ j : J, ¬ IsMax j → IsCellAttachment (F.map (homOfLE (Order.le_succ j))))
-    (c : Cocone F) (hc : IsColimit c) (h : ∀ j, IsFilteredSSet (F.obj j)) :
-    IsFilteredSSet c.pt := by
-  classical
-  apply filteredOfLocalBirths
-  intro n
+    (hF : ∀ j : J, ¬ IsMax j → ∀ n : SimplexCategoryᵒᵖ,
+      let A := F.obj j
+      let B := F.obj (Order.succ j)
+      let m := F.map (homOfLE (Order.le_succ j))
+      (∀ r, Function.Injective ((m.app r).app n)) ∧
+      ∀ r s (f : r ⟶ s) (x : (B.obj r).obj n) (y : (A.obj s).obj n),
+        (B.map f).app n x = (m.app s).app n y → x ∈ Set.range ((m.app r).app n))
+    (n : SimplexCategoryᵒᵖ) :
+    ∀ i j (g : i ⟶ j),
+      (∀ r, Function.Injective (((F.map g).app r).app n)) ∧
+      ∀ r s (f : r ⟶ s) (x : ((F.obj j).obj r).obj n) (y : ((F.obj i).obj s).obj n),
+        ((F.obj j).map f).app n x = ((F.map g).app s).app n y →
+          x ∈ Set.range (((F.map g).app r).app n) := by
   let Good {A B : P ⥤ SSet.{0}} (j : A ⟶ B) : Prop :=
     (∀ r, Function.Injective ((j.app r).app n)) ∧
     ∀ r s (f : r ⟶ s) (x : (B.obj r).obj n) (y : (A.obj s).obj n),
@@ -673,7 +678,7 @@ theorem lemma4_4_transfinite {P : Type} [PartialOrder P] {J : Type} [LinearOrder
       · let v := homOfLE (Order.le_of_lt_succ hlt)
         have hu : u = v ≫ homOfLE (Order.le_succ j) := Subsingleton.elim _ _
         rw [hu, F.map_comp]
-        exact gcomp (ih i v) (cellInjectiveReflects (hF j hj) n)
+        exact gcomp (ih i v) (hF j hj n)
       · subst i
         have hu : u = 𝟙 (Order.succ j) := Subsingleton.elim _ _
         rw [hu, F.map_id]
@@ -694,8 +699,22 @@ theorem lemma4_4_transfinite {P : Type} [PartialOrder P] {J : Type} [LinearOrder
         have hu : u = 𝟙 j := Subsingleton.elim _ _
         rw [hu, F.map_id]
         exact gid _
-  have hh := colimitInjectiveReflects F c hc n (fun i j g => (hall j i g).1)
-    (fun i j g => (hall j i g).2)
+  exact fun i j g => hall j i g
+
+private theorem filteredDirected {P J : Type} [PartialOrder P] [PartialOrder J]
+    [IsDirectedOrder J] [Nonempty J] (F : J ⥤ (P ⥤ SSet.{0}))
+    (hF : ∀ (n : SimplexCategoryᵒᵖ) i j (g : i ⟶ j),
+      (∀ r, Function.Injective (((F.map g).app r).app n)) ∧
+      ∀ r s (f : r ⟶ s) (x : ((F.obj j).obj r).obj n) (y : ((F.obj i).obj s).obj n),
+        ((F.obj j).map f).app n x = ((F.map g).app s).app n y →
+          x ∈ Set.range (((F.map g).app r).app n))
+    (c : Cocone F) (hc : IsColimit c) (h : ∀ j, IsFilteredSSet (F.obj j)) :
+    IsFilteredSSet c.pt := by
+  classical
+  apply filteredOfLocalBirths
+  intro n
+  have hh := colimitInjectiveReflects F c hc n (fun i j g => (hF n i j g).1)
+    (fun i j g => (hF n i j g).2)
   choose b hi hb hp hm using fun j => localBirthData (h j) n
   let ev (r : P) := ((evaluation P SSet.{0}).obj r) ⋙ (evaluation SimplexCategoryᵒᵖ (Type 0)).obj n
   let e (r : P) := (ev r).mapCocone c
@@ -738,11 +757,559 @@ theorem lemma4_4_transfinite {P : Type} [PartialOrder P] {J : Type} [LinearOrder
   obtain ⟨j, y, rfl⟩ := Types.jointly_surjective_of_isColimit (H r) x
   rw [← hn j f y, eqβ, eqβ, hb]
 
+/-- Lemma 4.4 (3). Let `F : J ⥤ sSet^P` be a well-order continuous diagram whose successor maps
+are cell attachments. If every `F j` is filtered, then the colimit of `F` is filtered. -/
+theorem lemma4_4_transfinite {P : Type} [PartialOrder P] {J : Type} [LinearOrder J]
+    [SuccOrder J] [OrderBot J] [WellFoundedLT J] (F : J ⥤ (P ⥤ SSet.{0}))
+    [F.IsWellOrderContinuous]
+    (hF : ∀ j : J, ¬ IsMax j → IsCellAttachment (F.map (homOfLE (Order.le_succ j))))
+    (c : Cocone F) (hc : IsColimit c) (h : ∀ j, IsFilteredSSet (F.obj j)) :
+    IsFilteredSSet c.pt :=
+  filteredDirected F (orderedCellMaps F (fun j hj n => cellInjectiveReflects (hF j hj) n)) c hc h
+
+private theorem evalDiscreteBijective {P K : Type} [PartialOrder P]
+    {D : Discrete K ⥤ (P ⥤ SSet.{0})} {c : Cocone D} (hc : IsColimit c)
+    (r : P) (n : SimplexCategoryᵒᵖ) :
+    @Function.Bijective (Σ k : K, ((D.obj ⟨k⟩).obj r).obj n) ((c.pt.obj r).obj n)
+      (fun x => ((c.ι.app ⟨x.1⟩).app r).app n x.2) := by
+  let E := (evaluation P SSet.{0}).obj r ⋙ (evaluation SimplexCategoryᵒᵖ (Type 0)).obj n
+  let F (k : K) : Type := ((D.obj ⟨k⟩).obj r).obj n
+  let d := E.mapCocone c
+  let e : Discrete.functor F ≅ D ⋙ E := Discrete.natIso (fun ⟨k⟩ => Iso.refl (F k))
+  let dd := (Cocone.precompose e.hom).obj d
+  let hd := (IsColimit.precomposeHomEquiv e d).2 (isColimitOfPreserves E hc)
+  let i := (Types.coproductColimitCocone F).isColimit.coconePointUniqueUpToIso hd
+  have h (x : Σ k : K, F k) : i.hom x = ((c.ι.app ⟨x.1⟩).app r).app n x.2 := by
+    exact ConcreteCategory.congr_hom
+      ((Types.coproductColimitCocone F).isColimit.fac dd ⟨x.1⟩) x.2
+  rw [← funext h]
+  exact (isIso_iff_bijective i.hom).1 inferInstance
+
+private theorem boundaryGeneratorForms {P : Type} [PartialOrder P] {L D : P ⥤ SSet.{0}}
+    {g : L ⟶ D} (hg : ScoccolaPhd.generatingFunctorCategory (gen sBd) g)
+    (n : SimplexCategoryᵒᵖ) :
+    (∀ s, Function.Injective ((g.app s).app n)) ∧
+    ∃ (r : P) (Z : Type) (e : ∀ s : P, (Σ _ : r ⟶ s, Z) ≃
+        {x : (D.obj s).obj n // x ∉ Set.range ((g.app s).app n)}),
+      ∀ s t (f : s ⟶ t) (q : r ⟶ s) z,
+        (D.map f).app n (e s ⟨q, z⟩).val = (e t ⟨q ≫ f, z⟩).val := by
+  classical
+  obtain ⟨r, a, ha⟩ := hg
+  obtain ⟨m⟩ := ha
+  let L := (sBd m).left
+  let D := (sBd m).right
+  let g := (sBd m).hom
+  let E := evaluationLeftAdjoint SSet.{0} r
+  let Z := {z : D.obj n // z ∉ Set.range (g.app n)}
+  let ev (K : SSet.{0}) (s : P) : (Σ _ : r ⟶ s, K.obj n) ≃ ((E.obj K).obj s).obj n :=
+    Equiv.ofBijective _ (evalCellBijective K r s n)
+  have hmap (s : P) (q : r ⟶ s) (x : L.obj n) :
+      ((E.map g).app s).app n (ev L s ⟨q, x⟩) = ev D s ⟨q, g.app n x⟩ :=
+    evalCellEquiv_map g q n x
+  have hg : Function.Injective (g.app n) := injective_of_mono ((SSet.boundary m).ι.app n)
+  have hind (s : P) : Function.Injective (((E.map g).app s).app n) := by
+    intro x y hxy
+    obtain ⟨⟨q, x⟩, rfl⟩ := (ev L s).surjective x
+    obtain ⟨⟨q', y⟩, rfl⟩ := (ev L s).surjective y
+    have e₀ : q = q' := Subsingleton.elim _ _
+    subst q'
+    simp only [hmap] at hxy
+    have eq : g.app n x = g.app n y := congrArg Sigma.snd ((ev D s).injective hxy)
+    rw [hg eq]
+  have hrng (s : P) (q : r ⟶ s) (z : D.obj n) :
+      ev D s ⟨q, z⟩ ∈ Set.range (((E.map g).app s).app n) ↔ z ∈ Set.range (g.app n) := by
+    constructor
+    · rintro ⟨x, hx⟩
+      obtain ⟨⟨q', x⟩, rfl⟩ := (ev L s).surjective x
+      have e₀ : q = q' := Subsingleton.elim _ _
+      subst q'
+      rw [hmap] at hx
+      exact ⟨x, congrArg Sigma.snd ((ev D s).injective hx)⟩
+    · rintro ⟨x, rfl⟩
+      exact ⟨ev L s ⟨q, x⟩, hmap s q x⟩
+  let Q (s : P) : (Σ _ : r ⟶ s, Z) ≃ {z : ((E.obj D).obj s).obj n //
+      z ∉ Set.range (((E.map g).app s).app n)} := Equiv.ofBijective
+    (fun a => ⟨ev D s ⟨a.1, a.2.val⟩, fun hz => a.2.property ((hrng s a.1 _).1 hz)⟩)
+    (by
+      constructor
+      · rintro ⟨q, x⟩ ⟨p, y⟩ he
+        have hqp : q = p := Subsingleton.elim _ _
+        subst p
+        have he' := (ev D s).injective (congrArg Subtype.val he)
+        exact congrArg (Sigma.mk q) (Subtype.ext (congrArg Sigma.snd he'))
+      · intro z
+        obtain ⟨⟨q, t⟩, ht⟩ := (ev D s).surjective z.val
+        have ht' (ha : t ∈ Set.range (g.app n)) := z.property (ht ▸ (hrng s q t).2 ha)
+        exact ⟨⟨q, ⟨t, ht'⟩⟩, Subtype.ext ht⟩)
+  exact ⟨hind, r, Z, Q, fun s t f q z => evalCellEquiv_naturality D f q n z.val⟩
+
+private theorem boundaryCoproductForms {P : Type} [PartialOrder P] {L D : P ⥤ SSet.{0}}
+    {g : L ⟶ D} (hg : (ScoccolaPhd.generatingFunctorCategory (gen sBd)).coproducts.{0} g)
+    (n : SimplexCategoryᵒᵖ) :
+    (∀ s, Function.Injective ((g.app s).app n)) ∧
+    ∃ (K : Type) (r : K → P) (Z : K → Type)
+      (e : ∀ s : P, (Σ k : K, (Σ _ : r k ⟶ s, Z k)) ≃
+        {x : (D.obj s).obj n // x ∉ Set.range ((g.app s).app n)}),
+      ∀ s t (f : s ⟶ t) k (q : r k ⟶ s) z,
+        (D.map f).app n (e s ⟨k, q, z⟩).val = (e t ⟨k, q ≫ f, z⟩).val := by
+  classical
+  obtain ⟨K, h⟩ := (MorphismProperty.coproducts_iff _ g).1 hg
+  obtain ⟨F, G, c, d, hc, hd, a, ha⟩ := h
+  let g := hc.desc (Cocone.mk _ (a ≫ d.ι))
+  have hs (k : K) : (ScoccolaPhd.generatingFunctorCategory (gen sBd)) (a.app ⟨k⟩) := ha ⟨k⟩
+  have hj (k : K) := (boundaryGeneratorForms (hs k) n).1
+  choose r Z Q hQ using fun k => (boundaryGeneratorForms (hs k) n).2
+  let ec (s : P) : (Σ k : K, ((F.obj ⟨k⟩).obj s).obj n) ≃ (c.pt.obj s).obj n :=
+    Equiv.ofBijective _ (evalDiscreteBijective hc s n)
+  let ed (s : P) : (Σ k : K, ((G.obj ⟨k⟩).obj s).obj n) ≃ (d.pt.obj s).obj n :=
+    Equiv.ofBijective _ (evalDiscreteBijective hd s n)
+  have hmap (s : P) (k : K) (x : ((F.obj ⟨k⟩).obj s).obj n) :
+      (g.app s).app n (ec s ⟨k, x⟩) = ed s ⟨k, ((a.app ⟨k⟩).app s).app n x⟩ :=
+    ConcreteCategory.congr_hom (NatTrans.congr_app (NatTrans.congr_app
+      (hc.fac (Cocone.mk _ (a ≫ d.ι)) ⟨k⟩) s) n) x
+  have hdmap (s t : P) (f : s ⟶ t) (k : K) (x : ((G.obj ⟨k⟩).obj s).obj n) :
+      (d.pt.map f).app n (ed s ⟨k, x⟩) = ed t ⟨k, ((G.obj ⟨k⟩).map f).app n x⟩ :=
+    (ConcreteCategory.congr_hom (NatTrans.congr_app ((d.ι.app ⟨k⟩).naturality f) n) x).symm
+  have htag {s : P} {k : K} {x y : ((G.obj ⟨k⟩).obj s).obj n}
+      (h : ed s ⟨k, x⟩ = ed s ⟨k, y⟩) : x = y := Sigma.mk.inj_iff.1 ((ed s).injective h) |>.2 |> eq_of_heq
+  have hi (s : P) : Function.Injective ((g.app s).app n) := by
+    intro x y hxy
+    obtain ⟨⟨k, x⟩, rfl⟩ := (ec s).surjective x
+    obtain ⟨⟨l, y⟩, rfl⟩ := (ec s).surjective y
+    rw [hmap, hmap] at hxy
+    have he : k = l := congrArg Sigma.fst ((ed s).injective hxy)
+    subst l
+    rw [hj k s (htag hxy)]
+  have hrng (s : P) (k : K) (x : ((G.obj ⟨k⟩).obj s).obj n) :
+      ed s ⟨k, x⟩ ∈ Set.range ((g.app s).app n) ↔ x ∈ Set.range (((a.app ⟨k⟩).app s).app n) := by
+    constructor
+    · rintro ⟨y, hy⟩
+      obtain ⟨⟨l, y⟩, rfl⟩ := (ec s).surjective y
+      rw [hmap] at hy
+      have he : l = k := congrArg Sigma.fst ((ed s).injective hy)
+      subst l
+      exact ⟨y, htag hy⟩
+    · rintro ⟨y, rfl⟩
+      exact ⟨ec s ⟨k, y⟩, hmap s k y⟩
+  let view (s : P) (v : Σ k : K, (Σ _ : r k ⟶ s, Z k)) :
+      {x : (d.pt.obj s).obj n // x ∉ Set.range ((g.app s).app n)} :=
+    ⟨ed s ⟨v.1, (Q v.1 s v.2).val⟩, fun he => (Q v.1 s v.2).property ((hrng s v.1 _).1 he)⟩
+  have hv (s : P) : Function.Bijective (view s) := by
+    constructor
+    · rintro ⟨k, x⟩ ⟨l, y⟩ hxy
+      have hxy' : ed s ⟨k, (Q k s x).val⟩ = ed s ⟨l, (Q l s y).val⟩ := congrArg Subtype.val hxy
+      have he : k = l := congrArg Sigma.fst ((ed s).injective hxy')
+      subst l
+      exact congrArg (Sigma.mk k) ((Q k s).injective (Subtype.ext (htag hxy')))
+    · intro x
+      obtain ⟨⟨k, y⟩, hy⟩ := (ed s).surjective x.val
+      have hp : y ∉ Set.range (((a.app ⟨k⟩).app s).app n) := fun he =>
+        x.property (hy ▸ (hrng s k y).2 he)
+      obtain ⟨z, hz⟩ := (Q k s).surjective ⟨y, hp⟩
+      refine ⟨⟨k, z⟩, Subtype.ext ?_⟩
+      change ed s ⟨k, (Q k s z).val⟩ = x.val
+      rw [hz]
+      exact hy
+  refine ⟨hi, K, r, Z, fun s => Equiv.ofBijective _ (hv s), ?_⟩
+  intro s t f k q z
+  change (d.pt.map f).app n (ed s ⟨k, (Q k s ⟨q, z⟩).val⟩) = ed t ⟨k, (Q k t ⟨q ≫ f, z⟩).val⟩
+  rw [hdmap, hQ]
+
+private theorem boundaryPushoutForms {P : Type} [PartialOrder P] {A B : P ⥤ SSet.{0}}
+    {j : A ⟶ B} (hj : (ScoccolaPhd.generatingFunctorCategory (gen sBd)).coproducts.{0}.pushouts j)
+    (n : SimplexCategoryᵒᵖ) :
+    ∃ (K : Type) (r : K → P) (Z : K → Type)
+      (e : ∀ s : P, ((A.obj s).obj n ⊕ (Σ k : K, (Σ _ : r k ⟶ s, Z k))) ≃ (B.obj s).obj n),
+      (∀ s x, e s (.inl x) = (j.app s).app n x) ∧
+      ∀ s t (f : s ⟶ t) k (q : r k ⟶ s) z,
+        (B.map f).app n (e s (.inr ⟨k, q, z⟩)) = e t (.inr ⟨k, q ≫ f, z⟩) := by
+  obtain ⟨L, D, g, a, b, hg, h⟩ := hj
+  obtain ⟨hi, K, r, Z, Q, hQ⟩ := boundaryCoproductForms hg n
+  have hp (s : P) : IsPushout ((a.app s).app n) ((g.app s).app n) ((j.app s).app n) ((b.app s).app n) :=
+    h.map ((evaluation P SSet.{0}).obj s ⋙ (evaluation SimplexCategoryᵒᵖ (Type 0)).obj n)
+  let e (s : P) := (Equiv.sumCongr (Equiv.refl _) (Q s)).trans
+    (Equiv.ofBijective _ (pushoutSplitBijective (hp s) (hi s)))
+  refine ⟨K, r, Z, e, fun _ _ => rfl, ?_⟩
+  intro s t f k q z
+  change (B.map f).app n ((b.app s).app n (Q s ⟨k, q, z⟩).val) =
+    (b.app t).app n (Q t ⟨k, q ≫ f, z⟩).val
+  rw [← hQ]
+  exact (ConcreteCategory.congr_hom (NatTrans.congr_app (b.naturality f) n) _).symm
+
+private theorem boundaryPushoutReflects {P : Type} [PartialOrder P] {A B : P ⥤ SSet.{0}}
+    {j : A ⟶ B} (hj : (ScoccolaPhd.generatingFunctorCategory (gen sBd)).coproducts.{0}.pushouts j)
+    (n : SimplexCategoryᵒᵖ) :
+    (∀ r, Function.Injective ((j.app r).app n)) ∧
+    ∀ r s (f : r ⟶ s) (x : (B.obj r).obj n) (y : (A.obj s).obj n),
+      (B.map f).app n x = (j.app s).app n y → x ∈ Set.range ((j.app r).app n) := by
+  obtain ⟨K, t, Z, e, h₀, h₁⟩ := boundaryPushoutForms hj n
+  refine ⟨fun r x y h => Sum.inl.inj ((e r).injective ((h₀ r x).trans (h.trans (h₀ r y).symm))), ?_⟩
+  intro r s f x y h
+  obtain ⟨(z | ⟨k, q, z⟩), rfl⟩ := (e r).surjective x
+  · exact ⟨z, (h₀ r z).symm⟩
+  · rw [h₁, ← h₀] at h
+    exact (Sum.inr_ne_inl ((e s).injective h)).elim
+
+private theorem filteredBoundaryPushout {P : Type} [PartialOrder P] {A B : P ⥤ SSet.{0}}
+    {j : A ⟶ B} (hj : (ScoccolaPhd.generatingFunctorCategory (gen sBd)).coproducts.{0}.pushouts j)
+    (hA : IsFilteredSSet A) : IsFilteredSSet B := by
+  apply filteredOfLocalBirths
+  intro n
+  obtain ⟨β, hI, hβ, hpre, _⟩ := localBirthData hA n
+  obtain ⟨K, r, Z, e, hl, hr⟩ := boundaryPushoutForms hj n
+  have hlmap (s t : P) (f : s ⟶ t) (x : (A.obj s).obj n) :
+      (B.map f).app n (e s (.inl x)) = e t (.inl ((A.map f).app n x)) := by
+    rw [hl, hl]
+    exact (ConcreteCategory.congr_hom (NatTrans.congr_app (j.naturality f) n) x).symm
+  let b (s : P) (x : (B.obj s).obj n) : P := ((e s).symm x).elim (β s) (fun v => r v.1)
+  have bl (s : P) (x : (A.obj s).obj n) : b s (e s (.inl x)) = β s x := by simp [b]
+  have br (s : P) (k : K) (q : r k ⟶ s) (z : Z k) : b s (e s (.inr ⟨k, q, z⟩)) = r k := by simp [b]
+  refine ⟨b, ?_, ?_, ?_⟩
+  · intro s t f x y h
+    obtain ⟨(x | ⟨i, p, x⟩), rfl⟩ := (e s).surjective x
+    all_goals obtain ⟨(y | ⟨k, q, y⟩), rfl⟩ := (e s).surjective y
+    · rw [hlmap, hlmap] at h
+      rw [hI s t f (Sum.inl.inj ((e t).injective h))]
+    · rw [hlmap, hr] at h
+      exact (Sum.inl_ne_inr ((e t).injective h)).elim
+    · rw [hr, hlmap] at h
+      exact (Sum.inr_ne_inl ((e t).injective h)).elim
+    · rw [hr, hr] at h
+      have eq := Sum.inr.inj ((e t).injective h)
+      have hik : i = k := congrArg Sigma.fst eq
+      subst k
+      have he : p = q := Subsingleton.elim _ _
+      subst q
+      have hxy : x = y := congrArg Sigma.snd (eq_of_heq (Sigma.mk.inj_iff.1 eq).2)
+      rw [hxy]
+  · intro s t f x
+    obtain ⟨(x | ⟨k, q, z⟩), rfl⟩ := (e s).surjective x
+    · rw [hlmap, bl, bl, hβ]
+    · rw [hr, br, br]
+  · intro s x
+    obtain ⟨(x | ⟨k, q, z⟩), rfl⟩ := (e s).surjective x
+    · rw [bl]
+      obtain ⟨f, y, hy⟩ := hpre s x
+      exact ⟨f, e _ (.inl y), (hlmap _ _ f y).trans (congrArg (fun z => e s (.inl z)) hy)⟩
+    · rw [br]
+      refine ⟨q, e _ (.inr ⟨k, 𝟙 _, z⟩), ?_⟩
+      rw [hr, Category.id_comp]
+
+private theorem filteredOfProjCofibrant {P : Type} [AddCommGroup P] [PartialOrder P]
+    [IsOrderedAddMonoid P] (X : P ⥤ SSet.{0}) (h : IsProjCofibrant sBd X) : IsFilteredSSet X := by
+  have hI : IsInitial (⊥_ (P ⥤ SSet.{0})) := initialIsInitial
+  obtain ⟨A, B, j, q, hj⟩ := h _ hI
+  apply lemma4_4_retract q.right
+  obtain ⟨J, _, _, _, _, ⟨c⟩⟩ := (MorphismProperty.transfiniteCompositions_iff _ j).1 hj
+  let F := c.F
+  let u : F.obj ⊥ ⟶ (⊥_ (P ⥤ SSet.{0})) := c.isoBot.hom ≫ q.r.left
+  have base : IsFilteredSSet (F.obj ⊥) := by
+    apply filteredOfLocalBirths
+    intro n
+    have empty (r : P) (x : ((F.obj ⊥).obj r).obj n) : False := by
+      let E := (evaluation P SSet.{0}).obj r ⋙ (evaluation SimplexCategoryᵒᵖ (Type 0)).obj n
+      let emp := (Types.initial_iff_empty (E.obj (⊥_ (P ⥤ SSet.{0})))).1 ⟨hI.isInitialObj E⟩
+      exact emp.false ((E.map u) x)
+    exact ⟨fun r x => (empty r x).elim, fun r s f x => (empty r x).elim,
+      fun r s f x => (empty r x).elim, fun r x => (empty r x).elim⟩
+  have allMaps := orderedCellMaps F (fun j hj n => boundaryPushoutReflects (c.map_mem j hj) n)
+  have stages (j : J) : IsFilteredSSet (F.obj j) := by
+    induction j using SuccOrder.limitRecOn with
+    | isMin j hj =>
+      obtain rfl := hj.eq_bot
+      exact base
+    | succ j hj ih => exact filteredBoundaryPushout (c.map_mem j hj) ih
+    | isSuccLimit j hj ih =>
+      let G := (Set.principalSegIio j).monotone.functor ⋙ F
+      let ec := (Set.principalSegIio j).cocone F
+      have : Nonempty (Set.Iio j) := ⟨⟨⊥, hj.bot_lt⟩⟩
+      exact filteredDirected G (fun n a b g => allMaps n a.val b.val (homOfLE (leOfHom g))) ec
+        (F.isColimitOfIsWellOrderContinuous j hj) (fun a => ih a.val a.property)
+  exact filteredDirected F allMaps (Cocone.mk _ c.incl) c.isColimit stages
+
+private theorem pushoutOfSplitBijective {L A D B : Type} {f : L ⟶ A} {g : L ⟶ D}
+    {j : A ⟶ B} {b : D ⟶ B} (h : f ≫ j = g ≫ b) (hg : Function.Injective g)
+    (hb : Function.Bijective (Sum.elim j (fun z : {z : D // z ∉ Set.range g} => b z.val))) :
+    IsPushout f g j b := by
+  let p := IsPushout.of_hasPushout f g
+  let i := p.desc j b h
+  let w := Equiv.ofBijective _ (pushoutSplitBijective p hg)
+  have h₁ : (fun x => i (w x)) = Sum.elim j (fun z : {z : D // z ∉ Set.range g} => b z.val) := by
+    funext x
+    cases x with
+    | inl x => exact ConcreteCategory.congr_hom (p.inl_desc j b h) x
+    | inr x => exact ConcreteCategory.congr_hom (p.inr_desc j b h) x.val
+  have h₂ : Function.Bijective i := by
+    have he : Function.Bijective (i ∘ w) := by
+      change Function.Bijective (fun x => i (w x))
+      rw [h₁]
+      exact hb
+    simpa [Function.comp_def] using he.comp w.symm.bijective
+  have : IsIso i := (isIso_iff_bijective i).2 h₂
+  exact IsPushout.of_iso p (Iso.refl _) (Iso.refl _) (Iso.refl _) (asIso i)
+    (by simp) (by simp)
+    (by simpa only [Iso.refl_hom, Category.id_comp, asIso_hom] using p.inl_desc j b h)
+    (by simpa only [Iso.refl_hom, Category.id_comp, asIso_hom] using p.inr_desc j b h)
+
+set_option maxHeartbeats 2400000 in
+private theorem projCofibrantOfFiltered {P : Type} [AddCommGroup P] [PartialOrder P]
+    [IsOrderedAddMonoid P] (X : P ⥤ SSet.{0}) (h : IsFilteredSSet X) : IsProjCofibrant sBd X := by
+  classical
+  obtain ⟨F, ⟨e⟩⟩ := h
+  intro I hI
+  let S (d : ℕ) (r : P) := F.sub r ⊓ F.X.skeleton d
+  have hS (d : ℕ) {r s : P} (f : r ⟶ s) : S d r ≤ S d s := by
+    intro n x hx
+    exact ⟨hx.1.trans (leOfHom f), hx.2⟩
+  have hD (r : P) {d k : ℕ} (f : d ⟶ k) : S d r ≤ S k r :=
+    inf_le_inf_left _ (F.X.skeleton.monotone (leOfHom f))
+  let D : ℕ ⥤ (P ⥤ SSet.{0}) := {
+    obj := fun d => {
+      obj := fun r => (S d r).toSSet
+      map := fun f => SSet.Subcomplex.homOfLE (hS d f)
+      map_id := fun _ => rfl
+      map_comp := fun _ _ => rfl }
+    map := fun {d k} f => {
+      app := fun r => SSet.Subcomplex.homOfLE (hD r f)
+      naturality := fun _ _ _ => rfl }
+    map_id := fun _ => rfl
+    map_comp := fun _ _ => rfl }
+  have hincl (d : ℕ) (r : P) : S d r ≤ F.sub r := inf_le_left
+  let ι : D ⟶ (Functor.const ℕ).obj F.toPersistent := {
+    app := fun d => ⟨fun r => SSet.Subcomplex.homOfLE (hincl d r), fun _ _ _ => rfl⟩
+    naturality := fun _ _ _ => rfl }
+  let c : Cocone D := Cocone.mk _ ι
+  have hc : IsColimit c := by
+    refine evaluationJointlyReflectsColimits _ (fun r => ?_)
+    refine evaluationJointlyReflectsColimits _ (fun n => ?_)
+    let E := (evaluation P SSet.{0}).obj r
+    let V := (evaluation SimplexCategoryᵒᵖ (Type 0)).obj n
+    refine Types.FilteredColimit.isColimitOf' _ ((E ⋙ V).mapCocone c) ?_ ?_
+    · intro x
+      obtain ⟨⟨k⟩⟩ := n
+      exact ⟨k+1, ⟨x.val, x.property, F.X.mem_skeleton x.val (Nat.lt_succ_self _)⟩, rfl⟩
+    · intro d x y he
+      have hxy : x = y := Subtype.ext (congrArg (fun z : (F.sub r).toSSet.obj n => z.val) he)
+      exact ⟨d, 𝟙 d, congrArg _ hxy⟩
+  have h0 : IsInitial (D.obj ⊥) := by
+    refine evaluationJointlyReflectsColimits _ (fun r => ?_)
+    refine evaluationJointlyReflectsColimits _ (fun n => ?_)
+    let E := (evaluation P SSet.{0}).obj r ⋙ (evaluation SimplexCategoryᵒᵖ (Type 0)).obj n
+    apply (isColimitMapCoconeEmptyCoconeEquiv E (D.obj ⊥)).2
+    apply ((Types.initial_iff_empty (E.obj (D.obj ⊥))).2 ?_).some
+    refine ⟨fun x => ?_⟩
+    have hx : x.val ∈ (F.X.skeleton 0).obj n := x.property.2
+    simpa only [SSet.skeleton_zero, Subfunctor.bot_obj, Set.mem_empty_iff_false] using hx
+  let J := ScoccolaPhd.generatingFunctorCategory (D := P) (gen sBd)
+  have step (d : ℕ) (hd : ¬ IsMax d) : J.coproducts.{0}.pushouts (D.map (homOfLE (Order.le_succ d))) := by
+    let d' := d + 1
+    let n₀ := Opposite.op (SimplexCategory.mk d)
+    let K : Type := F.X.nonDegenerate d
+    let r (x : K) := F.β n₀ x.val
+    let L := (sBd d).left
+    let Q := (sBd d).right
+    let v := (sBd d).hom
+    let j := D.map (homOfLE (Order.le_succ d))
+    let i : ((⊥ : F.X.Subcomplex) : SSet.{0}) ⟶ F.X := SSet.Subcomplex.ι _
+    let aCell (x : K) : SSet.relativeCellComplexOfMono.Cell i d :=
+      ⟨x.val, x.property, by rintro ⟨⟨y, hy⟩, _⟩; exact hy⟩
+    have sk (k : ℕ) : SSet.skeletonOfMono i k = F.X.skeleton k := by
+      simp [SSet.skeletonOfMono, i, SSet.Subcomplex.range]
+    have hm (x : K) : SSet.Subcomplex.range (aCell x).map ≤ S d' (r x) := by
+      apply le_inf
+      · rw [SSet.Subcomplex.range_eq_ofSimplex, SSet.Subcomplex.ofSimplex_le_iff]
+        change SSet.yonedaEquiv (SSet.yonedaEquiv.symm x.val) ∈ (F.sub (r x)).obj n₀
+        rw [Equiv.apply_symm_apply]
+        exact le_rfl
+      · simpa only [sk] using (aCell x).range_map_le
+    have hl (x : K) : SSet.Subcomplex.range (v ≫ (aCell x).map) ≤ S d (r x) := by
+      apply le_inf
+      · rintro n z ⟨u, rfl⟩
+        exact ((hm x) n ⟨v.app n u, rfl⟩).1
+      · change SSet.Subcomplex.range ((SSet.boundary d).ι ≫ (aCell x).map) ≤ _
+        rw [SSet.Subcomplex.range_comp, SSet.Subcomplex.image_le_iff]
+        rw [← sk d, (aCell x).preimage_map]
+        simp
+    let extend {A : SSet.{0}} {G : P ⥤ SSet.{0}} {p : P} (f : A ⟶ G.obj p) :
+        (evaluationLeftAdjoint SSet.{0} p).obj A ⟶ G := {
+      app := fun _ => Sigma.desc fun q => f ≫ G.map q
+      naturality := fun s t g => by
+        change (Sigma.desc (fun q : p ⟶ s => Sigma.ι (fun _ : p ⟶ t => A) (q ≫ g))) ≫
+          Sigma.desc (fun q : p ⟶ t => f ≫ G.map q) =
+          Sigma.desc (fun q : p ⟶ s => f ≫ G.map q) ≫ G.map g
+        apply Sigma.hom_ext
+        intro q
+        rw [Sigma.ι_comp_desc_assoc, Sigma.ι_comp_desc, Sigma.ι_comp_desc_assoc, G.map_comp, Category.assoc] }
+    let left (x : K) := (evaluationLeftAdjoint SSet.{0} (r x)).obj L
+    let right (x : K) := (evaluationLeftAdjoint SSet.{0} (r x)).obj Q
+    let g (x : K) : left x ⟶ right x := (evaluationLeftAdjoint SSet.{0} (r x)).map v
+    let l : ∐ left ⟶ ∐ right := Limits.Sigma.map g
+    let aa (x : K) : left x ⟶ D.obj d := extend (SSet.Subcomplex.lift (v ≫ (aCell x).map) (hl x))
+    let bb (x : K) : right x ⟶ D.obj d' := extend (SSet.Subcomplex.lift (aCell x).map (hm x))
+    let a := Sigma.desc aa
+    let b := Sigma.desc bb
+    have hg : J.coproducts.{0} l := by
+      apply MorphismProperty.colimitsOfShape_le_coproducts _ K
+      refine MorphismProperty.colimitsOfShape.mk' _ _ _ _ (coproductIsCoproduct left)
+        (coproductIsCoproduct right) (Discrete.natTrans fun ⟨x⟩ => g x) ?_ l ?_
+      · rintro ⟨x⟩
+        exact ⟨r x, v, ⟨d⟩⟩
+      · rintro ⟨x⟩
+        exact Sigma.ι_map g x
+    have hComm : a ≫ j = l ≫ b := by
+      apply Sigma.hom_ext
+      intro x
+      change Sigma.ι left x ≫ Sigma.desc aa ≫ j = Sigma.ι left x ≫ l ≫ Sigma.desc bb
+      rw [Sigma.ι_comp_desc_assoc, ← Category.assoc (Sigma.ι left x) l (Sigma.desc bb),
+        show Sigma.ι left x ≫ l = g x ≫ Sigma.ι right x from Sigma.ι_map g x,
+        Category.assoc, Sigma.ι_comp_desc]
+      apply NatTrans.ext
+      funext s
+      let ax := SSet.Subcomplex.lift (v ≫ (aCell x).map) (hl x)
+      let bx := SSet.Subcomplex.lift (aCell x).map (hm x)
+      change Sigma.desc (fun q : r x ⟶ s => ax ≫ (D.obj d).map q) ≫ j.app s =
+        Sigma.desc (fun q : r x ⟶ s => v ≫ Sigma.ι (fun _ : r x ⟶ s => Q) q) ≫
+          Sigma.desc (fun q : r x ⟶ s => bx ≫ (D.obj d').map q)
+      apply Sigma.hom_ext
+      intro q
+      let A (u : r x ⟶ s) := ax ≫ (D.obj d).map u
+      let B (u : r x ⟶ s) := v ≫ Sigma.ι (fun _ : r x ⟶ s => Q) u
+      let C (u : r x ⟶ s) := bx ≫ (D.obj d').map u
+      change Sigma.ι (fun _ : r x ⟶ s => L) q ≫ Sigma.desc A ≫ j.app s =
+        Sigma.ι (fun _ : r x ⟶ s => L) q ≫ Sigma.desc B ≫ Sigma.desc C
+      have h₁ : A q ≫ j.app s = v ≫ C q := rfl
+      have h₂ : B q ≫ Sigma.desc C = v ≫ C q :=
+        (Category.assoc v (Sigma.ι (fun _ : r x ⟶ s => Q) q) (Sigma.desc C)).trans
+          (congrArg (fun f => v ≫ f) (Sigma.ι_comp_desc C q))
+      exact (Sigma.ι_comp_desc_assoc A q (j.app s)).trans
+        (h₁.trans (h₂.symm.trans (Sigma.ι_comp_desc_assoc B q (Sigma.desc C)).symm))
+    refine ⟨_, _, l, a, b, hg, ⟨⟨hComm⟩, ⟨?_⟩⟩⟩
+    refine evaluationJointlyReflectsColimits _ (fun s => ?_)
+    refine evaluationJointlyReflectsColimits _ (fun n => ?_)
+    let E := (evaluation P SSet.{0}).obj s ⋙ (evaluation SimplexCategoryᵒᵖ (Type 0)).obj n
+    refine (isColimitMapCoconePushoutCoconeEquiv E hComm).2 (IsPushout.isColimit ?_)
+    have hE : E.map a ≫ E.map j = E.map l ≫ E.map b :=
+      (E.map_comp a j).symm.trans ((congrArg E.map hComm).trans (E.map_comp l b))
+    apply pushoutOfSplitBijective hE ((boundaryCoproductForms hg n).1 s)
+    let obj (A : SSet.{0}) (x : K) := (evaluationLeftAdjoint SSet.{0} (r x)).obj A
+    let w (A : SSet.{0}) : (Σ x : K, (Σ _ : r x ⟶ s, A.obj n)) ≃ E.obj (∐ obj A) :=
+      (Equiv.sigmaCongrRight (fun x : K => show _ ≃ ((obj A x).obj s).obj n from
+        Equiv.ofBijective _ (evalCellBijective A (r x) s n))).trans
+        (Equiv.ofBijective _ (evalDiscreteBijective (coproductIsCoproduct (obj A)) s n))
+    have wmap (x : K) (q : r x ⟶ s) (z : L.obj n) :
+        E.map l (w L ⟨x, q, z⟩) = w Q ⟨x, q, v.app n z⟩ := by
+      let u := (Sigma.ι (fun _ : r x ⟶ s => L) q).app n z
+      have he := ConcreteCategory.congr_hom (NatTrans.congr_app (NatTrans.congr_app (Sigma.ι_map g x) s) n) u
+      exact he.trans (congrArg (((Sigma.ι right x).app s).app n) (evalCellEquiv_map v q n z))
+    have wrange (x : K) (q : r x ⟶ s) (z : Q.obj n) :
+        w Q ⟨x, q, z⟩ ∈ Set.range (E.map l) ↔ z ∈ (SSet.boundary d).obj n := by
+      constructor
+      · rintro ⟨y, hy⟩
+        obtain ⟨⟨y, u, t⟩, rfl⟩ := (w L).surjective y
+        rw [wmap] at hy
+        have eq := (w Q).injective hy
+        have eq₁ : y = x := congrArg Sigma.fst eq
+        subst y
+        have eq₂ : v.app n t = z := congrArg Sigma.snd (eq_of_heq (Sigma.mk.inj_iff.1 eq).2)
+        exact eq₂ ▸ t.property
+      · intro hz
+        exact ⟨w L ⟨x, q, ⟨z, hz⟩⟩, wmap x q ⟨z, hz⟩⟩
+    have wb (x : K) (q : r x ⟶ s) (z : Q.obj n) :
+        (E.map b (w Q ⟨x, q, z⟩)).val = (aCell x).map.app n z := by
+      let u := (Sigma.ι (fun _ : r x ⟶ s => Q) q).app n z
+      have he := ConcreteCategory.congr_hom (NatTrans.congr_app (NatTrans.congr_app
+        (Sigma.ι_comp_desc bb x) s) n) u
+      have he' := ConcreteCategory.congr_hom (NatTrans.congr_app
+        (Sigma.ι_comp_desc (fun q : r x ⟶ s => SSet.Subcomplex.lift (aCell x).map (hm x) ≫ (D.obj d').map q) q) n) z
+      exact congrArg Subtype.val (he.trans he')
+    have wbOld (x : K) (z : Q.obj n) :
+        (aCell x).map.app n z ∈ (F.X.skeleton d).obj n ↔ z ∈ (SSet.boundary d).obj n := by
+      rw [← sk d, ← (aCell x).preimage_map]
+      rfl
+    have unopN : ∃ k : ℕ, n = Opposite.op (SimplexCategory.mk k) := ⟨n.unop.len, by cases n; rfl⟩
+    obtain ⟨k, rfl⟩ := unopN
+    have epi_iff (z : Q.obj (Opposite.op (SimplexCategory.mk k))) :
+        Epi (SSet.stdSimplex.objEquiv z) ↔ z ∉ (SSet.boundary d).obj _ := by
+      classical
+      rw [SimplexCategory.epi_iff_surjective]
+      change Function.Surjective (SSet.stdSimplex.asOrderHom z) ↔
+        ¬¬Function.Surjective (SSet.stdSimplex.asOrderHom z)
+      simp
+    let val (x : E.obj (D.obj d')) : F.X.obj (Opposite.op (SimplexCategory.mk k)) := x.val
+    refine ⟨?_, ?_⟩
+    · rintro (x | x) (y | y) he
+      · exact congrArg Sum.inl (Subtype.ext (congrArg val he))
+      · obtain ⟨⟨a, q, z⟩, h⟩ := (w Q).surjective y.val
+        have hz : z ∉ (SSet.boundary d).obj _ := fun hz => y.property (h ▸ (wrange a q z).2 hz)
+        have hby : val (E.map b y.val) = (aCell a).map.app _ z := by
+          rw [← h]
+          exact wb a q z
+        have eq : x.val = (aCell a).map.app _ z := (congrArg val he).trans hby
+        exact (hz ((wbOld a z).1 (eq ▸ x.property.2))).elim
+      · obtain ⟨⟨a, q, z⟩, h⟩ := (w Q).surjective x.val
+        have hz : z ∉ (SSet.boundary d).obj _ := fun hz => x.property (h ▸ (wrange a q z).2 hz)
+        have hbx : val (E.map b x.val) = (aCell a).map.app _ z := by
+          rw [← h]
+          exact wb a q z
+        have eq : y.val = (aCell a).map.app _ z := (congrArg val he.symm).trans hbx
+        exact (hz ((wbOld a z).1 (eq ▸ y.property.2))).elim
+      · obtain ⟨⟨a, q, z⟩, hx⟩ := (w Q).surjective x.val
+        obtain ⟨⟨a', q', t⟩, hy⟩ := (w Q).surjective y.val
+        have hz : z ∉ (SSet.boundary d).obj _ := fun hz => x.property (hx ▸ (wrange a q z).2 hz)
+        haveI : Epi (SSet.stdSimplex.objEquiv z) := (epi_iff z).2 hz
+        change E.map b x.val = E.map b y.val at he
+        rw [← hx, ← hy] at he
+        have eq : (aCell a).map.app _ z = (aCell a').map.app _ t :=
+          (wb a q z).symm.trans ((congrArg val he).trans (wb a' q' t))
+        have e₁ : a = a' := F.X.unique_nonDegenerate_simplex _ (SSet.stdSimplex.objEquiv z) a rfl
+          (SSet.stdSimplex.objEquiv t) a' eq
+        subst a'
+        have e₂ : z = t := SSet.stdSimplex.objEquiv.injective (F.X.unique_nonDegenerate_map _
+          (SSet.stdSimplex.objEquiv z) a rfl (SSet.stdSimplex.objEquiv t) a eq)
+        subst t
+        have e₃ : q = q' := Subsingleton.elim _ _
+        subst q'
+        exact congrArg Sum.inr (Subtype.ext (hx.symm.trans hy))
+    · intro x
+      by_cases hOld : x.val ∈ (F.X.skeleton d).obj _
+      · exact ⟨.inl ⟨x.val, x.property.1, hOld⟩, rfl⟩
+      obtain ⟨m, f, hf, y, he⟩ := F.X.exists_nonDegenerate x.val
+      letI : IsSplitEpi f := isSplitEpi_of_epi f
+      have hsec : f.op ≫ (section_ f).op = 𝟙 _ := by
+        rw [← op_comp, IsSplitEpi.id] <;> rfl
+      have hu : F.X.map (section_ f).op x.val = y.val := by
+        rw [he]
+        have eq := congrArg F.X.map hsec
+        rw [F.X.map_comp, F.X.map_id] at eq
+        exact ConcreteCategory.congr_hom eq y.val
+      have root (A : F.X.Subcomplex) (ha : x.val ∈ A.obj _) :
+          y.val ∈ A.obj (Opposite.op (SimplexCategory.mk m)) := by
+        rw [← hu]
+        exact A.map (section_ f).op ha
+      have hdim : m ≤ d := Nat.lt_succ_iff.1 ((F.X.mem_skeleton_obj_iff_of_nonDegenerate y d').1
+        (root _ x.property.2))
+      have hdim' : d ≤ m := Nat.le_of_not_gt (fun h => hOld (he.symm ▸
+        (F.X.skeleton d).map f.op (F.X.mem_skeleton y.val h)))
+      have hmd : m = d := le_antisymm hdim hdim'
+      subst m
+      let q : r y ⟶ s := homOfLE (root (F.sub s) x.property.1)
+      let z : Q.obj _ := SSet.stdSimplex.objEquiv.symm f
+      have hz : z ∉ (SSet.boundary d).obj _ := (epi_iff z).1 (by simpa [z])
+      refine ⟨.inr ⟨w Q ⟨y, q, z⟩, fun h => hz ((wrange y q z).1 h)⟩, Subtype.ext ?_⟩
+      exact (wb y q z).trans he.symm
+  apply MorphismProperty.le_retracts
+  apply MorphismProperty.transfiniteCompositionsOfShape_le_transfiniteCompositions _ ℕ
+  refine ⟨{ F := D
+            isoBot := h0.uniqueUpToIso hI
+            incl := ι ≫ (Functor.const ℕ).map e.hom
+            isColimit := IsColimit.ofIsoColimit hc (Cocone.ext e)
+            fac := hI.hom_ext _ _ }, step⟩
+
 /-- Proposition 4.5. A persistent simplicial set is filtered if and only if it is projective
 cofibrant. -/
 theorem proposition4_5 {P : Type} [AddCommGroup P] [PartialOrder P] [IsOrderedAddMonoid P]
     (X : P ⥤ SSet.{0}) : IsFilteredSSet X ↔ IsProjCofibrant sBd X := by
-  sorry
+  exact ⟨projCofibrantOfFiltered X, filteredOfProjCofibrant X⟩
 
 /-- Example 4.6. The Vietoris–Rips persistent simplicial set of a linearly ordered pseudometric
 space is filtered. -/

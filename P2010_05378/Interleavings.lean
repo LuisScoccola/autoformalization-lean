@@ -549,13 +549,197 @@ theorem lemma3_2 (M : ScoccolaPhd.ModelCategory C)
   rw [eq, Functor.id_comp, Functor.id_comp] at hc
   exact hc
 
+private theorem int_chain {D : Type*} [Category* D] (X : ℤ → D)
+    (f : ∀ i, X i ⟶ X (i + 1)) :
+    ∃ m : ∀ i j : ℤ, i ≤ j → (X i ⟶ X j),
+      (∀ i, m i i le_rfl = 𝟙 _) ∧
+      (∀ i j k hij hjk, m i k (hij.trans hjk) = m i j hij ≫ m j k hjk) ∧
+      (∀ i, m i (i + 1) (by omega) = f i) := by
+  let μ (i : ℤ) (j : {j : ℤ // i ≤ j}) : ℕ := (j.val - i).toNat
+  have hdec (i : ℤ) (j : {j : ℤ // i ≤ j}) (h : j.val ≠ i) : i ≤ j.val - 1 := by
+    have := j.property
+    omega
+  have hlt (i : ℤ) (j : {j : ℤ // i ≤ j}) (h : j.val ≠ i) :
+      μ i ⟨j.val - 1, hdec i j h⟩ < μ i j := by
+    have := j.property
+    dsimp [μ]
+    omega
+  let step (i : ℤ) (j : {j : ℤ // i ≤ j})
+      (rec : ∀ k : {k : ℤ // i ≤ k}, μ i k < μ i j → (X i ⟶ X k.val)) : X i ⟶ X j.val :=
+    if h : j.val = i then eqToHom (congrArg X h.symm)
+    else rec ⟨j.val - 1, hdec i j h⟩ (hlt i j h) ≫ f (j.val - 1) ≫
+      eqToHom (congrArg X (by omega : j.val - 1 + 1 = j.val))
+  let F (i : ℤ) : ∀ j : {j : ℤ // i ≤ j}, X i ⟶ X j.val :=
+    (measure (μ i)).wf.fix (step i)
+  let m (i j : ℤ) (h : i ≤ j) := F i ⟨j, h⟩
+  have mid (i : ℤ) : m i i le_rfl = 𝟙 _ := by
+    change (measure (μ i)).wf.fix (step i) ⟨i, le_rfl⟩ = _
+    rw [WellFounded.fix_eq]
+    simp [step]
+  have msucc (i j : ℤ) (h : i ≤ j) :
+      m i (j + 1) (by omega) = m i j h ≫ f j := by
+    change (measure (μ i)).wf.fix (step i) ⟨j + 1, _⟩ = _
+    rw [WellFounded.fix_eq]
+    have ne : j + 1 ≠ i := by omega
+    simp only [step, dite_eq_right ne]
+    have aux (k : ℤ) (hik : i ≤ k) (hk : k + 1 = j + 1) :
+        m i k hik ≫ f k ≫ eqToHom (congrArg X hk) = m i j h ≫ f j := by
+      obtain rfl : k = j := by omega
+      rw [show congrArg X hk = rfl from Subsingleton.elim _ _, eqToHom_refl, Category.comp_id]
+    exact aux _ _ (by omega)
+  refine ⟨m, mid, ?_, fun i => ?_⟩
+  · intro i j k hij hjk
+    obtain ⟨n, hn⟩ := Int.le.elim (P := ∃ n : ℕ, j + ↑n = k) hjk (fun n hn => ⟨n, hn⟩)
+    let z : ℕ → ℤ := Nat.rec j (fun _ x => x + 1)
+    have hz (n : ℕ) : z n = j + (n : ℤ) := by
+      induction n with
+      | zero => simp [z]
+      | succ n ih =>
+        change z n + 1 = _
+        omega
+    have aux (n : ℕ) (h : j ≤ z n) : m i (z n) (hij.trans h) = m i j hij ≫ m j (z n) h := by
+      induction n with
+      | zero =>
+        change m i j hij = m i j hij ≫ m j j le_rfl
+        rw [mid, Category.comp_id]
+      | succ n ih =>
+        have h' : j ≤ z n := by rw [hz]; omega
+        change m i (z n + 1) _ = m i j hij ≫ m j (z n + 1) _
+        rw [msucc i (z n) (hij.trans h'), msucc j (z n) h', ih h', Category.assoc]
+    obtain rfl : z n = k := (hz n).trans hn
+    exact aux n hjk
+  · rw [msucc i i le_rfl, mid, Category.id_comp]
+
+private theorem int_chain_naturality {D : Type*} [Category* D] {F G : ℤ ⥤ D}
+    (a : ∀ i, F.obj i ⟶ G.obj i)
+    (ha : ∀ i, F.map (homOfLE (show i ≤ i + 1 by omega)) ≫ a (i + 1) =
+      a i ≫ G.map (homOfLE (show i ≤ i + 1 by omega)))
+    {i j : ℤ} (h : i ⟶ j) : F.map h ≫ a j = a i ≫ G.map h := by
+  have hij := leOfHom h
+  obtain ⟨n, hn⟩ := Int.le.elim (P := ∃ n : ℕ, i + ↑n = j) hij (fun n hn => ⟨n, hn⟩)
+  let z : ℕ → ℤ := Nat.rec i (fun _ x => x + 1)
+  have hz (n : ℕ) : z n = i + (n : ℤ) := by
+    induction n with
+    | zero => simp [z]
+    | succ n ih =>
+      change z n + 1 = _
+      omega
+  have aux (n : ℕ) (le : i ≤ z n) :
+      F.map (homOfLE le) ≫ a (z n) = a i ≫ G.map (homOfLE le) := by
+    induction n with
+    | zero =>
+      change F.map (𝟙 i) ≫ a i = a i ≫ G.map (𝟙 i)
+      rw [F.map_id, G.map_id, Category.id_comp, Category.comp_id]
+    | succ n ih =>
+      have le₁ : i ≤ z n := by rw [hz]; omega
+      have le₂ : z n ≤ z n + 1 := by omega
+      change F.map (homOfLE (le₁.trans le₂)) ≫ a (z n + 1) =
+        a i ≫ G.map (homOfLE (le₁.trans le₂))
+      erw [← homOfLE_comp le₁ le₂, F.map_comp, G.map_comp, Category.assoc,
+        ha, ← Category.assoc (F.map _), ih le₁, Category.assoc]
+  obtain rfl : z n = j := (hz n).trans hn
+  have he : h = homOfLE hij := (Preorder.subsingleton_hom i (z n)).elim _ _
+  rw [he]
+  exact aux n hij
+
 /-- Lemma 3.3. For `X ∈ M^ℤ` there is a weak equivalence `X̃ → X` with `X̃(i)` cofibrant for
 `i ∈ ℕ` and with cofibrations `X̃(i) → X̃(i + 1)` for `i ≥ 0`. -/
 theorem lemma3_3 (M : ScoccolaPhd.ModelCategory C) (X : ℤ ⥤ C) :
     ∃ (X' : ℤ ⥤ C) (w : X' ⟶ X), projW M.str.W ℤ w ∧
       (∀ i : ℕ, IsCofibrantObj M.str.Cof (X'.obj (i : ℤ))) ∧
       ∀ i : ℕ, M.str.Cof (X'.map (homOfLE (show (i : ℤ) ≤ (i : ℤ) + 1 by omega))) := by
-  sorry
+  let : HasLimits C := M.hasLimits
+  let : HasColimits C := M.hasColimits
+  let R := M.str.wfs₁
+  have hc {A B : C} (f : A ⟶ B) : M.str.Cof (R.ι.app (Arrow.mk f)) := by
+    rw [← M.str.wfs₁_L]
+    exact R.ι_mem _
+  have hp {A B : C} (f : A ⟶ B) : (M.str.Fib ⊓ M.str.W) (R.π.app (Arrow.mk f)) := by
+    rw [← M.str.wfs₁_R]
+    exact R.π_mem _
+  have heC : M.str.Cof = (M.str.Fib ⊓ M.str.W).llp := by
+    rw [← M.str.wfs₁_L, ← M.str.wfs₁_R, M.str.wfs₁.L_eq]
+  have heTF : M.str.Fib ⊓ M.str.W = M.str.Cof.rlp := by
+    rw [← M.str.wfs₁_R, ← M.str.wfs₁_L, M.str.wfs₁.R_eq]
+  have : M.str.Cof.IsStableUnderComposition := heC ▸
+    inferInstanceAs ((M.str.Fib ⊓ M.str.W).llp.IsStableUnderComposition)
+  have : (M.str.Fib ⊓ M.str.W).IsStableUnderBaseChange := heTF ▸
+    inferInstanceAs (M.str.Cof.rlp.IsStableUnderBaseChange)
+  let x (n : ℕ) : X.obj (n : ℤ) ⟶ X.obj ((n + 1 : ℕ) : ℤ) := X.map (homOfLE (by omega))
+  let T (n : ℕ) : Σ A : C, A ⟶ X.obj (n : ℤ) := Nat.rec
+    ⟨R.mid.obj (Arrow.mk (initial.to (X.obj 0))), R.π.app (Arrow.mk (initial.to (X.obj 0)))⟩
+    (fun n t => ⟨R.mid.obj (Arrow.mk (t.2 ≫ x n)), R.π.app (Arrow.mk (t.2 ≫ x n))⟩) n
+  let f (n : ℕ) : (T n).1 ⟶ (T (n + 1)).1 := R.ι.app (Arrow.mk ((T n).2 ≫ x n))
+  have hf (n : ℕ) : f n ≫ (T (n + 1)).2 = (T n).2 ≫ x n := R.fac _
+  have ht (n : ℕ) : (M.str.Fib ⊓ M.str.W) (T n).2 := by
+    cases n with
+    | zero => exact hp _
+    | succ n => exact hp _
+  have hcof (n : ℕ) : IsCofibrantObj M.str.Cof (T n).1 := by
+    induction n with
+    | zero =>
+      intro I hI
+      have hh := hc (initial.to (X.obj 0))
+      let e := hI.uniqueUpToIso initialIsInitial
+      have he : M.str.Cof e.hom := by
+        rw [heC]
+        exact MorphismProperty.llp_of_isIso _ e.hom
+      have heq : hI.to (T 0).1 = e.hom ≫ R.ι.app (Arrow.mk (initial.to (X.obj 0))) :=
+        hI.hom_ext _ _
+      rw [heq]
+      exact M.str.Cof.comp_mem _ _ he hh
+    | succ n ih =>
+      intro I hI
+      have hh := M.str.Cof.comp_mem _ _ (ih I hI) (hc ((T n).2 ≫ x n))
+      convert hh using 1
+      exact hI.hom_ext _ _
+  let g (n : ℕ) : X.obj (Int.negSucc n) ⟶ X.obj (0 : ℤ) := X.map (homOfLE (by omega))
+  let U : ℤ → C := fun i => match i with
+    | .ofNat n => (T n).1
+    | .negSucc n => pullback (g n) (T 0).2
+  let p (i : ℤ) : U i ⟶ X.obj i := match i with
+    | .ofNat n => (T n).2
+    | .negSucc n => pullback.fst (g n) (T 0).2
+  let k (n : ℕ) : U (Int.negSucc n) ⟶ (T 0).1 := pullback.snd (g n) (T 0).2
+  let xn (n : ℕ) : X.obj (Int.negSucc (n + 1)) ⟶ X.obj (Int.negSucc n) :=
+    X.map (homOfLE (by omega))
+  have hpull (n : ℕ) : p (Int.negSucc n) ≫ g n = k n ≫ (T 0).2 := pullback.condition
+  have hs (n : ℕ) : (p (Int.negSucc (n+1)) ≫ xn n) ≫ g n = k (n+1) ≫ (T 0).2 := by
+    rw [Category.assoc]
+    exact (congrArg (p (Int.negSucc (n+1)) ≫ ·) (poset_map_comp X _ _)).trans (hpull (n+1))
+  let u (i : ℤ) : U i ⟶ U (i + 1) := match i with
+    | .ofNat n => f n
+    | .negSucc 0 => k 0
+    | .negSucc (n + 1) => pullback.lift (p (Int.negSucc (n+1)) ≫ xn n) (k (n+1)) (hs n)
+  have hu (i : ℤ) : u i ≫ p (i + 1) = p i ≫ X.map (homOfLE (show i ≤ i + 1 by omega)) := by
+    cases i with
+    | ofNat n => exact hf n
+    | negSucc n =>
+      cases n with
+      | zero => exact (hpull 0).symm
+      | succ n => exact pullback.lift_fst _ _ _
+  obtain ⟨map, map_id, map_comp, map_succ⟩ := int_chain U u
+  let A : ℤ ⥤ C := {
+    obj := U
+    map := fun h => map _ _ (leOfHom h)
+    map_id := map_id
+    map_comp := fun h j => map_comp _ _ _ (leOfHom h) (leOfHom j) }
+  let w : A ⟶ X := {
+    app := p
+    naturality := fun i j h => int_chain_naturality (F := A) (G := X) p
+      (fun l => (congrArg (· ≫ p (l + 1)) (map_succ l)).trans (hu l)) h }
+  refine ⟨A, w, ?_, hcof, ?_⟩
+  · intro i
+    change M.str.W (p i)
+    cases i with
+    | ofNat n => exact (ht n).2
+    | negSucc n =>
+      exact (MorphismProperty.IsStableUnderBaseChange.of_isPullback
+        (P := M.str.Fib ⊓ M.str.W) (IsPullback.of_hasPullback (g n) (T 0).2).flip (ht 0)).2
+  · intro n
+    change M.str.Cof (map (n : ℤ) ((n : ℤ) + 1) _)
+    rw [map_succ]
+    exact hc ((T n).2 ≫ x n)
 
 /-- Lemma 3.3, dual part. For `Y ∈ M^ℤ` there is a weak equivalence `Y → Ỹ` with `Ỹ`
 pointwise fibrant and with fibrations `Ỹ(i) → Ỹ(i + 1)` for `i < 0`. -/
@@ -563,7 +747,132 @@ theorem lemma3_3_dual (M : ScoccolaPhd.ModelCategory C) (Y : ℤ ⥤ C) :
     ∃ (Y' : ℤ ⥤ C) (w : Y ⟶ Y'), projW M.str.W ℤ w ∧
       (∀ i : ℤ, IsFibrantObj M.str.Fib (Y'.obj i)) ∧
       ∀ i : ℤ, i < 0 → M.str.Fib (Y'.map (homOfLE (show i ≤ i + 1 by omega))) := by
-  sorry
+  let : HasLimits C := M.hasLimits
+  let : HasColimits C := M.hasColimits
+  let R := M.str.wfs₂
+  have hc {A B : C} (f : A ⟶ B) : (M.str.Cof ⊓ M.str.W) (R.ι.app (Arrow.mk f)) := by
+    rw [← M.str.wfs₂_L]
+    exact R.ι_mem _
+  have hp {A B : C} (f : A ⟶ B) : M.str.Fib (R.π.app (Arrow.mk f)) := by
+    rw [← M.str.wfs₂_R]
+    exact R.π_mem _
+  have heTC : M.str.Cof ⊓ M.str.W = M.str.Fib.llp := by
+    rw [← M.str.wfs₂_L, ← M.str.wfs₂_R, M.str.wfs₂.L_eq]
+  have heF : M.str.Fib = (M.str.Cof ⊓ M.str.W).rlp := by
+    rw [← M.str.wfs₂_R, ← M.str.wfs₂_L, M.str.wfs₂.R_eq]
+  have : (M.str.Cof ⊓ M.str.W).IsStableUnderCobaseChange := heTC ▸
+    inferInstanceAs (M.str.Fib.llp.IsStableUnderCobaseChange)
+  have : (M.str.Cof ⊓ M.str.W).IsStableUnderComposition := heTC ▸
+    inferInstanceAs (M.str.Fib.llp.IsStableUnderComposition)
+  have : M.str.Fib.IsStableUnderComposition := heF ▸
+    inferInstanceAs ((M.str.Cof ⊓ M.str.W).rlp.IsStableUnderComposition)
+  let d (n : ℕ) : ℤ := -↑n
+  let ym (n : ℕ) : Y.obj (d (n + 1)) ⟶ Y.obj (d n) := Y.map (homOfLE (by dsimp [d]; omega))
+  let T (n : ℕ) : Σ A : C, Y.obj (d n) ⟶ A := Nat.rec
+    ⟨R.mid.obj (Arrow.mk (terminal.from (Y.obj 0))), R.ι.app (Arrow.mk (terminal.from (Y.obj 0)))⟩
+    (fun n t => ⟨R.mid.obj (Arrow.mk (ym n ≫ t.2)), R.ι.app (Arrow.mk (ym n ≫ t.2))⟩) n
+  let f (n : ℕ) : (T (n + 1)).1 ⟶ (T n).1 := R.π.app (Arrow.mk (ym n ≫ (T n).2))
+  have hf (n : ℕ) : (T (n+1)).2 ≫ f n = ym n ≫ (T n).2 := R.fac _
+  have ht (n : ℕ) : (M.str.Cof ⊓ M.str.W) (T n).2 := by
+    cases n with
+    | zero => exact hc _
+    | succ n => exact hc _
+  have htf (n : ℕ) : IsFibrantObj M.str.Fib (T n).1 := by
+    induction n with
+    | zero =>
+      intro I hI
+      have hh := hp (terminal.from (Y.obj 0))
+      let e := terminalIsTerminal.uniqueUpToIso hI
+      have he : M.str.Fib e.hom := by
+        rw [heF]
+        exact MorphismProperty.rlp_of_isIso _ e.hom
+      have heq : hI.from (T 0).1 = R.π.app (Arrow.mk (terminal.from (Y.obj 0))) ≫ e.hom :=
+        hI.hom_ext _ _
+      rw [heq]
+      exact M.str.Fib.comp_mem _ _ hh he
+    | succ n ih =>
+      intro I hI
+      have hh := M.str.Fib.comp_mem _ _ (hp (ym n ≫ (T n).2)) (ih I hI)
+      convert hh using 1
+      exact hI.hom_ext _ _
+  let yp (n : ℕ) : Y.obj (n : ℤ) ⟶ Y.obj ((n+1 : ℕ) : ℤ) := Y.map (homOfLE (by omega))
+  let B (n : ℕ) (t : Σ A : C, Y.obj (n : ℤ) ⟶ A) := pushout (yp n) t.2
+  let J (n : ℕ) (t : Σ A : C, Y.obj (n : ℤ) ⟶ A) :=
+    R.ι.app (Arrow.mk (terminal.from (B n t)))
+  let S (n : ℕ) : Σ A : C, Y.obj (n : ℤ) ⟶ A := Nat.rec (T 0)
+    (fun n t => ⟨R.mid.obj (Arrow.mk (terminal.from (B n t))), pushout.inl (yp n) t.2 ≫ J n t⟩) n
+  let g (n : ℕ) : (S n).1 ⟶ (S (n + 1)).1 := pushout.inr (yp n) (S n).2 ≫ J n (S n)
+  have hg (n : ℕ) : (S n).2 ≫ g n = yp n ≫ (S (n+1)).2 := by
+    exact (Category.assoc _ _ _).symm.trans
+      ((congrArg (· ≫ J n (S n)) pushout.condition.symm).trans (Category.assoc _ _ _))
+  have hsw (n : ℕ) : (M.str.Cof ⊓ M.str.W) (S n).2 := by
+    induction n with
+    | zero => exact ht 0
+    | succ n ih =>
+      exact (M.str.Cof ⊓ M.str.W).comp_mem _ _
+        (MorphismProperty.IsStableUnderCobaseChange.of_isPushout
+          (P := M.str.Cof ⊓ M.str.W) (IsPushout.of_hasPushout (yp n) (S n).2) ih)
+        (hc (terminal.from (B n (S n))))
+  have hsf (n : ℕ) : IsFibrantObj M.str.Fib (S n).1 := by
+    cases n with
+    | zero => exact htf 0
+    | succ n =>
+      intro I hI
+      have hh := hp (terminal.from (B n (S n)))
+      let e := terminalIsTerminal.uniqueUpToIso hI
+      have he : M.str.Fib e.hom := by
+        rw [heF]
+        exact MorphismProperty.rlp_of_isIso _ e.hom
+      have heq : hI.from (S (n+1)).1 = R.π.app (Arrow.mk (terminal.from (B n (S n)))) ≫ e.hom :=
+        hI.hom_ext _ _
+      rw [heq]
+      exact M.str.Fib.comp_mem _ _ hh he
+  let U : ℤ → C := fun i => match i with
+    | .ofNat n => (S n).1
+    | .negSucc n => (T (n + 1)).1
+  let p (i : ℤ) : Y.obj i ⟶ U i := match i with
+    | .ofNat n => (S n).2
+    | .negSucc n => (T (n+1)).2
+  let u (i : ℤ) : U i ⟶ U (i + 1) := match i with
+    | .ofNat n => g n
+    | .negSucc 0 => f 0
+    | .negSucc (n+1) => f (n+1)
+  have hu (i : ℤ) : Y.map (homOfLE (show i ≤ i + 1 by omega)) ≫ p (i + 1) = p i ≫ u i := by
+    cases i with
+    | ofNat n => exact (hg n).symm
+    | negSucc n =>
+      cases n with
+      | zero => exact (hf 0).symm
+      | succ n => exact (hf (n+1)).symm
+  obtain ⟨map, map_id, map_comp, map_succ⟩ := int_chain U u
+  let A : ℤ ⥤ C := {
+    obj := U
+    map := fun h => map _ _ (leOfHom h)
+    map_id := map_id
+    map_comp := fun h j => map_comp _ _ _ (leOfHom h) (leOfHom j) }
+  let w : Y ⟶ A := {
+    app := p
+    naturality := fun i j h => int_chain_naturality (F := Y) (G := A) p
+      (fun l => (hu l).trans (congrArg (p l ≫ ·) (map_succ l).symm)) h }
+  refine ⟨A, w, ?_, ?_, ?_⟩
+  · intro i
+    change M.str.W (p i)
+    cases i with
+    | ofNat n => exact (hsw n).2
+    | negSucc n => exact (ht (n+1)).2
+  · intro i
+    cases i with
+    | ofNat n => exact hsf n
+    | negSucc n => exact htf (n+1)
+  · intro i hi
+    change M.str.Fib (map i (i + 1) _)
+    rw [map_succ]
+    cases i with
+    | ofNat n => exact False.elim ((not_lt_of_ge (Int.natCast_nonneg n)) hi)
+    | negSucc n =>
+      cases n with
+      | zero => exact hp _
+      | succ n => exact hp _
 
 /-- Lemma 3.4. The functor `h : Ho(M^ℤ) → Ho(M)^ℤ` is essentially surjective, conservative,
 and full. -/

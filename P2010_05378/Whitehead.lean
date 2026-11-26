@@ -144,6 +144,411 @@ theorem lemma5_12 {m : ℕ} {X Y : Rm m ⥤ SSet.{0}} (f : X ⟶ Y) {δ : Rm m} 
     RightDeltaLifting (add_nonneg hδ hδ) ((evaluationLeftAdjoint SSet.{0} r).map (sBd n).hom) f := by
   sorry
 
+private theorem map_grade_heq {P : Type} [PartialOrder P] {C : Type*} [Category C]
+    (F : P ⥤ C) {r s r' s' : P} (h₁ : r = r') (h₂ : s = s') {h : r ≤ s} {h' : r' ≤ s'} :
+    HEq (F.map (homOfLE h)) (F.map (homOfLE h')) := by subst r'; subst s'; rfl
+
+private theorem piMap_pointed_heq (n : ℕ) {A B A' B' : Σ X : TopCat.{0}, X}
+    (hA : A = A') (hB : B = B')
+    {f : A.1 ⟶ B.1} {f' : A'.1 ⟶ B'.1} (hf : HEq f f')
+    {ha : f A.2 = B.2} {ha' : f' A'.2 = B'.2} : HEq (piMap n f ha) (piMap n f' ha') := by
+  subst A'; subst B'; cases hf; rfl
+
+private theorem exists_piHomMove (n : ℕ) {A B A' B' : Σ X : TopCat.{0}, X}
+    (hA : A = A') (hB : B = B')
+    (f : HomotopyGroup (Fin (n + 1)) A.1 A.2 →* HomotopyGroup (Fin (n + 1)) B.1 B.2) :
+    ∃ g : HomotopyGroup (Fin (n + 1)) A'.1 A'.2 →* HomotopyGroup (Fin (n + 1)) B'.1 B'.2,
+      HEq (⇑g) (⇑f) := by subst A'; subst B'; exact ⟨f, HEq.rfl⟩
+
+private theorem function_comp_heq {A B C A' B' C' : Type}
+    {f : B → C} {f' : B' → C'} {g : A → B} {g' : A' → B'}
+    (hA : A = A') (hB : B = B') (hC : C = C') (hf : HEq f f') (hg : HEq g g') :
+    HEq (f ∘ g) (f' ∘ g') := by subst A'; subst B'; subst C'; cases hf; cases hg; rfl
+
+private theorem map_eq_comp_heq {P : Type} [PartialOrder P] (G : P ⥤ TopCat.{0})
+    {A : TopCat.{0}} {r s : P} (f : A ⟶ G.obj r) (h : r ≤ s) (e : r = s) :
+    HEq (f ≫ G.map (homOfLE h)) f := by subst s; simp
+
+private theorem regrade_pi {P : Type} [AddCommGroup P] [PartialOrder P] [IsOrderedAddMonoid P]
+    {F G : P ⥤ TopCat.{0}} {ε δ : P} (f : F ⟶ shift ε G) (hε : 0 ≤ ε) (hδ : 0 ≤ δ)
+    (r : P) (x : F.obj r) (n : ℕ) (I : PiInterleaving F G f δ hε hδ r x n) :
+    Nonempty (PiInterleaving F (shift ε G) (f ≫ shiftUnit le_rfl (shift ε G)) (ε + δ)
+      le_rfl (add_nonneg hε hδ) r x n) := by
+  let basedAt (A : P ⥤ TopCat.{0}) {r : P} (z : A.obj r) (s : P) (h : r ≤ s) :
+      Σ X : TopCat.{0}, X := ⟨A.obj s, A.map (homOfLE h) z⟩
+  have basedAt_congr (A : P ⥤ TopCat.{0}) {r : P} (z : A.obj r) {s t : P}
+      (h : s = t) {hs : r ≤ s} {ht : r ≤ t} : basedAt A z s hs = basedAt A z t ht := by
+    subst t
+    rfl
+  let ptGroup (n : ℕ) (A : Σ X : TopCat.{0}, X) : Type := HomotopyGroup (Fin (n + 1)) A.1 A.2
+  let Z := shift ε G
+  let f0 := f ≫ shiftUnit (le_rfl : (0 : P) ≤ 0) Z
+  let η := ε + δ
+  have hη : 0 ≤ η := add_nonneg hε hδ
+  have hlo {s : P} (hs : r + 0 ≤ s) : r + ε ≤ s + ε := add_le_add_left (by simpa using hs) ε
+  have hzr : r ≤ r + 0 := le_add_of_nonneg_right (le_rfl : (0 : P) ≤ 0)
+  let y : G.obj (r + ε) := f.app r x
+  let y0 : Z.obj (r + 0) := f0.app r x
+  have hsrc (s : P) (hs : r + 0 ≤ s) :
+      basedAt G y (s + ε) (hlo hs) = basedAt Z y0 s hs := by
+    change (⟨G.obj (s + ε), G.map (homOfLE (hlo hs)) (f.app r x)⟩ : Σ X : TopCat.{0}, X) =
+      ⟨G.obj (s + ε), G.map (homOfLE (add_le_add_left hs ε))
+        (G.map (homOfLE (add_le_add_left hzr ε)) (f.app r x))⟩
+    congr 1
+    change G.map (homOfLE (hlo hs)) y = G.map (homOfLE (add_le_add_left hs ε))
+      (G.map (homOfLE (add_le_add_left hzr ε)) y)
+    rw [← ConcreteCategory.comp_apply, ← G.map_comp]
+    rfl
+  have htgt (s : P) (hs : r + 0 ≤ s) :
+      basedAt F x ((s + ε) + δ) (le_add_of_add_le hε hδ (hlo hs)) =
+        basedAt F x (s + η) (le_add_of_add_le le_rfl hη hs) :=
+    basedAt_congr F x (add_assoc s ε δ)
+  have hf0 (s : P) : HEq (f0.app s) (f.app s) := by
+    change HEq (f.app s ≫ G.map (homOfLE (add_le_add_left (le_add_of_nonneg_right
+      (le_rfl : (0 : P) ≤ 0)) ε))) (f.app s)
+    exact map_eq_comp_heq G (f.app s) _ (by change s + ε = (s + 0) + ε; simp)
+  choose g g_heq using fun (s : P) (hs : r + 0 ≤ s) =>
+    exists_piHomMove n (hsrc s hs) (htgt s hs) (I.g (s + ε) (hlo hs))
+  refine ⟨{ g := g, natural := ?_, gf := ?_, fg := ?_ }⟩
+  · intro s s' hs hs' h
+    let h' : s + ε ≤ s' + ε := add_le_add_left h ε
+    have hv := I.natural (s + ε) (s' + ε) (hlo hs) (hlo hs') h'
+    refine eq_of_heq (?_ : HEq _ _)
+    refine HEq.trans ?_ (HEq.trans (heq_of_eq hv) ?_)
+    · exact function_comp_heq (congrArg (ptGroup n) (hsrc s hs).symm)
+        (congrArg (ptGroup n) (hsrc s' hs').symm) (congrArg (ptGroup n) (htgt s' hs').symm)
+        (g_heq s' hs') (piMap_pointed_heq n (hsrc s hs).symm (hsrc s' hs').symm HEq.rfl)
+    · exact function_comp_heq (congrArg (ptGroup n) (hsrc s hs))
+        (congrArg (ptGroup n) (htgt s hs)) (congrArg (ptGroup n) (htgt s' hs'))
+        (piMap_pointed_heq n (htgt s hs) (htgt s' hs')
+          (map_grade_heq F (add_assoc s ε δ) (add_assoc s' ε δ))) (g_heq s hs).symm
+  · intro s hs
+    let h0 : r + 0 ≤ s + 0 := add_le_add_left hs 0
+    let h1 : r + ε ≤ s + ε := add_le_add_left hs ε
+    have es : (s + 0) + ε = s + ε := by simp
+    have et : (s + 0) + η = (s + ε) + δ := by dsimp [η]; simp [add_assoc]
+    have hp₁ : basedAt Z y0 (s + 0) h0 = basedAt G y (s + ε) h1 :=
+      (hsrc _ h0).symm.trans (basedAt_congr G y es)
+    have hp₂ : basedAt F x ((s + 0) + η) (le_add_of_add_le le_rfl hη h0) =
+        basedAt F x ((s + ε) + δ) (hs.trans (le_add_add hε hδ)) := basedAt_congr F x et
+    have gi {u v : P} (e : u = v) {hu : r + ε ≤ u} {hv : r + ε ≤ v} :
+        HEq (⇑(I.g u hu)) (⇑(I.g v hv)) := by subst v; rfl
+    have hπ : HEq
+        (piMap n (f0.app s) (shift_naturality_apply f0 hs h0 x))
+        (piMap n (f.app s) (shift_naturality_apply f hs h1 x)) := by
+      apply piMap_pointed_heq n (A := basedAt F x s hs) (A' := basedAt F x s hs) rfl hp₁
+      exact hf0 s
+    have hπ' : HEq
+        (piMap n (F.map (homOfLE (le_add_add hε hδ)))
+          (map_map_apply F hs (le_add_add hε hδ) (hs.trans (le_add_add hε hδ)) x))
+        (piMap n (F.map (homOfLE (le_add_add le_rfl hη)))
+          (map_map_apply F hs (le_add_add le_rfl hη) (le_add_of_add_le le_rfl hη h0) x)) := by
+      apply piMap_pointed_heq n (A := basedAt F x s hs) (A' := basedAt F x s hs) rfl hp₂.symm
+      exact map_grade_heq F (rfl : s = s) et.symm
+    have vv := I.gf s hs
+    refine eq_of_heq (HEq.trans ?_ (HEq.trans (heq_of_eq vv) ?_))
+    · exact function_comp_heq (congrArg (ptGroup n) (rfl : basedAt F x s hs = basedAt F x s hs))
+        (congrArg (ptGroup n) hp₁) (congrArg (ptGroup n) hp₂)
+        ((g_heq (s + 0) h0).trans (gi es)) hπ
+    · exact hπ'
+  · intro s hs
+    let h1 := hlo hs
+    let u := (s + η) + 0
+    let v := ((s + ε) + δ) + ε
+    have ep : s + η = (s + ε) + δ := (add_assoc s ε δ).symm
+    have eq : u + ε = v := by dsimp [u, v]; rw [add_zero, ep]
+    let h0 : r + 0 ≤ u := hs.trans (le_add_add hη le_rfl)
+    have hp₁ : basedAt Z y0 u h0 = basedAt G y v (h1.trans (le_add_add hδ hε)) :=
+      (hsrc u h0).symm.trans (basedAt_congr G y eq)
+    have hf : HEq (f0.app (s + η)) (f.app ((s + ε) + δ)) := by
+      refine (hf0 _).trans ?_
+      generalize s + η = a at ep ⊢
+      cases ep
+      rfl
+    have vv := I.fg (s + ε) h1
+    refine eq_of_heq (HEq.trans ?_ (HEq.trans (heq_of_eq vv) ?_))
+    · exact function_comp_heq (congrArg (ptGroup n) (hsrc s hs).symm)
+        (congrArg (ptGroup n) (htgt s hs).symm) (congrArg (ptGroup n) hp₁)
+        (piMap_pointed_heq n (htgt s hs).symm hp₁ hf) (g_heq s hs)
+    · exact piMap_pointed_heq n (hsrc s hs) hp₁.symm
+        (map_grade_heq G rfl eq.symm)
+
+private theorem regrade_interleaving {P : Type} [AddCommGroup P] [PartialOrder P] [IsOrderedAddMonoid P]
+    {C : Type*} [Category C] {A B : P ⥤ C} {ε δ : P} (I : Interleaving A B ε δ) :
+    ∃ J : Interleaving A (shift ε B) 0 (ε + δ),
+      J.f = I.f ≫ shiftUnit le_rfl (shift ε B) := by
+  let u (s : P) : (s + ε) + δ ⟶ s + (ε + δ) := eqToHom (add_assoc s ε δ)
+  let g : shift ε B ⟶ shift (ε + δ) A := {
+    app := fun s => I.g.app (s + ε) ≫ A.map (u s)
+    naturality := fun s t f => by
+      have hg := I.g.naturality ((translate ε).map f)
+      change B.map ((translate ε).map f) ≫ I.g.app (t + ε) =
+        I.g.app (s + ε) ≫ A.map ((translate δ).map ((translate ε).map f)) at hg
+      change B.map ((translate ε).map f) ≫ I.g.app (t + ε) ≫ A.map (u t) =
+        (I.g.app (s + ε) ≫ A.map (u s)) ≫ A.map ((translate (ε + δ)).map f)
+      erw [← Category.assoc, hg, Category.assoc, Category.assoc, ← A.map_comp, ← A.map_comp]
+      rfl }
+  refine ⟨{
+    hε := le_rfl
+    hδ := add_nonneg I.hε I.hδ
+    f := I.f ≫ shiftUnit le_rfl (shift ε B)
+    g := g
+    gf := ?_
+    fg := ?_ }, rfl⟩
+  · apply NatTrans.ext
+    funext s
+    let c : s + ε ⟶ (s + 0) + ε := homOfLE (add_le_add_left (le_add_of_nonneg_right
+      (le_rfl : (0 : P) ≤ 0)) ε)
+    let d : s ⟶ (s + 0) + (ε + δ) := homOfLE (le_add_add le_rfl (add_nonneg I.hε I.hδ))
+    have hg := I.g.naturality c
+    change B.map c ≫ I.g.app ((s + 0) + ε) = I.g.app (s + ε) ≫ A.map ((translate δ).map c) at hg
+    have hi := NatTrans.congr_app I.gf s
+    change I.f.app s ≫ I.g.app (s + ε) = A.map (homOfLE (le_add_add I.hε I.hδ)) at hi
+    change (I.f.app s ≫ B.map c) ≫ I.g.app ((s + 0) + ε) ≫ A.map (u (s + 0)) = A.map d
+    erw [Category.assoc, ← Category.assoc (B.map c), hg, Category.assoc,
+      ← Category.assoc (I.f.app s), hi, ← A.map_comp, ← A.map_comp]
+    rfl
+  · apply NatTrans.ext
+    funext s
+    let c : (s + (ε + δ)) + ε ⟶ ((s + (ε + δ)) + 0) + ε := homOfLE
+      (add_le_add_left (le_add_of_nonneg_right (le_rfl : (0 : P) ≤ 0)) ε)
+    let d : s + ε ⟶ ((s + (ε + δ)) + 0) + ε := homOfLE
+      (add_le_add_left (le_add_add (add_nonneg I.hε I.hδ) le_rfl) ε)
+    have hf := I.f.naturality (u s)
+    change A.map (u s) ≫ I.f.app (s + (ε + δ)) =
+      I.f.app ((s + ε) + δ) ≫ B.map ((translate ε).map (u s)) at hf
+    have hi := NatTrans.congr_app I.fg (s + ε)
+    change I.g.app (s + ε) ≫ I.f.app ((s + ε) + δ) = B.map (homOfLE (le_add_add I.hδ I.hε)) at hi
+    change (I.g.app (s + ε) ≫ A.map (u s)) ≫ I.f.app (s + (ε + δ)) ≫ B.map c = B.map d
+    erw [Category.assoc, ← Category.assoc (A.map (u s)), hf, Category.assoc,
+      ← Category.assoc (I.g.app (s + ε)), hi, ← B.map_comp, ← B.map_comp]
+    rfl
+
+private theorem regrade_induces {P : Type} [AddCommGroup P] [PartialOrder P] [IsOrderedAddMonoid P]
+    {F G : P ⥤ TopCat.{0}} {ε δ : P} (f : F ⟶ shift ε G) (h : InducesInterleaving f δ) :
+    InducesInterleaving (f ≫ shiftUnit le_rfl (shift ε G)) (ε + δ) := by
+  obtain ⟨hε, hδ, ⟨I, hi⟩, hπ⟩ := h
+  refine ⟨le_rfl, add_nonneg hε hδ, ?_, ?_⟩
+  · obtain ⟨J, hj⟩ := regrade_interleaving I
+    refine ⟨J, ?_⟩
+    rw [hj, hi]
+    apply NatTrans.ext
+    funext r
+    change pi0Functor.map (f.app r) ≫ pi0Functor.map ((shiftUnit le_rfl (shift ε G)).app r) =
+      pi0Functor.map (f.app r ≫ (shiftUnit le_rfl (shift ε G)).app r)
+    rw [Functor.map_comp]
+  · intro r x n
+    obtain ⟨K⟩ := hπ r x n
+    exact regrade_pi f hε hδ r x n K
+
+private theorem extension_lifting {m k : ℕ} {X Y A B : Rm m ⥤ SSet.{0}}
+    {e : Rm m} (he : 0 ≤ e) (p : X ⟶ Y) (i : A ⟶ B) (hi : IsExtension sBd k i)
+    (hlift : ∀ r : Rm m, RightDeltaLifting he ((evaluationLeftAdjoint SSet.{0} r).map (sBd k).hom) p) :
+    RightDeltaLifting he i p := by
+  intro a b hab
+  obtain ⟨J, r, u, v, hs⟩ := hi
+  let D (j : J) := (evaluationLeftAdjoint SSet.{0} (r j)).obj (sBd k).left
+  let E (j : J) := (evaluationLeftAdjoint SSet.{0} (r j)).obj (sBd k).right
+  let f (j : J) : D j ⟶ E j := (evaluationLeftAdjoint SSet.{0} (r j)).map (sBd k).hom
+  have hsq (j : J) : (Sigma.ι D j ≫ u ≫ a) ≫ p = f j ≫ Sigma.ι E j ≫ v ≫ b := by
+    simp only [Category.assoc, hab]
+    rw [← Category.assoc u i, hs.w, Category.assoc]
+    simp only [Sigma.ι_map_assoc, f, E]
+  choose l hl hl' using fun j => hlift (r j) (Sigma.ι D j ≫ u ≫ a) (Sigma.ι E j ≫ v ≫ b) (hsq j)
+  let w : ∐ E ⟶ shift e X := Sigma.desc l
+  have hw : u ≫ a ≫ shiftUnit he X = Limits.Sigma.map f ≫ w := by
+    apply Sigma.hom_ext
+    intro j
+    simpa [w, f, Category.assoc] using (hl j).symm
+  let L := hs.desc (a ≫ shiftUnit he X) w hw
+  have hLi : i ≫ L = a ≫ shiftUnit he X := hs.inl_desc _ _ _
+  have hLv : v ≫ L = w := hs.inr_desc _ _ _
+  refine ⟨L, hLi, ?_⟩
+  let q : shift e X ⟶ shift e Y := (shiftFunctor e).map p
+  change L ≫ q = b ≫ shiftUnit he Y
+  apply hs.hom_ext
+  · rw [← Category.assoc i L q, hLi, Category.assoc]
+    have hn : shiftUnit he X ≫ q = p ≫ shiftUnit he Y := by
+      apply NatTrans.ext
+      funext r
+      let u : r ⟶ r + e := homOfLE (le_add_of_nonneg_right he)
+      change X.map u ≫ p.app (r + e) = p.app r ≫ Y.map u
+      exact p.naturality u
+    rw [hn, ← Category.assoc a p, hab, Category.assoc]
+  · rw [← Category.assoc v L q, hLv]
+    apply Sigma.hom_ext
+    intro j
+    change Sigma.ι E j ≫ w ≫ q = Sigma.ι E j ≫ v ≫ b ≫ shiftUnit he Y
+    rw [Sigma.ι_comp_desc_assoc]
+    simpa only [Category.assoc] using (show l j ≫ q = _ from hl' j)
+
+set_option backward.isDefEq.respectTransparency.types false in
+private theorem gen_lifting_iff {m : ℕ} {X Y : Rm m ⥤ SSet.{0}}
+    {e : Rm m} (he : 0 ≤ e) (p : X ⟶ Y) (r : Rm m)
+    {D E : SSet.{0}} (f : D ⟶ E) :
+    RightDeltaLifting he ((evaluationLeftAdjoint SSet.{0} r).map f) p ↔
+      ∀ a : D ⟶ X.obj r, ∀ b : E ⟶ Y.obj r, a ≫ p.app r = f ≫ b →
+        ∃ l : E ⟶ X.obj (r + e),
+          f ≫ l = a ≫ X.map (homOfLE (le_add_of_nonneg_right he)) ∧
+          l ≫ p.app (r + e) = b ≫ Y.map (homOfLE (le_add_of_nonneg_right he)) := by
+  let J := evaluationAdjunctionRight SSet.{0} r
+  let p' : shift e X ⟶ shift e Y := (shiftFunctor e).map p
+  have hleft {B : Rm m ⥤ SSet.{0}} (l : (evaluationLeftAdjoint SSet.{0} r).obj E ⟶ B) :
+      J.homEquiv _ _ ((evaluationLeftAdjoint SSet.{0} r).map f ≫ l) =
+        f ≫ J.homEquiv _ _ l := J.homEquiv_naturality_left f l
+  have hright {A : SSet.{0}} {B C : Rm m ⥤ SSet.{0}}
+      (l : (evaluationLeftAdjoint SSet.{0} r).obj A ⟶ B) (q : B ⟶ C) :
+      J.homEquiv _ _ (l ≫ q) = J.homEquiv _ _ l ≫ q.app r :=
+    J.homEquiv_naturality_right l q
+  constructor
+  · intro h a b hab
+    let a' := (J.homEquiv D X).symm a
+    let b' := (J.homEquiv E Y).symm b
+    have hs : a' ≫ p = (evaluationLeftAdjoint SSet.{0} r).map f ≫ b' := by
+      apply (J.homEquiv D Y).injective
+      rw [hleft, hright]
+      simpa only [a', b', Equiv.apply_symm_apply] using hab
+    obtain ⟨l, hl, hl'⟩ := h a' b' hs
+    refine ⟨J.homEquiv E (shift e X) l, ?_, ?_⟩
+    · have hh := congrArg (J.homEquiv D (shift e X)) hl
+      rw [hleft, hright] at hh
+      simp only [a', Equiv.apply_symm_apply] at hh
+      exact hh
+    · change l ≫ p' = b' ≫ shiftUnit he Y at hl'
+      have hh := congrArg (J.homEquiv E (shift e Y)) hl'
+      simp only [hright, b', Equiv.apply_symm_apply] at hh
+      exact hh
+  · intro h a b hab
+    obtain ⟨l, hl, hl'⟩ := h (J.homEquiv D X a) (J.homEquiv E Y b) (by
+      have hh := congrArg (J.homEquiv D Y) hab
+      rw [hleft, hright] at hh
+      exact hh)
+    let l' := (J.homEquiv E (shift e X)).symm l
+    have hll : J.homEquiv E (shift e X) l' = l := (J.homEquiv E (shift e X)).apply_symm_apply l
+    refine ⟨l', ?_, ?_⟩
+    · apply (J.homEquiv D (shift e X)).injective
+      rw [hleft, hright, hll]
+      exact hl
+    · change l' ≫ p' = b ≫ shiftUnit he Y
+      apply (J.homEquiv E (shift e Y)).injective
+      rw [hright, hright, hll]
+      exact hl'
+
+private theorem shift_gen_lifting {m k : ℕ} {X Y : Rm m ⥤ SSet.{0}}
+    {e : Rm m} (he : 0 ≤ e) (p : X ⟶ Y)
+    (h : ∀ r : Rm m, RightDeltaLifting he ((evaluationLeftAdjoint SSet.{0} r).map (sBd k).hom) p)
+    (t r : Rm m) : RightDeltaLifting he ((evaluationLeftAdjoint SSet.{0} r).map (sBd k).hom)
+      ((shiftFunctor t).map p) := by
+  apply (gen_lifting_iff he _ r _).2
+  intro a b hab
+  change (sBd k).left ⟶ X.obj (r + t) at a
+  change (sBd k).right ⟶ Y.obj (r + t) at b
+  have heq : (r + t) + e = (r + e) + t := add_right_comm _ _ _
+  have hpoint := (gen_lifting_iff he p (r + t) (sBd k).hom).1 (h (r + t))
+  obtain ⟨l, hl, hl'⟩ := hpoint a b hab
+  let j : (r + t) + e ⟶ (r + e) + t := eqToHom heq
+  refine ⟨l ≫ X.map j, ?_, ?_⟩
+  · change (sBd k).hom ≫ l ≫ X.map j = a ≫ X.map (homOfLE (show r+t ≤ (r+e)+t from
+      add_le_add_left (le_add_of_nonneg_right he) t))
+    rw [← Category.assoc, hl, Category.assoc, ← X.map_comp]
+    rfl
+  · change (l ≫ X.map j) ≫ p.app ((r + e) + t) = b ≫ Y.map (homOfLE (show
+      r+t ≤ (r+e)+t from add_le_add_left (le_add_of_nonneg_right he) t))
+    rw [Category.assoc, p.naturality, ← Category.assoc, hl', Category.assoc, ← Y.map_comp]
+    rfl
+
+private theorem delta_lifting_comp {m : ℕ} {X Y A B C : Rm m ⥤ SSet.{0}}
+    {t e : Rm m} (ht : 0 ≤ t) (he : 0 ≤ e) (p : X ⟶ Y) (i : A ⟶ B) (j : B ⟶ C)
+    (h₁ : RightDeltaLifting ht i p)
+    (h₂ : RightDeltaLifting he j ((shiftFunctor t).map p)) :
+    RightDeltaLifting (add_nonneg ht he) (i ≫ j) p := by
+  intro a b h
+  obtain ⟨l, hl, hl'⟩ := h₁ a (j ≫ b) (by simpa only [Category.assoc] using h)
+  let p₁ : shift t X ⟶ shift t Y := (shiftFunctor t).map p
+  change RightDeltaLifting he j p₁ at h₂
+  change l ≫ p₁ = _ at hl'
+  obtain ⟨k, hk, hk'⟩ := h₂ l (b ≫ shiftUnit ht Y) (hl'.trans (Category.assoc _ _ _))
+  let shiftJoin (Z : Rm m ⥤ SSet.{0}) : shift e (shift t Z) ⟶ shift (t + e) Z := {
+    app := fun r => Z.map (eqToHom (by change (r + e) + t = r + (t + e); abel))
+    naturality := fun _ _ _ => by
+      change Z.map _ ≫ Z.map _ = Z.map _ ≫ Z.map _
+      rw [← Z.map_comp, ← Z.map_comp]
+      rfl }
+  refine ⟨k ≫ shiftJoin X, ?_, ?_⟩
+  · have hunit : shiftUnit ht X ≫ shiftUnit he (shift t X) ≫ shiftJoin X =
+        shiftUnit (add_nonneg ht he) X := by
+      apply NatTrans.ext
+      funext r
+      change X.map _ ≫ X.map _ ≫ X.map _ = X.map _
+      rw [← X.map_comp, ← X.map_comp]
+      rfl
+    calc
+      (i ≫ j) ≫ k ≫ shiftJoin X = i ≫ (j ≫ k) ≫ shiftJoin X := by simp only [Category.assoc]
+      _ = (i ≫ l) ≫ shiftUnit he (shift t X) ≫ shiftJoin X := by rw [hk]; simp only [Category.assoc]
+      _ = a ≫ shiftUnit (add_nonneg ht he) X := by rw [hl, Category.assoc, hunit]
+  · let q : shift (t + e) X ⟶ shift (t + e) Y := (shiftFunctor (t + e)).map p
+    let v : shift e (shift t X) ⟶ shift e (shift t Y) := (shiftFunctor e).map ((shiftFunctor t).map p)
+    have hnat : shiftJoin X ≫ q = v ≫ shiftJoin Y := by
+      apply NatTrans.ext
+      funext r
+      let u : (r + e) + t ⟶ r + (t + e) := eqToHom (by abel)
+      change X.map u ≫ p.app _ = p.app _ ≫ Y.map u
+      exact p.naturality u
+    have hunit : shiftUnit ht Y ≫ shiftUnit he (shift t Y) ≫ shiftJoin Y =
+        shiftUnit (add_nonneg ht he) Y := by
+      apply NatTrans.ext
+      funext r
+      change Y.map _ ≫ Y.map _ ≫ Y.map _ = Y.map _
+      rw [← Y.map_comp, ← Y.map_comp]
+      rfl
+    change k ≫ v = _ at hk'
+    change (k ≫ shiftJoin X) ≫ q = _
+    rw [Category.assoc, hnat, ← Category.assoc, hk', Category.assoc, Category.assoc, hunit]
+
+private theorem delta_lifting_factors {m n : ℕ} {X Y A B : Rm m ⥤ SSet.{0}}
+    {e : Rm m} (he : 0 ≤ e) (p : X ⟶ Y) (i : A ⟶ B) (dim : ℕ → ℕ)
+    (hi : FactorsAsExtensions sBd n dim i)
+    (hgen : ∀ (k : ℕ) (r : Rm m), RightDeltaLifting he ((evaluationLeftAdjoint SSet.{0} r).map (sBd k).hom) p) :
+    RightDeltaLifting (nsmul_nonneg he (n + 1)) i p := by
+  obtain ⟨F, u, v, hF, hcomp⟩ := hi
+  have liftF (k : ℕ) (hk : k ≤ n + 1) : RightDeltaLifting (nsmul_nonneg he k) (F.map' 0 k) p := by
+    induction k with
+    | zero =>
+      rw [F.map'_self 0 (by omega)]
+      intro a b h
+      refine ⟨a ≫ shiftUnit (nsmul_nonneg he 0) X, Category.id_comp _, ?_⟩
+      let s := 0 • e
+      let p₀ : shift s X ⟶ shift s Y := (shiftFunctor s).map p
+      have hh : shiftUnit (nsmul_nonneg he 0) X ≫ p₀ =
+          p ≫ shiftUnit (nsmul_nonneg he 0) Y := by
+        apply NatTrans.ext
+        funext r
+        let f : r ⟶ r + s := homOfLE (le_add_of_nonneg_right (nsmul_nonneg he 0))
+        change X.map f ≫ p.app (r + s) = p.app r ≫ Y.map f
+        exact p.naturality f
+      rw [Category.id_comp] at h
+      change (_ ≫ _) ≫ p₀ = _
+      rw [Category.assoc, hh, ← Category.assoc, h]
+    | succ k ih =>
+      have hprev := ih (by omega)
+      have hnext := extension_lifting he ((shiftFunctor (k • e)).map p) _ (hF k (by omega))
+        (shift_gen_lifting he p (hgen (dim k)) (k • e))
+      have h := delta_lifting_comp (nsmul_nonneg he k) he p _ _ hprev hnext
+      rw [← F.map'_comp 0 k (k + 1)] at h
+      simpa only [succ_nsmul] using h
+  intro a b h
+  have hs : (u.hom ≫ a) ≫ p = F.hom ≫ v.hom ≫ b := by
+    rw [Category.assoc, h, ← hcomp]
+    simp
+  obtain ⟨l, hl, hl'⟩ := liftF (n + 1) le_rfl (u.hom ≫ a) (v.hom ≫ b) hs
+  refine ⟨v.inv ≫ l, ?_, ?_⟩
+  · rw [← hcomp]
+    simp only [Category.assoc, Iso.hom_inv_id_assoc, hl, Iso.inv_hom_id_assoc]
+  · let q : shift ((n + 1) • e) X ⟶ shift ((n + 1) • e) Y := (shiftFunctor _).map p
+    change _ ≫ q = _ at hl' ⊢
+    rw [Category.assoc, hl']
+    simp only [Category.assoc, Iso.inv_hom_id_assoc]
+
 /-- Corollary 5.13. Let `δ ≥ 0` and let `f : X →δ Y` induce a `δ`-interleaving in homotopy
 groups. If `X` and `Y` are projective fibrant and `f` is a projective fibration, then `f` has the
 right `4(n + 1)δ`-lifting property with respect to `n`-cofibrations, for all `n`. -/
@@ -152,7 +557,30 @@ theorem corollary5_13 {m : ℕ} {X Y : Rm m ⥤ SSet.{0}} {δ : Rm m} (hδ : 0 �
     (hY : IsProjFibrantSSet Y) (hfib : IsProjFibrationSSet f) (n : ℕ) {A B : Rm m ⥤ SSet.{0}}
     (i : A ⟶ B) (hi : IsNCofibration sBd n i) :
     RightDeltaLifting (nsmul_nonneg hδ (4 * (n + 1))) i f := by
-  sorry
+  obtain ⟨_, dim, hi⟩ := hi
+  let e := δ + δ
+  have he : 0 ≤ e := add_nonneg hδ hδ
+  have hf' : InducesInterleavingSSet (f ≫ shiftUnit le_rfl (shift δ Y)) e := by
+    let fT : X ⋙ SSet.toTop ⟶ shift δ (Y ⋙ SSet.toTop) := Functor.whiskerRight f SSet.toTop
+    have h := regrade_induces (F := X ⋙ SSet.toTop) (G := Y ⋙ SSet.toTop) (ε := δ) (δ := δ) fT hf
+    unfold InducesInterleavingSSet
+    change InducesInterleaving (G := shift δ (Y ⋙ SSet.toTop)) _ e
+    have hEq : (Functor.whiskerRight (f ≫ shiftUnit le_rfl (shift δ Y)) SSet.toTop :
+        X ⋙ SSet.toTop ⟶ shift 0 (shift δ (Y ⋙ SSet.toTop))) =
+        fT ≫ shiftUnit le_rfl (shift δ (Y ⋙ SSet.toTop)) := by
+      apply NatTrans.ext
+      funext r
+      change SSet.toTop.map (_ ≫ _) = SSet.toTop.map _ ≫ SSet.toTop.map _
+      exact SSet.toTop.map_comp _ _
+    erw [hEq]
+    exact h
+  have hY' : IsProjFibrantSSet (shift δ Y) := fun r => hY (r + δ)
+  have hh := delta_lifting_factors (add_nonneg he he) f i dim hi
+    (fun k r => lemma5_12 f he hf' hX hY' hfib r k)
+  have hscale : (n + 1) • (e + e) = (4 * (n + 1)) • δ := by
+    have heq : e + e = (4 : ℕ) • δ := by dsimp [e]; abel
+    rw [heq, smul_smul, Nat.mul_comm]
+  simpa only [hscale] using hh
 
 /-- Theorem B, for `S = sSet`. Let `X, Y ∈ sSet^{ℝ^m}` be projective cofibrant and `d`-skeletal,
 and let `δ ≥ 0`. If a morphism `X → Y^δ` of `Ho(sSet^{ℝ^m})` induces `δ`-interleavings in all
