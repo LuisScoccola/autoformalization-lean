@@ -471,3 +471,30 @@ name = "P2005_09048.theorem84"
 [[P2005_09048.main]]
 label = "Theorem 108 (γ-linkage is consistent)"
 name = "P2005_09048.theorem108"
+
+[P2104_07563]
+title = "Approximate and discrete Euclidean vector bundles"
+author = "Luis Scoccola, Jose A. Perea"
+kind = "[arXiv:2104.07563](https://arxiv.org/abs/2104.07563)"
+year = 2021
+namespace = "P2104_07563"
+
+[[P2104_07563.main]]
+label = "Theorem 4.21 (stability of the classifying map)"
+name = "P2104_07563.theorem4_21"
+
+[[P2104_07563.main]]
+label = "Theorem 4.27 (approximate cocycles are close to exact ones)"
+name = "P2104_07563.theorem4_27"
+
+[[P2104_07563.main]]
+label = "Lemma 4.13 (Procrustes witnesses form an approximate cocycle)"
+name = "P2104_07563.lemma4_13"
+
+[[P2104_07563.main]]
+label = "Lemma 5.10 (discrete local trivializations from samples)"
+name = "P2104_07563.lemma5_10"
+
+[[P2104_07563.main]]
+label = "Theorem C, sw1 part (stability of the first Stiefel–Whitney class)"
+name = "P2104_07563.theoremC_sw1"
