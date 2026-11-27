@@ -83,7 +83,7 @@ _No changes recorded yet._
 |  | [PowerCosts.lean](PowerCosts.lean) | 533 | 25 | 6 | 0 | 0 | 943 (<code>power_free_desc</code>) | 8,501 (<code>power_presentation_interleaved</code>) | [<code>powerCost_module_bound</code>](PowerCosts.lean#L498) | — |
 |  | [PresentationDistance.lean](PresentationDistance.lean) | 459 | 17 | 13 | 2 | 0 | 174 (<code>lineComparison_endpoints</code>) | 8,357 (<code>lemma6_7</code>) | [<code>finiteRealInterpolation</code>](PresentationDistance.lean#L396) | — |
 |  | [Relative.lean](Relative.lean) | 21 | 1 | 0 | 0 | 0 | 81 (<code>theorem8_4</code>) | 99 (<code>theorem8_4</code>) | [<code>theorem8_4</code>](Relative.lean#L15) | — |
-|  | [Schanuel.lean](Schanuel.lean) | 592 | 30 | 3 | 2 | 0 | 1,186 (<code>pullbacks_interleave</code>) | 10,027 (<code>pullbacks_interleave</code>) | [<code>projective_biprod</code>](Schanuel.lean#L255) | — |
+|  | [Schanuel.lean](Schanuel.lean) | 611 | 31 | 4 | 2 | 0 | 1,186 (<code>pullbacks_interleave</code>) | 10,027 (<code>pullbacks_interleave</code>) | [<code>projective_biprod</code>](Schanuel.lean#L266) | — |
 |  | [Syzygy.lean](Syzygy.lean) | 344 | 13 | 2 | 2 | 0 | 765 (<code>exact_of_eval</code>) | 8,895 (<code>grid_resolution_extends</code>) | [<code>theorem2_1</code>](Syzygy.lean#L338) | — |
 |  | [SyzygyGrid.lean](SyzygyGrid.lean) | 598 | 15 | 3 | 0 | 0 | 992 (<code>grid_kernel_data</code>) | 17,212 (<code>grid_convex_cuts</code>) | [<code>grid_free_resolution</code>](SyzygyGrid.lean#L593) | — |
 |  | [Transport.lean](Transport.lean) | 416 | 23 | 5 | 0 | 0 | 269 (<code>lifted_cost_bound</code>) | 3,446 (<code>lifted_cost_bound</code>) | [<code>bistochastic_cost_bound</code>](Transport.lean#L224) | — |
@@ -91,7 +91,7 @@ _No changes recorded yet._
 |  | [WassersteinMatching.lean](WassersteinMatching.lean) | 389 | 33 | 3 | 0 | 0 | 156 (<code>bottleneck_eq_iInf_sup</code>) | 3,603 (<code>crossed_eq_iff_reduce_eq._proof_1_4</code>) | [<code>finite_iInf_attained</code>](WassersteinMatching.lean#L21) | — |
 |  | [WassersteinStability.lean](WassersteinStability.lean) | 710 | 37 | 2 | 0 | 0 | 1,401 (<code>kernelFreeSmall._abel_1_3</code>) | 15,924 (<code>kernelFreeSmall</code>) | [<code>kernel_free_two</code>](WassersteinStability.lean#L273) | — |
 |  | [P2112_11901.lean](../P2112_11901.lean) | 24 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **9,672** | **402** | **89** | **7** | **2** | **1,660** (<code>ray_round_trip</code>) | **17,212** (<code>grid_convex_cuts</code>) | | |
+| **Total / maximum** | | **9,691** | **403** | **90** | **7** | **2** | **1,660** (<code>ray_round_trip</code>) | **17,212** (<code>grid_convex_cuts</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.

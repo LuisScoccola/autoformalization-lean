@@ -1,4 +1,5 @@
 import P2410_22242.Graphs
+import Mathlib.Algebra.Category.ModuleCat.Adjunctions
 
 /-!
 # 2410.22242, Section 4.3: multi-critical filtrations
@@ -344,6 +345,78 @@ theorem multicritical_allPairs (C : G.Choice) (hC : ∀ v, C.Ev v = G.pairs v) (
       obtain ⟨v, hv⟩ := w
       obtain ⟨p, hp, hpr⟩ := hv
       exact ⟨Quot.mk _ ⟨⟨v, ⟨p, hp⟩⟩, hpr⟩, rfl⟩
+
+def pi0Functor : P ⥤ Type where
+  obj := G.pi0
+  map h := ↾(Quot.map (fun x => ⟨x.1, by
+    obtain ⟨p, hp, hx⟩ := x.2
+    exact ⟨p, hp, hx.trans (leOfHom h)⟩⟩) (by
+      rintro x y ⟨e, ⟨p, hp, hb⟩, hs, ht⟩
+      exact ⟨e, ⟨p, hp, hb.trans (leOfHom h)⟩, hs, ht⟩))
+  map_id _ := by
+    ext x
+    induction x using Quot.ind
+    rfl
+  map_comp _ _ := by
+    ext x
+    induction x using Quot.ind
+    rfl
+
+def _root_.P2410_22242.FGraph.pi0Functor (F : FGraph P) : P ⥤ Type where
+  obj := F.pi0
+  map h := ↾(Quot.map (fun x => ⟨x.1, x.2.trans (leOfHom h)⟩) (by
+    rintro x y ⟨e, he, hs, ht⟩
+    exact ⟨e, he.trans (leOfHom h), hs, ht⟩))
+  map_id _ := by
+    ext x
+    induction x using Quot.ind
+    rfl
+  map_comp _ _ := by
+    ext x
+    induction x using Quot.ind
+    rfl
+
+def multicritical_allPairs_pi0 (C : G.Choice) (hC : ∀ v, C.Ev v = G.pairs v) :
+    C.toFGraph.pi0Functor ≅ G.pi0Functor :=
+  NatIso.ofComponents (fun r => (Equiv.ofBijective (C.projPi0 r)
+    (multicritical_allPairs G C hC r)).toIso) (by
+      intro r s h
+      ext x
+      induction x using Quot.ind
+      rfl)
+
+def _root_.P2410_22242.FGraph.pi0ToH0 (F : FGraph P) (k : Type) [Field k] :
+    F.pi0Functor ⋙ ModuleCat.free k ≅ F.H0 k := by
+  let e (r : P) := (F.lemma2_1 k r).choose
+  refine NatIso.ofComponents (fun r => (e r).toModuleIso) ?_
+  intro r s h
+  apply ModuleCat.free_hom_ext
+  intro x
+  induction x using Quot.ind with
+  | _ x =>
+    obtain ⟨v, hv⟩ := x
+    change ((e s) ((ModuleCat.free k).map (F.pi0Functor.map h)
+      (ModuleCat.freeMk (F.comp r v hv)))) =
+      (F.H0 k).map h ((e r) (ModuleCat.freeMk (F.comp r v hv)))
+    have hfree := ModuleCat.free_map_apply (R := k) (F.pi0Functor.map h)
+      (show F.pi0Functor.obj r from F.comp r v hv)
+    rw [hfree]
+    change (e s) (Finsupp.single (F.comp s v (hv.trans (leOfHom h))) 1) =
+      (F.H0 k).map h ((e r) (Finsupp.single (F.comp r v hv) 1))
+    rw [(F.lemma2_1 k s).choose_spec, (F.lemma2_1 k r).choose_spec]
+    have hn := congrArg (fun t => t.hom (((F.C0 k).map (homOfLE hv)).hom (gen F.V F.fv v)))
+      ((Limits.cokernel.π (F.del1 k)).naturality h)
+    simp only [ModuleCat.hom_comp, LinearMap.comp_apply] at hn
+    have hm : (F.C0 k).map (homOfLE (hv.trans (leOfHom h))) =
+        (F.C0 k).map (homOfLE hv) ≫ (F.C0 k).map h :=
+      (F.C0 k).map_comp (homOfLE hv) h
+    unfold FGraph.vertexClass
+    rw [hm, ModuleCat.hom_comp, LinearMap.comp_apply]
+    exact hn
+
+def multicritical_allPairs_H0 (C : G.Choice) (hC : ∀ v, C.Ev v = G.pairs v)
+    (k : Type) [Field k] : C.toFGraph.H0 k ≅ G.pi0Functor ⋙ ModuleCat.free k :=
+  (C.toFGraph.pi0ToH0 k).symm ≪≫ Functor.isoWhiskerRight (multicritical_allPairs_pi0 G C hC) _
 
 end MGraph
 

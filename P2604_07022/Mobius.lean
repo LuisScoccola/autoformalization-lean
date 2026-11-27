@@ -1178,6 +1178,21 @@ theorem lemmaA_8 (j i : P) (n : ℕ) :
     simp only [Nat.succ_ne_zero, false_and, ite_false]
     exact rank_zero_iff.mpr inferInstance
 
+theorem lemmaA_8_iso (j i : P) (n : ℕ) :
+    (n = 0 ∧ i = j → Nonempty (mobiusDual (proj k j) n i ≃ₗ[k] k)) ∧
+    (¬ (n = 0 ∧ i = j) → Nonempty (mobiusDual (proj k j) n i ≃ₗ[k] (Fin 0 → k))) := by
+  constructor
+  · intro h
+    have hr : Module.rank k (mobiusDual (proj k j) n i) = 1 := by
+      simpa only [if_pos h] using lemmaA_8 (k := k) j i n
+    obtain ⟨e⟩ := (Module.nonempty_linearEquiv_iff_rank_eq_one).mpr hr
+    exact ⟨e.symm⟩
+  · intro h
+    have hr : Module.rank k (mobiusDual (proj k j) n i) = 0 := by
+      simpa only [if_neg h] using lemmaA_8 (k := k) j i n
+    letI := rank_zero_iff.mp hr
+    exact ⟨LinearEquiv.ofSubsingleton _ _⟩
+
 /-- Lemma A.9, p. 22. `F₀ M ≅ Hom(M, Sᵢ)`, naturally in `M`. -/
 theorem lemmaA_9 (i : P) :
     ∃ e : ∀ M : PMod P k, mobiusDual M 0 i ≃ₗ[k] (M ⟶ simpleAt k i),

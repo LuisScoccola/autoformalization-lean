@@ -12,4 +12,12 @@ variable {k : Type} [Field k]
 def rankAt {P : Type} [Preorder P] (M : PMod P k) {a b : P} (hab : a ≤ b) : ℤ :=
   Module.finrank k (LinearMap.range (M.map (homOfLE hab)).hom)
 
+def rankAtOfFinite {P : Type} [Preorder P] (M : PMod P k) {a b : P} (hab : a ≤ b)
+    (_h : FiniteDimensional k (LinearMap.range (M.map (homOfLE hab)).hom)) : ℕ :=
+  Module.finrank k (LinearMap.range (M.map (homOfLE hab)).hom)
+
+theorem rankAtOfFinite_eq_rankAt {P : Type} [Preorder P] (M : PMod P k) {a b : P}
+    (hab : a ≤ b) (h : FiniteDimensional k (LinearMap.range (M.map (homOfLE hab)).hom)) :
+    (rankAtOfFinite M hab h : ℤ) = rankAt M hab := rfl
+
 end P2208_00300

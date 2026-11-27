@@ -165,6 +165,44 @@ theorem theorem2 (K : Euc n → ℝ) (hK : IsKernelFunction K) {c : ℝ} (hc : 0
   refine lintegral_l2_bound F hF _ (by fun_prop) fun yz => (hlip yz.1 yz.2).trans_eq ?_
   rw [ENNReal.ofReal_mul hc.le, ← edist_dist]
 
+private theorem memLp_convolution_integral {K : Euc n → ℝ} (hK : IsKernelFunction K)
+    (s : Measure (Euc n)) [IsFiniteMeasure s] :
+    MemLp (fun x => ∫ y, K (x - y) ∂s) 2 volume := by
+  let F : Euc n × Euc n → ℝ := fun p => K (p.1 - p.2)
+  have hF : Measurable F := hK.2.1.comp (measurable_fst.sub measurable_snd)
+  have h := lintegral_l2_bound (m := volume) (s := s) F hF
+    (fun _ => eLpNorm K 2 volume) measurable_const (fun y => by
+      have e : (fun x => F (x, y)) = K ∘ (fun x => x + -y) := by
+        funext x
+        simp only [F, Function.comp_apply, sub_eq_add_neg]
+      rw [e]
+      exact (eLpNorm_comp_measurePreserving (p := 2) hK.2.2.aestronglyMeasurable
+        (measurePreserving_add_right volume (-y))).le)
+  exact h.trans_lt (by
+    rw [lintegral_const]
+    exact ENNReal.mul_lt_top hK.2.2 (measure_lt_top _ _))
+
+theorem memLp_convolution (K : Euc n → ℝ) (hK : IsKernelFunction K)
+    (μ : SignedMeasure (Euc n)) : MemLp (convolution K μ) 2 volume :=
+  (memLp_convolution_integral hK μ.toJordanDecomposition.posPart).sub
+    (memLp_convolution_integral hK μ.toJordanDecomposition.negPart)
+
+def convolutionLp (K : Euc n → ℝ) (hK : IsKernelFunction K)
+    (μ : SignedMeasure (Euc n)) : Lp ℝ 2 (volume : Measure (Euc n)) :=
+  (memLp_convolution K hK μ).toLp (convolution K μ)
+
+theorem convolutionLp_ae_eq (K : Euc n → ℝ) (hK : IsKernelFunction K)
+    (μ : SignedMeasure (Euc n)) : convolutionLp K hK μ =ᵐ[volume] convolution K μ :=
+  (memLp_convolution K hK μ).coeFn_toLp
+
+theorem theorem2_lp (K : Euc n → ℝ) (hK : IsKernelFunction K) {c : ℝ} (hc : 0 < c)
+    (hlip : ∀ y z : Euc n,
+      eLpNorm (fun x => K (x - y) - K (x - z)) 2 volume ≤ ENNReal.ofReal (c * dist y z))
+    (μ ν : SignedMeasure (Euc n)) (hμν : μ Set.univ = ν Set.univ) :
+    edist (convolutionLp K hK μ) (convolutionLp K hK ν) ≤ ENNReal.ofReal c * krNormEuc (μ - ν) := by
+  rw [convolutionLp, convolutionLp, Lp.edist_toLp_toLp]
+  exact theorem2 K hK hc hlip μ ν hμν
+
 open scoped Matrix MatrixOrder Matrix.Norms.L2Operator in
 private theorem gaussian_quadratic_integral (C : Matrix (Fin n) (Fin n) ℝ) (hC : C.PosDef) :
     ∃ T : Euc n →L[ℝ] Euc n,

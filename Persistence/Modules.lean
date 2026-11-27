@@ -719,6 +719,20 @@ theorem exists_min_res {M : PMod P k} {n : ℕ} (C0 : Resolution M) (h0 : C0.IsR
     have := ((S (i + 1)).2.2.2.2.2 hi).1
     cases i <;> exact this
 
+private theorem exists_min_res_of_resolvable {M : PMod P k} {i : ℕ} (h : Resolvable M i) :
+    ∃ C : Resolution M, C.IsMinRes i := by
+  obtain ⟨C, hC⟩ := h
+  exact exists_min_res C hC
+
+noncomputable def bettiOfResolvable (M : PMod P k) (i : ℕ) (h : Resolvable M i) : P → ℕ :=
+  fiberCard ((Classical.choose (exists_min_res_of_resolvable h)).g i)
+
+theorem bettiOfResolvable_eq_betti (M : PMod P k) (i : ℕ) (h : Resolvable M i) :
+    bettiOfResolvable M i h = betti M i := by
+  unfold betti
+  rw [dite_eq_left (exists_min_res_of_resolvable h)]
+  rfl
+
 theorem Resolution.fiberCard_le_of_isMinRes {M : PMod P k} {n : ℕ}
     {C C' : Resolution M} (hC : C.IsMinRes n) (hC' : C'.IsRes n) (i : ℕ) (hi : i ≤ n) (r : P) :
     fiberCard (C.g i) r ≤ fiberCard (C'.g i) r := by

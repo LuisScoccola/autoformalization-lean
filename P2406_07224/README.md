@@ -69,9 +69,9 @@ _No changes recorded yet._
 |  | [Descriptors.lean](Descriptors.lean) | 201 | 11 | 0 | 0 | 0 | 355 (<code>proposition3_20</code>) | 3,361 (<code>theorem3_19</code>) | [<code>theorem1_1</code>](Descriptors.lean#L195) | — |
 |  | [Hilbert.lean](Hilbert.lean) | 431 | 23 | 0 | 0 | 0 | 743 (<code>diff_at_gen_val</code>) | 6,653 (<code>propositionD_5</code>) | [<code>propositionD_5</code>](Hilbert.lean#L379) | — |
 |  | [Landscape.lean](Landscape.lean) | 613 | 22 | 0 | 0 | 0 | 743 (<code>diff_at_gen_val</code>) | 12,056 (<code>homRank_congr</code>) | [<code>sl_grid_landscape</code>](Landscape.lean#L565) | — |
-|  | [Stability.lean](Stability.lean) | 1,131 | 36 | 0 | 0 | 0 | 842 (<code>chain_inclusion</code>) | 10,663 (<code>oriented_homology_iso</code>) | [<code>lemmaE_1</code>](Stability.lean#L446) | — |
+|  | [Stability.lean](Stability.lean) | 1,201 | 40 | 1 | 0 | 0 | 842 (<code>chain_inclusion</code>) | 10,663 (<code>oriented_homology_iso</code>) | [<code>lemmaE_1</code>](Stability.lean#L446) | — |
 |  | [P2406_07224.lean](../P2406_07224.lean) | 6 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **2,935** | **118** | **46** | **3** | **0** | **842** (<code>chain_inclusion</code>) | **12,056** (<code>homRank_congr</code>) | | |
+| **Total / maximum** | | **3,005** | **122** | **47** | **3** | **0** | **842** (<code>chain_inclusion</code>) | **12,056** (<code>homRank_congr</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.

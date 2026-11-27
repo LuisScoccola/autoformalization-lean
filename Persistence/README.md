@@ -46,13 +46,13 @@ _No changes recorded yet._
 |  | [FreeMatching.lean](FreeMatching.lean) | 175 | 11 | 1 | 0 | 0 | 362 (<code>P2112_11901.exists_column_ne_zero</code>) | 4,047 (<code>P2112_11901.free_hall_of_radius</code>) | [<code>P2112_11901.free_matching_of_radius</code>](FreeMatching.lean#L112) | — |
 |  | [Interleaving.lean](Interleaving.lean) | 242 | 15 | 0 | 0 | 0 | 713 (<code>P2112_11901.biproduct_round_trip</code>) | 2,774 (<code>P2112_11901.biproduct_round_trip</code>) | [<code>P2112_11901.asymInterleaving_biproduct</code>](Interleaving.lean#L186) | — |
 |  | [Intervals.lean](Intervals.lean) | 290 | 7 | 9 | 1 | 0 | 352 (<code>P2112_11901.intervalMap_coe</code>) | 10,894 (<code>P2112_11901.intervalMultiplicity_le</code>) | [<code>P2112_11901.intervalMultiplicity_le</code>](Intervals.lean#L109) | — |
-|  | [Modules.lean](Modules.lean) | 785 | 40 | 22 | 1 | 0 | 1,374 (<code>step_full</code>) | 39,792 (<code>exists_min_res</code>) | [<code>lemma2_5</code>](Modules.lean#L242) | — |
-|  | [Rank.lean](Rank.lean) | 15 | 0 | 1 | 0 | 0 | 28 (<code>P2208_00300.rankAt._proof_1</code>) | 19 (<code>P2208_00300.rankAt._proof_1</code>) | — | — |
+|  | [Modules.lean](Modules.lean) | 799 | 42 | 23 | 1 | 0 | 1,374 (<code>step_full</code>) | 39,792 (<code>exists_min_res</code>) | [<code>lemma2_5</code>](Modules.lean#L242) | — |
+|  | [Rank.lean](Rank.lean) | 23 | 1 | 2 | 0 | 0 | 273 (<code>P2208_00300.rankAtOfFinite_eq_rankAt</code>) | 263 (<code>P2208_00300.rankAtOfFinite_eq_rankAt</code>) | [<code>P2208_00300.rankAtOfFinite_eq_rankAt</code>](Rank.lean#L19) | — |
 |  | [Relative.lean](Relative.lean) | 943 | 45 | 15 | 3 | 0 | 1,186 (<code>P2112_11901.relPullbacksInterleave</code>) | 15,652 (<code>P2112_11901.relFreeSumIso</code>) | [<code>P2112_11901.relUnshiftedInterleaved</code>](Relative.lean#L831) | — |
 |  | [Simplicial.lean](Simplicial.lean) | 165 | 3 | 9 | 2 | 0 | 306 (<code>P2505_13412.FiniteSimplicialComplex.erase._proof_2</code>) | 7,451 (<code>P2505_13412.SimplicialFiltration.diff_squared</code>) | [<code>P2505_13412.SimplicialFiltration.erase_sign_swap</code>](Simplicial.lean#L63) | — |
 |  | [Spread.lean](Spread.lean) | 35 | 0 | 9 | 1 | 0 | 88 (<code>P2506_01828.Spread.mk.sizeOf_spec</code>) | 114 (<code>P2506_01828.Spread.mk.injEq</code>) | — | — |
 |  | [Persistence.lean](../Persistence.lean) | 12 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **3,039** | **133** | **113** | **16** | **0** | **1,374** (<code>step_full</code>) | **39,792** (<code>exists_min_res</code>) | | |
+| **Total / maximum** | | **3,061** | **136** | **115** | **16** | **0** | **1,374** (<code>step_full</code>) | **39,792** (<code>exists_min_res</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.

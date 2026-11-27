@@ -33,7 +33,14 @@ contains `sorry`. A **proved** result uses only `propext`,
 
 <!-- BEGIN GENERATED: gaps -->
 
-_No gaps recorded yet._
+| Severity | Where | Kind | Lean | Status | Note |
+|:---|:---|:---|:---|:---|:---|
+| low | — | imprecise | [`corollaryA_22`](NoGo.lean#L642) | formalized | Read the closure conditions in the replete sense: a path in Lemma A.21 uses objects isomorphic to the chosen shifts, biproducts, and pullbacks. |
+
+*Severity*: **high** means the printed statement is false or needs an unstated assumption;
+**medium** means the statement is right but its proof is wrong, incomplete or missing;
+**low** means an ambiguity or typo that a careful reader resolves. *Status* is *formalized*
+when the declaration carrying the note is `sorry`-free.
 
 <!-- END GENERATED: gaps -->
 
@@ -53,10 +60,10 @@ _No changes recorded yet._
 |:---|:---|---:|---:|---:|---:|---:|:---|:---|:---|:---|
 |  | [Basic.lean](Basic.lean) | 221 | 12 | 27 | 0 | 0 | 1,112 (<code>boundary.eq_1</code>) | 6,451 (<code>chainMap_boundary</code>) | [<code>chainMap_boundary</code>](Basic.lean#L74) | — |
 |  | [Hooks.lean](Hooks.lean) | 1,671 | 35 | 0 | 0 | 0 | 5,169 (<code>rankAt_eq_iff_lifts._proof_1_1</code>) | 43,968 (<code>theoremA_2</code>) | [<code>hook_kernel_dual</code>](Hooks.lean#L1367) | — |
-|  | [Mobius.lean](Mobius.lean) | 1,203 | 38 | 0 | 0 | 0 | 8,474 (<code>homology_delta_natural</code>) | 86,724 (<code>mobius_ext_natural</code>) | [<code>pfd_resolvable</code>](Mobius.lean#L825) | — |
-|  | [NoGo.lean](NoGo.lean) | 639 | 20 | 2 | 1 | 0 | 977 (<code>corollaryA_22</code>) | 21,480 (<code>interpolatingPath</code>) | [<code>pathPartition</code>](NoGo.lean#L35) | — |
+|  | [Mobius.lean](Mobius.lean) | 1,218 | 39 | 0 | 0 | 0 | 8,474 (<code>homology_delta_natural</code>) | 86,724 (<code>mobius_ext_natural</code>) | [<code>pfd_resolvable</code>](Mobius.lean#L825) | — |
+|  | [NoGo.lean](NoGo.lean) | 668 | 22 | 2 | 1 | 0 | 977 (<code>corollaryA_22</code>) | 21,480 (<code>interpolatingPath</code>) | [<code>pathPartition</code>](NoGo.lean#L35) | — |
 |  | [P2604_07022.lean](../P2604_07022.lean) | 4 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **3,738** | **105** | **29** | **1** | **0** | **8,474** (<code>homology_delta_natural</code>) | **86,724** (<code>mobius_ext_natural</code>) | | |
+| **Total / maximum** | | **3,782** | **108** | **29** | **1** | **0** | **8,474** (<code>homology_delta_natural</code>) | **86,724** (<code>mobius_ext_natural</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.

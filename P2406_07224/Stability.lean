@@ -695,6 +695,76 @@ theorem propositionE_3 (i : ℕ) : ∃ L : ℝ≥0, ∀ f ∈ Fil n S, ∀ g ∈
   push_cast
   simp only [mul_assoc, δ, edist_nndist, le_refl]
 
+def filtrationLp (p : ℝ≥0∞) (f : Filt n S) : PiLp p (fun _ : S.Simplex × Fin n => ℝ) :=
+  WithLp.toLp p (fun x => f x.1 x.2)
+
+theorem propositionE_3_lp (i : ℕ) (p : ℝ≥0∞) [Fact (1 ≤ p)] :
+    ∃ L : ℝ≥0, ∀ f ∈ Fil n S, ∀ g ∈ Fil n S,
+      OT (muHil k i f) (muHil k i g) ≤ L * edist (filtrationLp p f) (filtrationLp p g) := by
+  obtain ⟨L, hL⟩ := propositionE_3 k (S := S) i
+  refine ⟨L, fun f hf g hg => (hL f hf g hg).trans ?_⟩
+  gcongr
+  rw [edist_pi_le_iff]
+  intro σ
+  rw [edist_pi_le_iff]
+  intro j
+  exact PiLp.edist_apply_le (filtrationLp p f) (filtrationLp p g) (σ, j)
+
+private theorem lexSort_coe (B : Multiset (Grade n)) : Multiset.ofList (lexSort B) = B := by
+  unfold lexSort
+  rw [← Multiset.map_coe, Multiset.sort_eq]
+  erw [Multiset.map_map]
+  exact Multiset.map_id (show Multiset (Fin n → ℝ) from B)
+
+private theorem lexSort_length (B : Multiset (Grade n)) : (lexSort B).length = B.card :=
+  congrArg Multiset.card (lexSort_coe B)
+
+theorem propositionE_4_representative (i : ℕ) (E' : SignedMeasure (Grade n) → ℝ) :
+    ∃ E : (IndMass k i n S → ℝ) → ℝ,
+      ∀ f ∈ Fil n S, E' (muHil k i f) = E (sortHil k i f) := by
+  classical
+  have recover (f g : Filt n S) (hf : f ∈ Fil n S) (hg : g ∈ Fil n S)
+      (he : sortHil k i f = sortHil k i g) : muHil k i f = muHil k i g := by
+    let c : RCode n S := ⟨code f, f, hf, rfl⟩
+    have hfc : code f = c.1 := rfl
+    have hgc : code g = c.1 := by
+      have e := congrFun he (.inl c)
+      simp only [sortHil, if_pos hfc] at e
+      by_contra h
+      simp [h] at e
+    have hrep : rep c ∈ Fil n S := c.2.choose_spec.1
+    have hcode : code (rep c) = c.1 := c.2.choose_spec.2
+    have hcountf := lemmaD_2 k i hrep f (mem_cell_iff_code.mpr (hfc.trans hcode.symm))
+    have hcountg := lemmaD_2 k i hrep g (mem_cell_iff_code.mpr (hgc.trans hcode.symm))
+    have hp : (hilBarcode k i f).positive = (hilBarcode k i g).positive := by
+      have hl₁ : (lexSort (hilBarcode k i f).positive).length = pCount k i c :=
+        (lexSort_length _).trans hcountf.1
+      have hl₂ : (lexSort (hilBarcode k i g).positive).length = pCount k i c :=
+        (lexSort_length _).trans hcountg.1
+      have e := List.ext_getElem (hl₁.trans hl₂.symm) (fun j hj₁ hj₂ => by
+        funext l
+        have h := congrFun he (.inr ⟨c, (.inl ⟨j, hl₁ ▸ hj₁⟩, l)⟩)
+        simpa only [sortHil, if_pos hfc, if_pos hgc, List.getD_eq_getElem _ _ hj₁,
+          List.getD_eq_getElem _ _ hj₂] using h)
+      exact (lexSort_coe _).symm.trans ((congrArg Multiset.ofList e).trans (lexSort_coe _))
+    have hn : (hilBarcode k i f).negative = (hilBarcode k i g).negative := by
+      have hl₁ : (lexSort (hilBarcode k i f).negative).length = qCount k i c :=
+        (lexSort_length _).trans hcountf.2
+      have hl₂ : (lexSort (hilBarcode k i g).negative).length = qCount k i c :=
+        (lexSort_length _).trans hcountg.2
+      have e := List.ext_getElem (hl₁.trans hl₂.symm) (fun j hj₁ hj₂ => by
+        funext l
+        have h := congrFun he (.inr ⟨c, (.inr ⟨j, hl₁ ▸ hj₁⟩, l)⟩)
+        simpa only [sortHil, if_pos hfc, if_pos hgc, List.getD_eq_getElem _ _ hj₁,
+          List.getD_eq_getElem _ _ hj₂] using h)
+      exact (lexSort_coe _).symm.trans ((congrArg Multiset.ofList e).trans (lexSort_coe _))
+    exact congrArg₂ (fun p q => signedBarcodeMeasure (⟨p, q⟩ : SignedBarcode n)) hp hn
+  refine ⟨fun x => if h : ∃ f ∈ Fil n S, sortHil k i f = x then E' (muHil k i h.choose) else 0,
+    fun f hf => ?_⟩
+  have h : ∃ g ∈ Fil n S, sortHil k i g = sortHil k i f := ⟨f, hf, rfl⟩
+  dsimp only
+  rw [dite_eq_left h, recover f h.choose hf h.choose_spec.1 h.choose_spec.2.symm]
+
 /-- Proposition E.4. If `E'` is locally Lipschitz on discrete signed measures and
 `E' ∘ µ^Hil = E ∘ sortHil` on `Filₙ(K)`, then `E ∘ sortHil` is locally Lipschitz on `Filₙ(K)`.
 Result used: Proposition E.3. -/

@@ -35,7 +35,7 @@ contains `sorry`. A **proved** result uses only `propext`,
 | Severity | Where | Kind | Lean | Status | Note |
 |:---|:---|:---|:---|:---|:---|
 | high | — | error | [`theorem3_kernel`](Sliced.lean#L563) | formalized | The source claims `‖Φ(μ) - Φ(ν)‖ ≤ 2 SW^α(μ, ν)`. The proof shows `‖Φ(μ) - Φ(ν)‖² = 2 - 2 k_SW^α(μ, ν) ≤ 2 SW^α(μ, ν)`, with the square that the source omits. `theorem3_printed_counterexample` refutes the printed bound. |
-| medium | — | proof gap | [`proposition4`](Convolution.lean#L210) | formalized | The proof computes `‖K‖₂² = 1 / (π^{n/2} det(Σ)^{1/2})`, but the value is `1 / (2^n π^{n/2} det(Σ)^{1/2})`. The same factor `2^n` is missing from `⟨K_y, K_z⟩`. The best constant is `2^{n/2}` times smaller, so the printed constant remains valid. |
+| medium | — | proof gap | [`proposition4`](Convolution.lean#L248) | formalized | The proof computes `‖K‖₂² = 1 / (π^{n/2} det(Σ)^{1/2})`, but the value is `1 / (2^n π^{n/2} det(Σ)^{1/2})`. The same factor `2^n` is missing from `⟨K_y, K_z⟩`. The best constant is `2^{n/2}` times smaller, so the printed constant remains valid. |
 
 *Severity*: **high** means the printed statement is false or needs an unstated assumption;
 **medium** means the statement is right but its proof is wrong, incomplete or missing;
@@ -59,14 +59,14 @@ _No changes recorded yet._
 | Prefix | File | Lines | Statements | Defs | Types | `sorry`s | Max statement DAG (statement) | Max proof DAG (proof) | Max proof dependency footprint | Theorems with `sorry` |
 |:---|:---|---:|---:|---:|---:|---:|:---|:---|:---|:---|
 |  | [Basic.lean](Basic.lean) | 113 | 0 | 21 | 0 | 0 | 114 (<code>IsKernelFunction._proof_1</code>) | 134 (<code>IsKernelFunction._proof_1</code>) | — | — |
-|  | [Convolution.lean](Convolution.lean) | 410 | 8 | 0 | 0 | 0 | 1,080 (<code>proposition4</code>) | 25,269 (<code>proposition4</code>) | [<code>gaussian_quadratic_integral</code>](Convolution.lean#L169) | — |
+|  | [Convolution.lean](Convolution.lean) | 448 | 12 | 1 | 0 | 0 | 1,080 (<code>proposition4</code>) | 25,269 (<code>proposition4</code>) | [<code>gaussian_quadratic_integral</code>](Convolution.lean#L207) | — |
 |  | [HilbertMeasure.lean](HilbertMeasure.lean) | 437 | 24 | 0 | 0 | 0 | 271 (<code>P2208_00300.rankAt.eq_1</code>) | 7,131 (<code>rank_interval_sum</code>) | [<code>example4</code>](HilbertMeasure.lean#L230) | — |
 |  | [PointMeasures.lean](PointMeasures.lean) | 349 | 10 | 0 | 0 | 0 | 222 (<code>atom_matrix</code>) | 5,159 (<code>atom_matrix</code>) | [<code>assignment_lower</code>](PointMeasures.lean#L193) | — |
 |  | [Simplicial.lean](Simplicial.lean) | 267 | 7 | 0 | 0 | 0 | 1,029 (<code>shortComplex_finrank._proof_1_1</code>) | 7,467 (<code>euler_characteristic</code>) | [<code>lemma2</code>](Simplicial.lean#L108) | — |
 |  | [Sliced.lean](Sliced.lean) | 731 | 31 | 0 | 0 | 0 | 409 (<code>jordan_dirac_sub</code>) | 11,711 (<code>theorem3_printed_counterexample</code>) | [<code>real_abs_cnd</code>](Sliced.lean#L352) | — |
 |  | [Stability.lean](Stability.lean) | 470 | 20 | 0 | 0 | 0 | 877 (<code>diff_grid_natural</code>) | 6,380 (<code>filtration_interpolation</code>) | [<code>finite_kernel_displacement</code>](Stability.lean#L201) | — |
 |  | [P2306_03801.lean](../P2306_03801.lean) | 7 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **2,784** | **100** | **21** | **0** | **0** | **1,080** (<code>proposition4</code>) | **25,269** (<code>proposition4</code>) | | |
+| **Total / maximum** | | **2,822** | **104** | **22** | **0** | **0** | **1,080** (<code>proposition4</code>) | **25,269** (<code>proposition4</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.

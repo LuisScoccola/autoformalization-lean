@@ -210,6 +210,17 @@ structure ProjectiveResolution (M : PM n k) (L : ℕ) where
   exactDifferential : ∀ i, ExactAt (differential (i + 1)) (differential i)
   terminal : ∀ i, L < i → IsZero (term i)
 
+def ProjectiveResolution.pad {M : PM n k} {L L' : ℕ} (P : ProjectiveResolution M L)
+    (h : L ≤ L') : ProjectiveResolution M L' where
+  term := P.term
+  augmentation := P.augmentation
+  differential := P.differential
+  projective := P.projective
+  surjective := P.surjective
+  exactAugmentation := P.exactAugmentation
+  exactDifferential := P.exactDifferential
+  terminal i hi := P.terminal i (h.trans_lt hi)
+
 private theorem epi_of_pointwise_surjective {A B : PM n k} {f : A ⟶ B} (h : IsSurj f) :
     Epi f := (NatTrans.epi_iff_epi_app f).2 fun r => (ModuleCat.epi_iff_surjective _).2 (h r)
 
@@ -533,6 +544,14 @@ theorem proposition1_2 {M N : PM n k} {L : ℕ} (P : ProjectiveResolution M L)
     obtain ⟨eR⟩ := alternating_tail_iso P Q R S ε hR hRt hSt
     obtain ⟨eS⟩ := alternating_tail_iso Q P S R ε hS hSt hRt
     exact interleaved_of_iso eR eS (ih R S hRS)
+
+theorem proposition1_2_independent_bounds {M N : PM n k} {L K : ℕ}
+    (P : ProjectiveResolution M L) (Q : ProjectiveResolution N K)
+    {ε : ℝ≥0} (h : Interleaved M N ε) :
+    Interleaved
+      (alternatingSum (P.pad (le_max_left L K)) (Q.pad (le_max_right L K)) ε)
+      (alternatingSum (Q.pad (le_max_right L K)) (P.pad (le_max_left L K)) ε) ε :=
+  proposition1_2 (P.pad (le_max_left L K)) (Q.pad (le_max_right L K)) h
 
 private theorem zero_shift_interleaves (M : PM n k) {a b : Grade n} (ha : 0 ≤ a) (hab : a ≤ b) :
     Nonempty (AsymInterleaving (shift 0 M) (shift a M) 0 b) := by

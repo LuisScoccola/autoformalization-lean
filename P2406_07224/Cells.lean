@@ -68,7 +68,7 @@ private theorem mem_cell_iff_comparisons {f g : Filt n S} :
     choose e he using hi
     exact ⟨funext e, fun σ i => he i σ⟩
 
-private theorem mem_cell_iff_code {f g : Filt n S} : g ∈ cell f ↔ code g = code f := by
+theorem mem_cell_iff_code {f g : Filt n S} : g ∈ cell f ↔ code g = code f := by
   constructor
   · rintro ⟨_, he⟩
     funext σ i

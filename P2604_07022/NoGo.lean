@@ -128,14 +128,11 @@ private theorem cancelSmall {G : Type*} [AddCommMonoid G] {dG : G → G → ℝ�
   rw [hz, add_zero] at hle'
   exact (not_lt_of_ge (hle.trans hle')) h
 
-/-- Theorem A.20, p. 24. An additive uniformly continuous map from a commutative monoid with an
-intrinsic `p`-subadditive extended pseudometric, `p > 1`, to a commutative monoid with a
-cancellation function identifies points at finite distance. -/
-theorem theoremA_20 {A G : Type*} [AddCommMonoid A] [AddCommMonoid G] {dA : A → A → ℝ≥0∞}
+theorem theoremA_20_additive {A G : Type*} [AddCommMonoid A] [AddCommMonoid G] {dA : A → A → ℝ≥0∞}
     {dG : G → G → ℝ≥0∞} (hA : IsExtPseudometric dA) (hint : Intrinsic dA Set.univ) {p : ℝ≥0∞}
     (hp : 1 < p) (hsub : PSubadditive dA p) (hG : IsExtPseudometric dG) (neg : G → G)
-    (hneg : ∀ c, dG (c + neg c) 0 = 0) (hadd : AddUnifCont dG) (f : A →+ G)
-    (hf : UnifContOn dA dG f Set.univ) {a b : A} (hab : dA a b < ⊤) :
+    (hneg : ∀ c, dG (c + neg c) 0 = 0) (hadd : AddUnifCont dG) (f : A → G)
+    (hfadd : ∀ x y, f (x + y) = f x + f y) (hf : UnifContOn dA dG f Set.univ) {a b : A} (hab : dA a b < ⊤) :
     dG (f a) (f b) = 0 := by
   obtain ⟨L, γ, hL, _, hc, h0, h1, hlen⟩ := existsFinitePath hint (Set.mem_univ a) (Set.mem_univ b) hab
   rcases hL.eq_or_lt with hL | hL
@@ -149,7 +146,7 @@ theorem theoremA_20 {A G : Type*} [AddCommMonoid A] [AddCommMonoid G] {dA : A �
   suffices ∃ c, dA (a + c) (b + c) < δ by
     obtain ⟨c, hc⟩ := this
     refine ⟨f c, ?_⟩
-    simpa only [map_add] using hδf _ (Set.mem_univ _) _ (Set.mem_univ _)
+    simpa only [hfadd] using hδf _ (Set.mem_univ _) _ (Set.mem_univ _)
       (hc.trans_le (min_le_left _ _))
   suffices ∃ (m : ℕ) (t : Fin (m + 1) → ℝ), t 0 = 0 ∧ t (Fin.last m) = L ∧
       dA (∑ i : Fin m, γ (t i.castSucc)) (∑ i : Fin m, γ (t i.succ)) < δ by
@@ -204,6 +201,17 @@ theorem theoremA_20 {A G : Type*} [AddCommMonoid A] [AddCommMonoid G] {dA : A �
       exact (ENNReal.div_lt_top (ENNReal.rpow_lt_top_of_nonneg hP.le
         ((min_le_right δ₀ (1 : ℝ≥0∞)).trans_lt ENNReal.one_lt_top).ne).ne hC'.ne').ne
     _ = δ ^ p.toReal := by rw [mul_comm, ENNReal.div_mul_cancel hC'.ne' hC]
+
+/-- Theorem A.20, p. 24. An additive uniformly continuous map from a commutative monoid with an
+intrinsic `p`-subadditive extended pseudometric, `p > 1`, to a commutative monoid with a
+cancellation function identifies points at finite distance. -/
+theorem theoremA_20 {A G : Type*} [AddCommMonoid A] [AddCommMonoid G] {dA : A → A → ℝ≥0∞}
+    {dG : G → G → ℝ≥0∞} (hA : IsExtPseudometric dA) (hint : Intrinsic dA Set.univ) {p : ℝ≥0∞}
+    (hp : 1 < p) (hsub : PSubadditive dA p) (hG : IsExtPseudometric dG) (neg : G → G)
+    (hneg : ∀ c, dG (c + neg c) 0 = 0) (hadd : AddUnifCont dG) (f : A →+ G)
+    (hf : UnifContOn dA dG f Set.univ) {a b : A} (hab : dA a b < ⊤) :
+    dG (f a) (f b) = 0 :=
+  theoremA_20_additive hA hint hp hsub hG neg hneg hadd f f.map_add hf hab
 
 private theorem interleaved_refl {n : ℕ} {k : Type} [Field k] (M : PM n k) (ε : ℝ≥0) :
     Interleaved M M ε := by
@@ -598,11 +606,7 @@ theorem lemmaA_21 {n : ℕ} {k : Type} [Field k] (A : Set (PM n k))
     exact le_trans (iInf_le_of_le (ε : ℝ) (iInf_le_of_le γ (iInf_le_of_le hε.le
       (iInf_le_of_le hmem (iInf_le_of_le hc (iInf_le_of_le h0 (iInf_le _ h1))))))) hlen
 
-/-- Corollary A.22, p. 25. No-go stability: an additive invariant on `A` that is uniformly
-continuous for the interleaving distance, with values in a monoid with a triangle inequality and
-a cancellation function, is constant on modules at finite interleaving distance. Results used:
-Theorem A.20, Lemma A.21. -/
-theorem corollaryA_22 {n : ℕ} {k : Type} [Field k] (A : Set (PM n k))
+theorem corollaryA_22_replete {n : ℕ} {k : Type} [Field k] (A : Set (PM n k))
     (hiso : ∀ {M N : PM n k}, (M ≅ N) → M ∈ A → N ∈ A)
     (hshift : ∀ M ∈ A, ∀ ε : ℝ, shift (fun _ => ε) M ∈ A)
     (hzero : ∀ Z : PM n k, IsZero Z → Z ∈ A)
@@ -611,7 +615,6 @@ theorem corollaryA_22 {n : ℕ} {k : Type} [Field k] (A : Set (PM n k))
       pullback f g ∈ A)
     {G : Type*} [AddCommMonoid G] (dG : G → G → ℝ≥0∞) (hsymm : ∀ g h, dG g h = dG h g)
     (hself : ∀ g, dG g g = 0) (hadd : AddUnifCont dG) (α : PM n k → G)
-    (hα0 : ∀ Z : PM n k, IsZero Z → α Z = 0)
     (hαadd : ∀ M ∈ A, ∀ N ∈ A, α (M ⊞ N) = α M + α N)
     (hα : UnifContOn interleavingDist dG α A)
     (htri : ∀ x y z, dG x z ≤ dG x y + dG y z) (neg : G → G)
@@ -635,5 +638,31 @@ theorem corollaryA_22 {n : ℕ} {k : Type} [Field k] (A : Set (PM n k))
   refine ⟨α P, ?_⟩
   simpa only [hαadd M hM P hP, hαadd N hN P hP] using
     hδf _ (hsum M hM P hP) _ (hsum N hN P hP) h
+
+/-- Corollary A.22, p. 25. No-go stability: an additive invariant on `A` that is uniformly
+continuous for the interleaving distance, with values in a monoid with a triangle inequality and
+a cancellation function, is constant on modules at finite interleaving distance. Results used:
+Theorem A.20, Lemma A.21.
+
+**Gap (imprecise).** Read the closure conditions in the replete sense: a path in
+Lemma A.21 uses objects isomorphic to the chosen shifts, biproducts, and pullbacks. -/
+theorem corollaryA_22 {n : ℕ} {k : Type} [Field k] (A : Set (PM n k))
+    (hiso : ∀ {M N : PM n k}, (M ≅ N) → M ∈ A → N ∈ A)
+    (hshift : ∀ M ∈ A, ∀ ε : ℝ, shift (fun _ => ε) M ∈ A)
+    (hzero : ∀ Z : PM n k, IsZero Z → Z ∈ A)
+    (hsum : ∀ M ∈ A, ∀ N ∈ A, (M ⊞ N) ∈ A)
+    (hpull : ∀ {X Y Z : PM n k} (f : X ⟶ Z) (g : Y ⟶ Z), X ∈ A → Y ∈ A → Z ∈ A →
+      pullback f g ∈ A)
+    {G : Type*} [AddCommMonoid G] (dG : G → G → ℝ≥0∞) (hsymm : ∀ g h, dG g h = dG h g)
+    (hself : ∀ g, dG g g = 0) (hadd : AddUnifCont dG) (α : PM n k → G)
+    (hα0 : ∀ Z : PM n k, IsZero Z → α Z = 0)
+    (hαadd : ∀ M ∈ A, ∀ N ∈ A, α (M ⊞ N) = α M + α N)
+    (hα : UnifContOn interleavingDist dG α A)
+    (htri : ∀ x y z, dG x z ≤ dG x y + dG y z) (neg : G → G)
+    (hneg : ∀ c, dG (c + neg c) 0 = 0) {M N : PM n k} (hM : M ∈ A) (hN : N ∈ A)
+    (hMN : interleavingDist M N < ⊤) :
+    dG (α M) (α N) = 0 :=
+  corollaryA_22_replete A hiso hshift hzero hsum hpull dG hsymm hself hadd α hαadd hα htri neg hneg
+    hM hN hMN
 
 end P2604_07022

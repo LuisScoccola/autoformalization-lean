@@ -1181,6 +1181,47 @@ theorem gromovHausdorff_universal {Z : Type v} [PseudoEMetricSpace Z] (f : EPMet
     _ = edist (f P') (f Q') := by rw [h1, h2, zero_add, add_zero]
     _ ≤ ε := h12
 
+/-- Theorem 6.2.21, quantitative branch.
+
+**Gap (typo).** The modulus `δ = cε` gives Lipschitz constant `2/c`, not `2c`. -/
+theorem gromovHausdorff_universal_lipschitz {Z : Type v} [PseudoEMetricSpace Z]
+    (f : EPMet.{u} → Z)
+    (hmetric : ∀ (X : Type u) (d₁ d₂ : X → X → ℝ≥0∞)
+      (h₁ : IsEPMetric d₁) (h₂ : IsEPMetric d₂),
+      edist (f (epMetOfDist d₁ h₁)) (f (epMetOfDist d₂ h₂)) ≤
+        ⨆ x, ⨆ y, (d₁ x y - d₂ x y) ⊔ (d₂ x y - d₁ x y))
+    (hacyclic : ∀ (P Q : EPMet.{u}) (a : P ⟶ Q), acyclicEPMet.{u} a → edist (f P) (f Q) = 0)
+    (P Q : EPMet.{u}) : edist (f P) (f Q) ≤ 2 * gromovHausdorff P Q := by
+  refine (le_sInf ?_).trans sInf_distortion_le_two_mul_gromovHausdorff
+  rintro _ ⟨R, hR, rfl⟩
+  let d₁ : R → R → ℝ≥0∞ := fun p q => edist p.1.1 q.1.1
+  let d₂ : R → R → ℝ≥0∞ := fun p q => edist p.1.2 q.1.2
+  have h₁ : IsEPMetric d₁ :=
+    ⟨fun p => edist_self p.1.1, fun p q => edist_comm p.1.1 q.1.1,
+     fun p q s => edist_triangle p.1.1 q.1.1 s.1.1⟩
+  have h₂ : IsEPMetric d₂ :=
+    ⟨fun p => edist_self p.1.2, fun p q => edist_comm p.1.2 q.1.2,
+     fun p q s => edist_triangle p.1.2 q.1.2 s.1.2⟩
+  let P' := epMetOfDist d₁ h₁
+  let Q' := epMetOfDist d₂ h₂
+  let a : P' ⟶ P := ⟨fun p => p.1.1, fun _ _ => le_rfl⟩
+  let b : Q' ⟶ Q := ⟨fun p => p.1.2, fun _ _ => le_rfl⟩
+  have ha : acyclicEPMet a := ⟨fun x => let ⟨y, hy⟩ := hR.1 x; ⟨⟨(x, y), hy⟩, rfl⟩, fun _ _ => rfl⟩
+  have hb : acyclicEPMet b := ⟨fun y => let ⟨x, hx⟩ := hR.2 y; ⟨⟨(x, y), hx⟩, rfl⟩, fun _ _ => rfl⟩
+  have h1 : edist (f P) (f P') = 0 := (edist_comm _ _).trans (hacyclic P' P a ha)
+  have h2 : edist (f Q') (f Q) = 0 := hacyclic Q' Q b hb
+  calc
+    edist (f P) (f Q) ≤ edist (f P) (f P') + (edist (f P') (f Q') + edist (f Q') (f Q)) :=
+      (edist_triangle _ _ _).trans (add_le_add le_rfl (edist_triangle _ _ _))
+    _ = edist (f P') (f Q') := by rw [h1, h2, zero_add, add_zero]
+    _ ≤ ⨆ x, ⨆ y, (d₁ x y - d₂ x y) ⊔ (d₂ x y - d₁ x y) := hmetric R d₁ d₂ h₁ h₂
+    _ ≤ distortion R := by
+      refine iSup_le fun x => iSup_le fun y => sup_le ?_ ?_
+      · exact tsub_le_iff_left.mpr (by
+          simpa [d₁, d₂, add_comm] using edist_le_edist_add_distortion x.2 y.2)
+      · exact tsub_le_iff_left.mpr (by
+          simpa [d₁, d₂, add_comm] using edist_le_edist_add_distortion' x.2 y.2)
+
 /-- Definition 6.2.22: a pseudo isometry is a map `f : P → Q` that is an isometry onto the
 associated metric spaces: distance preserving and with dense... here, distance preserving and
 surjective up to distance zero. -/
