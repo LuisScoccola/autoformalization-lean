@@ -423,19 +423,39 @@ theorem lemma4_9 {n : Type} [Fintype n] (ε : ℝ≥0∞) (Φ : ι → B → Mat
   exact (close_left_mul ((hΦ i).2 y hij.1)).mp h
 
 /-- Lemma 4.10. Witnesses `Ω` of `Φ` and `Λ` of `Ψ` satisfy
-`d_Z(Ω, Λ) ≤ ε + δ + √2 d_T(Φ, Ψ)`.
+`d_Z(Ω, Λ) ≤ ε + δ + 2 d_T(Φ, Ψ)`.
 
-**Gap (error).** The bound is false. Exact witnesses `Φ_iᵗ Φ_j` of frames on a one-point base,
+**Gap (error).** The printed coefficient `√2` is false. The corrected bound uses `2`.
+Exact witnesses `Φ_iᵗ Φ_j` of frames on a one-point base,
 with `Φ = id` and `Ψ` given by rotations with cosine `4/5`, have `d_T ≤ 1` and `d_Z > √2`
 (`lemma4_10_counterexample`). The printed proof bounds `‖Φ_iᵗ Φ_j - Ψ_iᵗ Ψ_j‖` by
 `√2 ‖Φ_i - Ψ_i‖` alone, which ignores the change in `Φ_j`. -/
 theorem lemma4_10 {n : Type} [Fintype n] (ε δ : ℝ≥0∞) (Φ Ψ : ι → B → Matrix n (Fin d) ℝ)
     (hΦ : IsLT U d Φ) (hΨ : IsLT U d Ψ) (Ω Λ : ι → ι → B → Matrix (Fin d) (Fin d) ℝ)
     (hΩ : IsWitness U ε Φ Ω) (hΛ : IsWitness U δ Ψ Λ) :
-    dZ U Ω Λ ≤ ε + δ + s2 * dT U Φ Ψ := by
-  sorry
+    dZ U Ω Λ ≤ ε + δ + 2 * dT U Φ Ψ := by
+  refine iSup_le fun i => iSup_le fun j => iSup_le fun y => iSup_le fun (hy : y ∈ U i ∩ U j) => ?_
+  have h₁ := close_le ((hΩ i j).2 y hy).2
+  have h₂ := dt_point Φ Ψ j y hy.2
+  have h₃ := close_le (close_symm ((hΛ i j).2 y hy).2)
+  have h₄ : ENNReal.ofReal (frob (Ψ i y * Λ i j y - Φ i y * Λ i j y)) ≤ dT U Φ Ψ := by
+    rw [← Matrix.sub_mul, frob_mul_orth _ ((hΛ i j).2 y hy).1, frob_sub_comm]
+    exact dt_point Φ Ψ i y hy.1
+  have hnorm : frob (Φ i y * Ω i j y - Φ i y * Λ i j y) = frob (Ω i j y - Λ i j y) := by
+    rw [← Matrix.mul_sub, (lemmaA_5 (Φ i y) ((hΦ i).2 y hy.1) (Ω i j y - Λ i j y) 0).1]
+  rw [← hnorm]
+  calc
+    _ ≤ ENNReal.ofReal (frob (Φ i y * Ω i j y - Φ j y)) +
+          ENNReal.ofReal (frob (Φ j y - Φ i y * Λ i j y)) := fd_triangle _ _ _
+    _ ≤ ε + (ENNReal.ofReal (frob (Φ j y - Ψ j y)) +
+          ENNReal.ofReal (frob (Ψ j y - Φ i y * Λ i j y))) :=
+          add_le_add h₁ (fd_triangle _ _ _)
+    _ ≤ ε + (dT U Φ Ψ + (δ + dT U Φ Ψ)) :=
+          add_le_add_right (add_le_add h₂ ((fd_triangle _ (Ψ i y * Λ i j y) _).trans
+            (add_le_add h₃ h₄))) ε
+    _ = ε + δ + 2 * dT U Φ Ψ := by rw [two_mul]; ac_rfl
 
-private theorem lemma4_10_counterexample :
+theorem lemma4_10_counterexample :
     ∃ (Φ Ψ : Bool → Unit → Matrix (Fin 2) (Fin 2) ℝ)
       (W V : Bool → Bool → Unit → Matrix (Fin 2) (Fin 2) ℝ),
       IsLT (fun _ => univ) 2 Φ ∧ IsLT (fun _ => univ) 2 Ψ ∧
