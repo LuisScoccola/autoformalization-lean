@@ -1,8 +1,8 @@
 # Counterexample to Theorem 6.4.6
 
-This concerns `ghInterleaving_eq_filteredDist`. The claimed equality fails even for the
-canonical locally persistent structure on dissimilarity-valued diagrams, with `v = (1, 1)`.
-The statement remains admitted; it has not been replaced by a weaker bound.
+The claimed equality fails even for the canonical locally persistent structure on dissimilarity-valued diagrams, with `v = (1, 1)`.
+Lean records the example as `ghInterleaving_filteredDist_counterexample` and the valid direction as `ghInterleaving_le_filteredDist`.
+The corrected equality `ghInterleaving_birthPreserving_eq_filteredDist` restricts covers to lifts with the same birth grade as their images and remains unproved.
 
 Let `X = {a, b}` have `d(a, b) = 1`, with filtration values `f(a) = 0` and `f(b) = 10`.
 Let `Y = {y}` have filtration value `f(y) = 0`. Sublevel sets use strict inequalities.

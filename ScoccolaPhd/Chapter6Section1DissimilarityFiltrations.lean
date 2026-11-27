@@ -1298,23 +1298,216 @@ def FFMet.sublevel (X : FFMet) : ℝ ⥤ Diss.{0} where
   map_id := by intros; rfl
   map_comp := by intros; rfl
 
-/-- Theorem 6.4.6: for `v = (1, 1)`, the Gromov–Hausdorff-interleaving distance of the
-sublevel filtrations is `D(X, Y)`.
+def dissSublevels {A : Type} (f : A → ℝ) (d : A → A → ℝ≥0∞) : ℝ ⥤ Diss where
+  obj r := ⟨{x // f x < r}, fun a b => d a.1 b.1⟩
+  map h := ⟨fun a => ⟨a.1, a.2.trans_le (leOfHom h)⟩, fun _ _ => le_rfl⟩
+  map_id _ := rfl
+  map_comp _ _ := rfl
 
-**Gap (error, Theorem 6.4.6).** In the `≥` direction, Scoccola's proof (p. 142) claims
-that if `y'' ∈ T(r')` (`r' < r - ε`) maps to the same point `y ∈ Y` as `φ(x') ∈ T(r + ε)`, then
-`y''` maps to `φ(x')` under `T(r') → T(r + ε)`. This fails when `T` is an arbitrary `Diss`-valued
-persistence module with distinct points at distance `0` (counterexample: `X = {x₁, x}` with
-`d(x₁, x) = 1`, `f_X(x₁) = 0`, `f_X(x) = 10`, and `Y = {y}` with `f_Y(y) = 0`, which gives
-`D(X, Y) = 10` while `X.sublevel` and `Y.sublevel` are `1`-interleaved via an acyclic cover `Y'`
-splitting `y` into two distance-`0` points at `r = 9`). The full construction is in
-[`6-4-6-filtered-distance-counterexample.md`](6-4-6-filtered-distance-counterexample.md).
-The false equality is retained with `sorry`, rather than replaced by a weaker statement. -/
-theorem ghInterleaving_eq_filteredDist (LR : LQPCat (ℝ≥0 × ℝ≥0) (ℝ ⥤ Diss.{0}))
-    (L : LPCat (ℝ ⥤ Diss.{0})) (hL : IsChangeOfEnrichment (pairFamily (1, 1)) LR L)
+private def dissSublevelsMap {A B : Type} {f : A → ℝ} {g : B → ℝ}
+    {d : A → A → ℝ≥0∞} {e : B → B → ℝ≥0∞} (p : A → B)
+    (hf : g ∘ p = f) (hd : ∀ a b, e (p a) (p b) = d a b) :
+    dissSublevels f d ⟶ dissSublevels g e where
+  app r := ⟨fun a => ⟨p a.1, by simpa only [← Function.comp_apply (f := g), hf] using a.2⟩,
+    fun a b => (hd a.1 b.1).le⟩
+  naturality _ _ _ := rfl
+
+private theorem dissSublevelsMap_acyclic {A B : Type} {f : A → ℝ} {g : B → ℝ}
+    {d : A → A → ℝ≥0∞} {e : B → B → ℝ≥0∞} (p : A → B)
+    (hf : g ∘ p = f) (hd : ∀ a b, e (p a) (p b) = d a b) (hp : Function.Surjective p) :
+    acyclicPersistentDiss (dissSublevelsMap p hf hd) := by
+  intro r
+  refine ⟨?_, fun a b => hd a.1 b.1⟩
+  rintro ⟨b, hb⟩
+  obtain ⟨a, rfl⟩ := hp b
+  exact ⟨⟨a, by simpa only [← Function.comp_apply (f := g), hf] using hb⟩, rfl⟩
+
+private def dissSublevelsShift {A : Type} {f g : A → ℝ} {d e : A → A → ℝ≥0∞}
+    (a b : ℝ≥0) (hf : ∀ x, g x ≤ f x + a) (hd : ∀ x y, e x y ≤ d x y + b) :
+    PersistentHom (dissSublevels f d) (dissSublevels g e) a b :=
+  ⟨fun _ => ⟨fun x => ⟨x.1, (hf x.1).trans_lt (add_lt_add_of_lt_of_le x.2 le_rfl)⟩, fun x y => hd x.1 y.1⟩,
+    fun _ _ _ => rfl⟩
+
+private theorem dissSublevels_interleaved (L : LPCat (ℝ ⥤ Diss.{0}))
+    (hL : IsChangeOfEnrichment (pairFamily (1, 1)) (persistentLQPCat Diss.{0}) L)
+    {A : Type} {f g : A → ℝ} {d e : A → A → ℝ≥0∞} (δ : ℝ≥0)
+    (hfg : ∀ x, g x ≤ f x + δ) (hgf : ∀ x, f x ≤ g x + δ)
+    (hde : ∀ x y, e x y ≤ d x y + δ) (hed : ∀ x y, d x y ≤ e x y + δ) :
+    @IsInterleaved _ _ L (dissSublevels f d) (dissSublevels g e) δ := by
+  letI := L
+  obtain ⟨E, hz, hc, hs⟩ := hL
+  let q := (pairFamily (1, 1)).toFun δ
+  have h₁ : q.1 = δ := by simp [q, pairFamily]
+  have h₂ : q.2 = δ := by simp [q, pairFamily]
+  let F : (persistentLQPCat Diss.{0}).hom (dissSublevels f d) (dissSublevels g e) q :=
+    dissSublevelsShift q.1 q.2 (h₁ ▸ hfg) (h₂ ▸ hde)
+  let G : (persistentLQPCat Diss.{0}).hom (dissSublevels g e) (dissSublevels f d) q :=
+    dissSublevelsShift q.1 q.2 (h₁ ▸ hgf) (h₂ ▸ hed)
+  refine ⟨⟨cast (E _ _ δ).symm F, cast (E _ _ δ).symm G, ?_, ?_⟩⟩
+  all_goals
+    apply (Equiv.cast (E _ _ (δ + δ))).injective
+    simp only [Equiv.cast_apply, idHom]
+    rw [hc, hs, hz]
+    simp only [cast_cast, cast_eq]
+    rfl
+
+private theorem coverInterleaving_le (L : LPCat (ℝ ⥤ Diss.{0}))
+    {X Y X' Y' : ℝ ⥤ Diss.{0}} (p : X' ⟶ X) (q : Y' ⟶ Y)
+    (hp : acyclicPersistentDiss p) (hq : acyclicPersistentDiss q) {δ : ℝ≥0}
+    (h : @IsInterleaved _ _ L X' Y' δ) :
+    @quotientInterleavingDist _ _ L acyclicPersistentDiss X Y ≤ δ := by
+  letI := L
+  have hR := weaklyEquivalent_equivalence acyclicPersistentDiss
+  unfold quotientInterleavingDist quotientInterleavingDistOf
+  rw [quotientDist_isInvariant _ _ hR X X' Y Y'
+    (hR.symm (Relation.EqvGen.rel _ _ ⟨p, hp⟩)) (hR.symm (Relation.EqvGen.rel _ _ ⟨q, hq⟩))]
+  exact (quotientDist_le _ _ _ _).trans (iInf₂_le_of_le δ h le_rfl)
+
+/-- The valid direction of Theorem 6.4.6.
+
+**Gap (error, Theorem 6.4.6).** The reverse inequality fails. An acyclic cover can add
+later births in a distance-zero fiber (`ghInterleaving_filteredDist_counterexample`). -/
+theorem ghInterleaving_le_filteredDist (L : LPCat (ℝ ⥤ Diss.{0}))
+    (hL : IsChangeOfEnrichment (pairFamily (1, 1)) (persistentLQPCat Diss.{0}) L)
     (X Y : FFMet) :
-    @quotientInterleavingDist _ _ L acyclicPersistentDiss X.sublevel Y.sublevel =
-      FFMet.dist X Y := by
+    @quotientInterleavingDist _ _ L acyclicPersistentDiss X.sublevel Y.sublevel ≤ FFMet.dist X Y := by
+  unfold FFMet.dist
+  refine le_iInf₂ fun R hR => ?_
+  by_cases ht : FFMet.filteredDistortion R = ⊤
+  · rw [ht]; exact le_top
+  let δ := (FFMet.filteredDistortion R).toNNReal
+  have hδ : (δ : ℝ≥0∞) = FFMet.filteredDistortion R := ENNReal.coe_toNNReal ht
+  rw [← hδ]
+  let A := {p // p ∈ R}
+  let f : A → ℝ := fun p => X.f p.1.1
+  let g : A → ℝ := fun p => Y.f p.1.2
+  let d : A → A → ℝ≥0∞ := fun p q => edist p.1.1 q.1.1
+  let e : A → A → ℝ≥0∞ := fun p q => edist p.1.2 q.1.2
+  have hfg (p : A) : |f p - g p| ≤ (δ : ℝ) := by
+    apply (ENNReal.ofReal_le_iff_le_toReal (ENNReal.coe_ne_top : (δ : ℝ≥0∞) ≠ ⊤)).mp
+    rw [hδ]
+    calc
+      _ ≤ ⨆ p ∈ R, ENNReal.ofReal |X.f p.1 - Y.f p.2| := le_iSup₂ p.1 p.2
+      _ ≤ _ := le_max_right _ _
+  let D := fun p q : X.carrier × Y.carrier =>
+    (edist p.1 q.1 - edist p.2 q.2) ⊔ (edist p.2 q.2 - edist p.1 q.1)
+  have hde (p q : A) : (d p q - e p q) ⊔ (e p q - d p q) ≤ (δ : ℝ≥0∞) := by
+    rw [hδ]
+    calc
+      D p.1 q.1 ≤ ⨆ q ∈ R, D p.1 q := le_iSup₂ (f := fun q _ => D p.1 q) q.1 q.2
+      _ ≤ ⨆ (p ∈ R) (q ∈ R), D p q := le_iSup_of_le p.1 (le_iSup_of_le p.2 le_rfl)
+      _ ≤ _ := le_max_left _ _
+  refine coverInterleaving_le L (dissSublevelsMap (fun p : A => p.1.1) rfl (fun _ _ => rfl))
+    (dissSublevelsMap (fun p : A => p.1.2) rfl (fun _ _ => rfl)) ?_ ?_ ?_
+  · apply dissSublevelsMap_acyclic
+    intro x
+    obtain ⟨y, hy⟩ := hR.1 x
+    exact ⟨⟨(x, y), hy⟩, rfl⟩
+  · apply dissSublevelsMap_acyclic
+    intro y
+    obtain ⟨x, hx⟩ := hR.2 y
+    exact ⟨⟨(x, y), hx⟩, rfl⟩
+  · apply dissSublevels_interleaved L hL δ
+    · intro p
+      change g p ≤ f p + (δ : ℝ)
+      linarith [(abs_le.mp (hfg p)).1]
+    · intro p
+      change f p ≤ g p + (δ : ℝ)
+      linarith [(abs_le.mp (hfg p)).2]
+    · intro p q; exact tsub_le_iff_left.mp (le_sup_right.trans (hde p q))
+    · intro p q; exact tsub_le_iff_left.mp (le_sup_left.trans (hde p q))
+
+private noncomputable abbrev filteredCounterX : FFMet where
+  carrier := Bool
+  fin := inferInstance
+  metric := MetricSpace.induced (fun b : Bool => if b then (1 : ℝ) else 0) (by
+    intro a b h
+    cases a <;> cases b <;> first | rfl | norm_num at h) inferInstance
+  f b := if b then 10 else 0
+
+private noncomputable abbrev filteredCounterY : FFMet where
+  carrier := Unit
+  fin := inferInstance
+  metric := MetricSpace.induced (fun _ : Unit => (0 : ℝ)) (fun _ _ _ => Subsingleton.elim _ _) inferInstance
+  f _ := 0
+
+private theorem filteredCounterY_edist (a b : filteredCounterY.carrier) :
+    @edist filteredCounterY.carrier (@PseudoMetricSpace.toEDist _
+      filteredCounterY.metric.toPseudoMetricSpace) a b = 0 := by
+  rw [@edist_dist _ filteredCounterY.metric.toPseudoMetricSpace a b]
+  change ENNReal.ofReal (dist (0 : ℝ) 0) = 0
+  simp
+
+private def filteredCounterV : ℝ ⥤ Diss.{0} :=
+  dissSublevels (fun b : Bool => if b then 9 else 0) (fun _ _ => 0)
+
+private noncomputable def filteredCounterCover : filteredCounterV ⟶ filteredCounterY.sublevel where
+  app r := ⟨fun b => ⟨(), by
+    change 0 < r
+    obtain ⟨b, hb⟩ := b
+    change (if b then (9 : ℝ) else 0) < r at hb
+    cases b <;> norm_num at hb <;> linarith⟩, by
+      intro a b
+      exact (filteredCounterY_edist () ()).le⟩
+  naturality _ _ _ := by apply Subtype.ext; funext b; apply Subtype.ext; rfl
+
+theorem ghInterleaving_filteredDist_counterexample (L : LPCat (ℝ ⥤ Diss.{0}))
+    (hL : IsChangeOfEnrichment (pairFamily (1, 1)) (persistentLQPCat Diss.{0}) L) :
+    ∃ X Y : FFMet, @quotientInterleavingDist _ _ L acyclicPersistentDiss X.sublevel Y.sublevel ≤ 1 ∧
+      FFMet.dist X Y = 10 := by
+  let X := filteredCounterX
+  let Y := filteredCounterY
+  letI : MetricSpace X.carrier := X.metric
+  letI : MetricSpace Y.carrier := Y.metric
+  have hdd (a b : X.carrier) : edist a b ≤ 1 := by
+    rw [edist_dist]
+    change ENNReal.ofReal (dist (if a then (1 : ℝ) else 0) (if b then (1 : ℝ) else 0)) ≤ 1
+    cases a <;> cases b <;> norm_num [Real.dist_eq]
+  have hi : @IsInterleaved _ _ L X.sublevel filteredCounterV 1 := by
+    change @IsInterleaved _ _ L (dissSublevels X.f edist) filteredCounterV 1
+    apply dissSublevels_interleaved L hL
+    · intro b; cases b <;> norm_num [X, filteredCounterX]
+    · intro b; cases b <;> norm_num [X, filteredCounterX]
+    · intro a b; exact zero_le
+    · intro a b; simpa using hdd a b
+  have hq : acyclicPersistentDiss filteredCounterCover := by
+    intro r
+    refine ⟨?_, ?_⟩
+    · rintro ⟨⟨⟩, hr⟩
+      exact ⟨⟨false, hr⟩, rfl⟩
+    · intro a b
+      exact filteredCounterY_edist () ()
+  refine ⟨X, Y, coverInterleaving_le L (𝟙 _) filteredCounterCover
+    (fun r => MorphismProperty.id_mem acyclicDiss _) hq hi, ?_⟩
+  unfold FFMet.dist
+  apply le_antisymm
+  · refine iInf₂_le_of_le Set.univ ⟨fun x => ⟨(), trivial⟩, fun y => ⟨false, trivial⟩⟩ ?_
+    apply max_le
+    · refine iSup₂_le fun p _ => iSup₂_le fun q _ => sup_le ?_ ?_
+      · change edist p.1 q.1 - edist p.2 q.2 ≤ (10 : ℝ≥0∞)
+        exact tsub_le_self.trans ((hdd p.1 q.1).trans (by norm_num))
+      · change edist p.2 q.2 - edist p.1 q.1 ≤ (10 : ℝ≥0∞)
+        exact tsub_le_self.trans ((filteredCounterY_edist p.2 q.2).le.trans zero_le)
+    · refine iSup₂_le fun p _ => ?_
+      obtain ⟨a, b⟩ := p
+      change ENNReal.ofReal |(if a then (10 : ℝ) else 0) - 0| ≤ 10
+      cases a <;> norm_num
+  · refine le_iInf₂ fun R hR => ?_
+    obtain ⟨y, hy⟩ := hR.1 true
+    have h : ENNReal.ofReal |X.f true - Y.f y| = 10 := by
+      change ENNReal.ofReal |(10 : ℝ) - 0| = 10
+      norm_num
+    rw [← h]
+    calc
+      _ ≤ ⨆ p ∈ R, ENNReal.ofReal |X.f p.1 - Y.f p.2| := le_iSup₂ (true, y) hy
+      _ ≤ _ := le_max_right _ _
+
+theorem ghInterleaving_birthPreserving_eq_filteredDist (L : LPCat (ℝ ⥤ Diss.{0}))
+    (hL : IsChangeOfEnrichment (pairFamily (1, 1)) (persistentLQPCat Diss.{0}) L) (X Y : FFMet) :
+    (⨅ (δ : ℝ≥0) (_ : ∃ (A B : Type) (p : A → X.carrier) (q : B → Y.carrier),
+      Function.Surjective p ∧ Function.Surjective q ∧ @IsInterleaved _ _ L
+        (dissSublevels (X.f ∘ p) (fun a b => edist (p a) (p b)))
+        (dissSublevels (Y.f ∘ q) (fun a b => edist (q a) (q b))) δ), (δ : ℝ≥0∞)) = FFMet.dist X Y := by
   sorry
 
 /-! #### 6.4.3 Stability of the parametrized Vietoris–Rips filtration -/

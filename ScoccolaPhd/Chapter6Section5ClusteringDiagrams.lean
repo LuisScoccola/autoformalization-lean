@@ -455,17 +455,27 @@ def WDiss.IsBoundedBy (Y : WDiss.{u}) (B : ℝ≥0) : Prop := ∀ y r, Y.M y r �
 /-- The full subcategory `wDiss_B` of weighted dissimilarity spaces bounded by `B`. -/
 def WDissBounded (B : ℝ≥0) : Type (u + 1) := {Y : WDiss.{u} // Y.IsBoundedBy B}
 
-/-- The local density estimate `(M_X * K_s)(x) = ∫₀^∞ M_X (x, s K⁻¹ (t)) dt`
-(Lemma 6.5.8).
+/-- The local density estimate on weighted dissimilarity spaces, integrated up to `K(0)`.
 
-**Gap (missing hypothesis, extension of Lemma 6.5.8 in Section 6.5.2).** Extending this
-untruncated formula to all weighted spaces requires `M x 0 = 0`, which `WDiss` does not
-assume. Every constant positive ball-mass function is allowed and gives infinite density
-at every bandwidth, whereas zero mass gives zero density. These facts are proved below.
-The definition is retained; truncating the integral or restricting the weighted spaces
-would change the objects in the admitted continuity statement. -/
+**Gap (error, weighted extension of Lemma 6.5.8).** The thesis applies the untruncated
+integral for metric probability spaces to weighted spaces without requiring `M x 0 = 0`.
+Positive constant mass gives infinite untruncated density by `WDiss.density_constantMass_pos`.
+The corrected definition truncates the integral at `K(0)`. -/
 noncomputable def WDiss.density (X : WDiss.{u}) (K : Kernel) (s : ℝ) (x : X.carrier) : ℝ≥0∞ :=
+  ∫⁻ t in Set.Ioc (0 : ℝ) (K.toFun 0 : ℝ), (X.M x (s.toNNReal * K.inv t.toNNReal) : ℝ≥0∞)
+
+noncomputable def WDiss.densityUntruncated (X : WDiss.{u}) (K : Kernel) (s : ℝ)
+    (x : X.carrier) : ℝ≥0∞ :=
   ∫⁻ t in Set.Ioi (0 : ℝ), (X.M x (s.toNNReal * K.inv t.toNNReal) : ℝ≥0∞)
+
+theorem WDiss.density_le_of_bounded (X : WDiss.{u}) (K : Kernel) (s : ℝ)
+    (x : X.carrier) {B : ℝ≥0} (hB : X.IsBoundedBy B) :
+    X.density K s x ≤ (B : ℝ≥0∞) * (K.toFun 0 : ℝ≥0∞) := by
+  unfold WDiss.density
+  calc
+    _ ≤ ∫⁻ _ in Set.Ioc (0 : ℝ) (K.toFun 0 : ℝ), (B : ℝ≥0∞) :=
+      lintegral_mono fun t => ENNReal.coe_le_coe.mpr (hB x _)
+    _ = _ := by rw [setLIntegral_const, Real.volume_Ioc, sub_zero, ENNReal.ofReal_coe_nnreal]
 
 /-- A one-point weighted dissimilarity space with constant ball mass, used to expose
 the missing zero-radius condition in the extension of Lemma 6.5.8 to weighted spaces. -/
@@ -475,22 +485,27 @@ def WDiss.constantMass (c : ℝ≥0) : WDiss.{u} where
   M _ _ := c
   mono _ _ _ _ := le_rfl
 
-/-- Constant positive mass makes the current density formula infinite, independently
+/-- Constant positive mass makes the untruncated density formula infinite, independently
 of bandwidth and kernel. This diagnoses the extension used in Theorem 6.5.22. -/
 theorem WDiss.density_constantMass_pos (c : ℝ≥0) (hc : 0 < c) (K : Kernel) (s : ℝ)
-    (x : (WDiss.constantMass.{u} c).carrier) : (WDiss.constantMass c).density K s x = ⊤ := by
-  simp [WDiss.density, WDiss.constantMass, lintegral_const, Real.volume_Ioi, hc.ne']
+    (x : (WDiss.constantMass.{u} c).carrier) : (WDiss.constantMass c).densityUntruncated K s x = ⊤ := by
+  simp [WDiss.densityUntruncated, WDiss.constantMass, lintegral_const, Real.volume_Ioi, hc.ne']
 
 /-- Zero constant mass gives zero density; together with `density_constantMass_pos`,
 this diagnoses the untruncated integral in the extension used by Theorem 6.5.22. -/
 theorem WDiss.density_constantMass_zero (K : Kernel) (s : ℝ)
-    (x : (WDiss.constantMass.{u} 0).carrier) : (WDiss.constantMass 0).density K s x = 0 := by
-  simp [WDiss.density, WDiss.constantMass]
+    (x : (WDiss.constantMass.{u} 0).carrier) : (WDiss.constantMass 0).densityUntruncated K s x = 0 := by
+  simp [WDiss.densityUntruncated, WDiss.constantMass]
+
+private def WDiss.kdfObjWith (X : WDiss.{u}) (D : ℝ → X.carrier → ℝ≥0∞) (s k : ℝ) : Diss.{u} :=
+  ⟨{x : X.carrier // k ≤ 0 ∨ (0 < s ∧ ENNReal.ofReal k ≤ D s x)}, fun a b => X.d a.1 b.1⟩
 
 /-- The object `X[s,k]` of the kernel density filtration, as a dissimilarity space. -/
 noncomputable def WDiss.kdfObj (X : WDiss.{u}) (K : Kernel) (s k : ℝ) : Diss.{u} :=
-  ⟨{x : X.carrier // k ≤ 0 ∨ (0 < s ∧ ENNReal.ofReal k ≤ X.density K s x)},
-    fun a b => X.d a.1 b.1⟩
+  X.kdfObjWith (X.density K) s k
+
+noncomputable def WDiss.kdfObjUntruncated (X : WDiss.{u}) (K : Kernel) (s k : ℝ) : Diss.{u} :=
+  X.kdfObjWith (X.densityUntruncated K) s k
 
 /-- The constant-mass examples satisfy the boundedness hypothesis of Theorem 6.5.22. -/
 theorem WDiss.constantMass_bounded {c B : ℝ≥0} (hc : c ≤ B) :
@@ -498,7 +513,7 @@ theorem WDiss.constantMass_bounded {c B : ℝ≥0} (hc : c ≤ B) :
 
 /-- Zero mass has no positive-density vertices, used to diagnose Theorem 6.5.22. -/
 theorem WDiss.kdf_constantMass_zero_empty (K : Kernel) (s k : ℝ) (hk : 0 < k) :
-    IsEmpty ((WDiss.constantMass.{u} 0).kdfObj K s k).carrier := by
+    IsEmpty ((WDiss.constantMass.{u} 0).kdfObjUntruncated K s k).carrier := by
   constructor
   rintro ⟨x, hx⟩
   rcases hx with hx | ⟨_, hx⟩
@@ -507,9 +522,9 @@ theorem WDiss.kdf_constantMass_zero_empty (K : Kernel) (s k : ℝ) (hk : 0 < k) 
     exact (not_le_of_gt (ENNReal.ofReal_pos.mpr hk)) hx
 
 /-- Every positive constant mass has a vertex at every density threshold and positive
-bandwidth under the current integral; used to diagnose Theorem 6.5.22. -/
+bandwidth under the untruncated integral; used to diagnose Theorem 6.5.22. -/
 theorem WDiss.kdf_constantMass_pos_nonempty (c : ℝ≥0) (hc : 0 < c) (K : Kernel)
-    (s k : ℝ) (hs : 0 < s) : Nonempty ((WDiss.constantMass.{u} c).kdfObj K s k).carrier := by
+    (s k : ℝ) (hs : 0 < s) : Nonempty ((WDiss.constantMass.{u} c).kdfObjUntruncated K s k).carrier := by
   let x : (WDiss.constantMass.{u} c).carrier := (ULift.up PUnit.unit : ULift.{u, 0} PUnit.{1})
   refine ⟨⟨x, Or.inr ⟨hs, ?_⟩⟩⟩
   rw [WDiss.density_constantMass_pos.{u} c hc K s x]
@@ -524,9 +539,18 @@ theorem WDiss.density_mono (X : WDiss.{u}) (K : Kernel) {s₁ s₂ : ℝ} (hs : 
   apply X.mono x
   gcongr
 
-/-- The kernel density filtration as a functor `ℝ × ℝᵒᵖ ⥤ Diss`. -/
-noncomputable def kdfFunctor (K : Kernel) (X : WDiss.{u}) : ℝ × ℝᵒᵖ ⥤ Diss.{u} where
-  obj sk := X.kdfObj K sk.1 sk.2.unop
+private theorem WDiss.densityUntruncated_mono (X : WDiss.{u}) (K : Kernel) {s₁ s₂ : ℝ}
+    (hs : s₁ ≤ s₂) (x : X.carrier) : X.densityUntruncated K s₁ x ≤ X.densityUntruncated K s₂ x := by
+  dsimp [WDiss.densityUntruncated]
+  apply lintegral_mono
+  intro t
+  apply ENNReal.coe_le_coe.2
+  apply X.mono x
+  gcongr
+
+private def kdfFunctorWith (X : WDiss.{u}) (D : ℝ → X.carrier → ℝ≥0∞)
+    (hD : ∀ {s₁ s₂}, s₁ ≤ s₂ → ∀ x, D s₁ x ≤ D s₂ x) : ℝ × ℝᵒᵖ ⥤ Diss.{u} where
+  obj sk := X.kdfObjWith D sk.1 sk.2.unop
   map {sk₁ sk₂} f :=
     ⟨fun p => ⟨p.1, by
       obtain ⟨hs, hk⟩ := f
@@ -535,13 +559,13 @@ noncomputable def kdfFunctor (K : Kernel) (X : WDiss.{u}) : ℝ × ℝᵒᵖ ⥤
       by_cases h : sk₂.2.unop ≤ 0
       · exact Or.inl h
       · have hk1_pos : 0 < sk₁.2.unop := lt_of_lt_of_le (not_le.mp h) hk_le
-        have hp2 : 0 < sk₁.1 ∧ ENNReal.ofReal sk₁.2.unop ≤ X.density K sk₁.1 p.1 := by
+        have hp2 : 0 < sk₁.1 ∧ ENNReal.ofReal sk₁.2.unop ≤ D sk₁.1 p.1 := by
           cases p.2 with
           | inl hle => exact False.elim ((not_le.mpr hk1_pos) hle)
           | inr hpos => exact hpos
         refine Or.inr ⟨hp2.1.trans_le hs_le, ?_⟩
         exact (ENNReal.ofReal_le_ofReal hk_le).trans
-          (hp2.2.trans (WDiss.density_mono X K hs_le p.1))⟩,
+          (hp2.2.trans (hD hs_le p.1))⟩,
      fun a b => le_rfl⟩
   map_id := by
     intro sk
@@ -556,6 +580,13 @@ noncomputable def kdfFunctor (K : Kernel) (X : WDiss.{u}) : ℝ × ℝᵒᵖ ⥤
     apply Subtype.ext
     rfl
 
+/-- The kernel density filtration as a functor `ℝ × ℝᵒᵖ ⥤ Diss`. -/
+noncomputable def kdfFunctor (K : Kernel) (X : WDiss.{u}) : ℝ × ℝᵒᵖ ⥤ Diss.{u} :=
+  kdfFunctorWith X (X.density K) (WDiss.density_mono X K)
+
+noncomputable def kdfFunctorUntruncated (K : Kernel) (X : WDiss.{u}) : ℝ × ℝᵒᵖ ⥤ Diss.{u} :=
+  kdfFunctorWith X (X.densityUntruncated K) (WDiss.densityUntruncated_mono X K)
+
 /-- Lemma 6.5.21: the kernel density filtration is a functor `wDiss_B → Diss^{ℝ × ℝᵒᵖ}`
 sending acyclic morphisms to (levelwise) acyclic morphisms. -/
 theorem exists_kdf_functor (K : Kernel) (B : ℝ≥0) :
@@ -567,22 +598,200 @@ theorem exists_kdf_functor (K : Kernel) (B : ℝ≥0) :
 def levelwiseProp' {J : Type} [Category J] (W : MorphismProperty Diss.{u}) :
     MorphismProperty (J ⥤ Diss.{u}) := fun _ _ α => ∀ j, W (α.app j)
 
-/-- Theorem 6.5.22: the kernel density filtration is uniformly continuous for the quotient
-interleaving distance on `wDiss_B` and the Gromov–Hausdorff-interleaving distance on
-`Diss^{ℝ × ℝᵒᵖ}_v` (with locally persistent structure `LD`); for the uniform kernel it is
-1-Lipschitz.
+/-- Lemma 6.5.20 with density truncated at `K(0)`.
 
-**Note.** Besides the zero-radius issue recorded on `WDiss.density`, the current outline
-leaves both locally persistent structures arbitrary and specifies only the objects of the
-filtration functor. The source uses the canonical structures and the actual filtration
-functor; those choices are needed before its proof can be translated. -/
-theorem kdf_uniformContinuous (K : Kernel) (B : ℝ≥0) [LPCat WDiss.{u}]
-    [LPCat (ℝ × ℝᵒᵖ ⥤ Diss.{u})]
-    (F : WDissBounded.{u} B → (ℝ × ℝᵒᵖ ⥤ Diss.{u}))
-    (hF : ∀ X s k, ((F X).obj (s, Opposite.op k)) = (X.1.kdfObj K s k)) :
+**Gap (error, Lemma 6.5.20).** For the untruncated formula, an approximate morphism
+from positive mass to zero mass cannot bound infinite density by any finite error
+(`wDiss_density_stability_counterexample`). -/
+theorem wDiss_density_stability (K : Kernel) {X Y : WDiss.{u}} {ε B r₀ : ℝ≥0}
+    (f : WDissHom X Y ε ε) (hY : Y.IsBoundedBy B) (hr₀ : 0 < r₀) (hrK : r₀ < K.toFun 0)
+    (s : ℝ≥0) (x : X.carrier) :
+    X.density K s x ≤ Y.density K (s + ε / K.inv r₀ : ℝ≥0) (f.1 x) +
+      ((B * K.toFun 0 * (K.toFun 0 / r₀ - 1) + K.toFun 0 * ε : ℝ≥0) : ℝ≥0∞) := by
+  sorry
+
+theorem wDiss_density_stability_counterexample (K : Kernel) (s s' : ℝ) (e : ℝ≥0) :
+    ∃ (X Y : WDiss.{u}) (f : WDissHom X Y 1 1) (x : X.carrier),
+      Y.IsBoundedBy 0 ∧ Y.densityUntruncated K s' (f.1 x) + e < X.densityUntruncated K s x := by
+  let X := WDiss.constantMass.{u} 1
+  let Y := WDiss.constantMass.{u} 0
+  let f : WDissHom X Y 1 1 := ⟨id, fun _ _ => zero_le, fun _ _ => by change (1 : ℝ≥0) ≤ 0 + 1; simp⟩
+  let x : X.carrier := ULift.up PUnit.unit
+  refine ⟨X, Y, f, x, WDiss.constantMass_bounded le_rfl, ?_⟩
+  rw [WDiss.density_constantMass_pos 1 zero_lt_one, WDiss.density_constantMass_zero, zero_add]
+  exact ENNReal.coe_lt_top
+
+def kdfTargetShift (δ : ℝ≥0) : ℝ × ℝᵒᵖ → ℝ × ℝᵒᵖ :=
+  fun sk => (sk.1 + δ, Opposite.op (sk.2.unop - δ))
+
+private def kdfShiftFunctor (δ : ℝ≥0) : ℝ × ℝᵒᵖ ⥤ ℝ × ℝᵒᵖ where
+  obj := kdfTargetShift δ
+  map f := ⟨homOfLE (add_le_add (leOfHom f.1) le_rfl),
+    (homOfLE (sub_le_sub_right (leOfHom f.2.unop) _)).op⟩
+  map_id _ := Prod.ext (Subsingleton.elim _ _) (Quiver.Hom.unop_inj (Subsingleton.elim _ _))
+  map_comp _ _ := Prod.ext (Subsingleton.elim _ _) (Quiver.Hom.unop_inj (Subsingleton.elim _ _))
+
+private def kdfShiftMap (δ : ℝ≥0) (sk : ℝ × ℝᵒᵖ) : sk ⟶ kdfTargetShift δ sk :=
+  ⟨homOfLE (by change sk.1 ≤ sk.1 + (δ : ℝ); simp),
+    (homOfLE (by change sk.2.unop - (δ : ℝ) ≤ sk.2.unop; simp)).op⟩
+
+private def kdfDiagramPow (δ : ℝ≥0) (X : ℝ × ℝᵒᵖ ⥤ Diss.{u}) : ℝ × ℝᵒᵖ ⥤ Diss.{u} :=
+  (kdfShiftFunctor δ ⋙ X) ⋙ Diss.powFunctor δ
+
+def KDFInterleaved (X Y : ℝ × ℝᵒᵖ ⥤ Diss.{u}) (δ : ℝ≥0) : Prop :=
+  ∃ (f : X ⟶ kdfDiagramPow δ Y) (g : Y ⟶ kdfDiagramPow δ X),
+    (∀ sk x, (g.app (kdfTargetShift δ sk)).1 ((f.app sk).1 x) =
+      (X.map (kdfShiftMap δ sk ≫ kdfShiftMap δ _)).1 x) ∧
+    (∀ sk y, (f.app (kdfTargetShift δ sk)).1 ((g.app sk).1 y) =
+      (Y.map (kdfShiftMap δ sk ≫ kdfShiftMap δ _)).1 y)
+
+private theorem kdfTargetDist_top_of_support
+    [L : LPCat (ℝ × ℝᵒᵖ ⥤ Diss.{u})]
+    (hpoint : ∀ {X Y} (δ : ℝ≥0), L.hom X Y δ → ∀ sk,
+      (X.obj sk).carrier → (Y.obj (kdfTargetShift δ sk)).carrier)
+    (X Y : ℝ × ℝᵒᵖ ⥤ Diss.{u})
+    (hX : ∀ k : ℝ, Nonempty (X.obj (1, Opposite.op k)).carrier)
+    (hY : ∀ s k : ℝ, 0 < k → IsEmpty (Y.obj (s, Opposite.op k)).carrier) :
+    quotientInterleavingDist (levelwiseProp' acyclicDiss) X Y = ⊤ := by
+  classical
+  let support (Z : ℝ × ℝᵒᵖ ⥤ Diss.{u}) : Prop :=
+    ∀ k : ℝ, ∃ s : ℝ, ∃ k' : ℝ, k ≤ k' ∧ Nonempty (Z.obj (s, Opposite.op k')).carrier
+  let d (A B : ℝ × ℝᵒᵖ ⥤ Diss.{u}) : ℝ≥0∞ := if (support A ↔ support B) then 0 else ⊤
+  have hm : IsEPMetric d := by
+    refine ⟨fun A => by simp [d], fun A B => by simp [d, iff_comm], fun A B C => ?_⟩
+    by_cases h₁ : support A ↔ support B
+    · by_cases h₂ : support B ↔ support C
+      · simp [d, h₁, h₂, h₁.trans h₂]
+      · simp [d, h₁, h₂]
+    · simp [d, h₁]
+  have hr {A B} (h : WeaklyEquivalent (levelwiseProp' acyclicDiss) A B) : support A ↔ support B := by
+    induction h with
+    | rel A B h =>
+      obtain ⟨f, hf⟩ := h
+      constructor <;> intro hs k <;> obtain ⟨s, k', hkk', ⟨x⟩⟩ := hs k
+      · exact ⟨s, k', hkk', ⟨(f.app _).1 x⟩⟩
+      · obtain ⟨y, _⟩ := (hf (s, Opposite.op k')).1 x
+        exact ⟨s, k', hkk', ⟨y⟩⟩
+    | refl => rfl
+    | symm _ _ _ ih => exact ih.symm
+    | trans _ _ _ _ _ ih₁ ih₂ => exact ih₁.trans ih₂
+  have hi {A B} (δ : ℝ≥0) (f : L.hom A B δ) : support A → support B := by
+    intro hs k
+    obtain ⟨s, k', hkk', ⟨x⟩⟩ := hs (k + δ)
+    exact ⟨s + δ, k' - δ, le_sub_iff_add_le.mpr hkk', ⟨hpoint δ f _ x⟩⟩
+  have hle (A B) : d A B ≤ interleavingDist A B := by
+    refine le_iInf₂ fun δ ⟨j⟩ => ?_
+    simp [d, Iff.intro (hi δ j.f) (hi δ j.g)]
+  have hv : IsInvariant d (WeaklyEquivalent (levelwiseProp' acyclicDiss)) := by
+    intro A A' B B' hA hB
+    simp only [d, hr hA, hr hB]
+  have hx : support X := fun k => ⟨1, k, le_rfl, hX k⟩
+  have hy : ¬ support Y := by
+    intro h
+    obtain ⟨s, k, hk, ⟨x⟩⟩ := h 1
+    exact (hY s k (zero_lt_one.trans_le hk)).false x
+  have hxy : d X Y = ⊤ := by simp [d, hx, hy]
+  rw [eq_top_iff, ← hxy]
+  exact le_quotientDist _ _ _ hm hle hv X Y
+
+private theorem wDiss_constantMass_quotientDist_le (L : LPCat WDiss.{u})
+    (hL : IsChangeOfEnrichment (pairFamily (1, 1)) wDissLQPCat L) (c : ℝ≥0) :
+    @quotientInterleavingDist _ _ L acyclicWDiss (WDiss.constantMass c) (WDiss.constantMass 0) ≤ c := by
+  letI := L
+  obtain ⟨E, hz, hc, hs⟩ := hL
+  let X := WDiss.constantMass.{u} c
+  let Y := WDiss.constantMass.{u} 0
+  let q := (pairFamily (1, 1)).toFun c
+  let F : wDissLQPCat.hom X Y q := ⟨id, by
+    constructor
+    · exact fun _ _ => zero_le
+    · intro _ _
+      change c ≤ 0 + (c * 1)
+      simp⟩
+  let G : wDissLQPCat.hom Y X q := ⟨id, fun _ _ => zero_le, fun _ _ => zero_le⟩
+  refine (quotientDist_le _ _ _ _).trans (iInf₂_le_of_le c ?_ le_rfl)
+  refine ⟨⟨cast (E _ _ c).symm F, cast (E _ _ c).symm G, ?_, ?_⟩⟩
+  all_goals
+    apply (Equiv.cast (E _ _ (c + c))).injective
+    simp only [Equiv.cast_apply, idHom]
+    rw [hc, hs, hz]
+    simp only [cast_cast, cast_eq]
+    rfl
+
+theorem kdf_uniformContinuous_counterexample (K : Kernel) (L : LPCat WDiss.{u})
+    (hL : IsChangeOfEnrichment (pairFamily (1, 1)) wDissLQPCat L)
+    (LD : LPCat (ℝ × ℝᵒᵖ ⥤ Diss.{u}))
+    (hpoint : ∀ {X Y} (δ : ℝ≥0), LD.hom X Y δ → ∀ sk,
+      (X.obj sk).carrier → (Y.obj (kdfTargetShift δ sk)).carrier)
+    (δ : ℝ≥0∞) (hδ : 0 < δ) : ∃ X Y : WDissBounded.{u} 1,
+      @quotientInterleavingDist _ _ L acyclicWDiss X.1 Y.1 < δ ∧
+      @quotientInterleavingDist _ _ LD (levelwiseProp' acyclicDiss)
+        (kdfFunctorUntruncated K X.1) (kdfFunctorUntruncated K Y.1) = ⊤ := by
+  letI := LD
+  have hp : 0 < min δ (1 : ℝ≥0∞) := lt_min hδ zero_lt_one
+  obtain ⟨e, he, he'⟩ := exists_between hp
+  have het : e ≠ ⊤ := ne_top_of_lt (he'.trans_le (min_le_right _ _))
+  let c := e.toNNReal
+  have hc : (c : ℝ≥0∞) = e := ENNReal.coe_toNNReal het
+  have hc' : 0 < c := by
+    apply ENNReal.coe_lt_coe.mp
+    rw [hc]
+    exact he
+  have hc1 : c ≤ 1 := by
+    apply ENNReal.coe_le_coe.mp
+    rw [hc]
+    exact he'.le.trans (min_le_right _ _)
+  refine ⟨⟨WDiss.constantMass c, WDiss.constantMass_bounded hc1⟩,
+    ⟨WDiss.constantMass 0, WDiss.constantMass_bounded zero_le_one⟩, ?_, ?_⟩
+  · exact (wDiss_constantMass_quotientDist_le L hL c).trans_lt (by rw [hc]; exact he'.trans_le (min_le_left _ _))
+  · exact kdfTargetDist_top_of_support hpoint _ _
+      (fun k => WDiss.kdf_constantMass_pos_nonempty c hc' K 1 k zero_lt_one)
+      (fun s k hk => WDiss.kdf_constantMass_zero_empty K s k hk)
+
+private def kdfConstantLPCat : LPCat (ℝ × ℝᵒᵖ ⥤ Diss.{u}) where
+  hom X Y _ := X ⟶ Y
+  homZero := Equiv.refl _
+  comp g f := f ≫ g
+  S _ f := f
+  id_comp f := Category.comp_id f
+  comp_id f := Category.id_comp f
+  assoc f g h := Category.assoc f g h
+  S_refl _ := rfl
+  S_trans _ _ _ := rfl
+  comp_S _ _ _ _ := rfl
+  homZero_comp _ _ := rfl
+
+theorem kdf_uniformContinuous_printed_false (K : Kernel) :
+    ∃ (L : LPCat WDiss.{u}) (LD : LPCat (ℝ × ℝᵒᵖ ⥤ Diss.{u})),
+      ¬ (∀ ε : ℝ≥0∞, 0 < ε → ∃ δ : ℝ≥0∞, 0 < δ ∧ ∀ X Y : WDissBounded.{u} 1,
+        @quotientInterleavingDist _ _ L acyclicWDiss X.1 Y.1 < δ →
+          @quotientInterleavingDist _ _ LD (levelwiseProp' acyclicDiss)
+            (kdfFunctorUntruncated K X.1) (kdfFunctorUntruncated K Y.1) ≤ ε) := by
+  obtain ⟨L, hL⟩ := exists_changeOfEnrichment (pairFamily (1, 1)) wDissLQPCat.{u}
+  refine ⟨L, kdfConstantLPCat, fun h => ?_⟩
+  obtain ⟨δ, hδ, hd⟩ := h 1 zero_lt_one
+  have hpoint {X Y} (a : ℝ≥0) (f : kdfConstantLPCat.{u}.hom X Y a) (sk : ℝ × ℝᵒᵖ)
+      (x : (X.obj sk).carrier) : (Y.obj (kdfTargetShift a sk)).carrier :=
+    (Y.map (kdfShiftMap a sk)).1 ((f.app sk).1 x)
+  obtain ⟨X, Y, hXY, hout⟩ := kdf_uniformContinuous_counterexample K L hL kdfConstantLPCat hpoint δ hδ
+  have hle := hd X Y hXY
+  rw [hout] at hle
+  exact (not_le_of_gt (show (1 : ℝ≥0∞) < ⊤ by simp)) hle
+
+/-- Theorem 6.5.22: stability of the kernel density filtration for weighted spaces.
+
+**Gap (error, Theorem 6.5.22).** Untruncated density sends arbitrarily close one-point
+weighted spaces to filtrations at infinite quotient distance (`kdf_uniformContinuous_counterexample`).
+Use the truncated filtration, canonical weighted morphisms, and target interleavings
+that shift bandwidth up, density down, and allow the same spatial error. -/
+theorem kdf_uniformContinuous (K : Kernel) (B : ℝ≥0) [L : LPCat WDiss.{u}]
+    [LD : LPCat (ℝ × ℝᵒᵖ ⥤ Diss.{u})]
+    (hL : IsChangeOfEnrichment (pairFamily (1, 1)) wDissLQPCat L)
+    (hLD : ∀ X Y δ, IsInterleaved X Y δ ↔ KDFInterleaved X Y δ) :
     ∀ ε : ℝ≥0∞, 0 < ε → ∃ δ : ℝ≥0∞, 0 < δ ∧ ∀ X Y : WDissBounded.{u} B,
       quotientInterleavingDist acyclicWDiss X.1 Y.1 < δ →
-        quotientInterleavingDist (levelwiseProp' (J := ℝ × ℝᵒᵖ) acyclicDiss) (F X) (F Y) ≤ ε := by
+        quotientInterleavingDist (levelwiseProp' (J := ℝ × ℝᵒᵖ) acyclicDiss)
+          (kdfFunctor K X.1) (kdfFunctor K Y.1) ≤ ε := by
   sorry
 
 /-- Theorem 6.5.23: for compact metric probability spaces,
