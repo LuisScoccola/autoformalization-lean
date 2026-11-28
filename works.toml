@@ -461,9 +461,9 @@ scope = '''The formalization covers Sections 2–3 and Appendices A, C, D and E.
 namespace = "P2406_07224"
 
 [[P2406_07224.main]]
-label = "Theorem 1.1 (semilinearity and cellwise factorization)"
+label = "Theorem 1.1 (semilinearity and intrinsic Clarke Jacobian pullback)"
 name = "P2406_07224.theorem1_1"
-partial = "does not state the explicit Clarke subdifferential or the optimization convergence claim"
+partial = "proves the intrinsic Clarke Jacobian pullback, but not stochastic subgradient convergence"
 
 [[P2406_07224.main]]
 label = "Theorem 1.2 (Hilbert decomposition and landscape determined on grids)"

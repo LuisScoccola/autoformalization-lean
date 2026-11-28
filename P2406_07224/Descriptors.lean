@@ -1,4 +1,7 @@
 import P2406_07224.Cells
+import Mathlib.Analysis.Calculus.FDeriv.Comp
+import Mathlib.Analysis.Calculus.FDeriv.Congr
+import Mathlib.Analysis.Convex.Hull
 
 /-!
 # 2406.07224, Section 3.2, Theorem 1.1 and Appendix C.2: descriptors semilinearly determined on
@@ -186,16 +189,123 @@ theorem proposition3_20 {D : ℕ} (α : Filt n S → Fin D → ℝ) {f : Filt n 
   rw [← he g hg]
   exact (congrArg α (compose_itsInclTo_eq (gridSize f) (ord f) rfl (fun _ _ => rfl) hg)).symm
 
-/-- Theorem 1.1, first part. A descriptor semilinearly determined on grids is semilinear, and on
-each cell it factors through a linear bijection onto an open set (the explicit Clarke
-subdifferential). Results used: Theorem 3.19, Proposition 3.20.
+open Filter Topology
 
-The convergence part (Proposition B.2) is not stated.
+variable {V W U : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V]
+  [NormedAddCommGroup W] [NormedSpace ℝ W] [NormedAddCommGroup U] [NormedSpace ℝ U]
+
+def limitingJacobians (u : V → W) (s : Set V) (x : V) : Set (V →L[ℝ] W) :=
+  {A | ∃ (z : ℕ → V) (B : ℕ → V →L[ℝ] W),
+    Tendsto z atTop (𝓝 x) ∧ Tendsto B atTop (𝓝 A) ∧
+    ∀ j, z j ∈ s ∧ HasFDerivWithinAt u (B j) s (z j)}
+
+def clarkeJacobian (u : V → W) (s : Set V) (x : V) : Set (V →L[ℝ] W) :=
+  convexHull ℝ (limitingJacobians u s x)
+
+private theorem clarkeJacobian_pullback (L : V →L[ℝ] U) {s : Set V} {t : Set U}
+    {u : V → W} {v : U → W} (H : Set.EqOn u (v ∘ L) s) (hL : Set.BijOn L s t)
+    (x : V) (Linv : U →L[ℝ] V) (hi : Function.LeftInverse Linv L) :
+    (fun A : U →L[ℝ] W => A.comp L) '' clarkeJacobian v t (L x) ⊆ clarkeJacobian u s x := by
+  let P : (U →L[ℝ] W) →L[ℝ] (V →L[ℝ] W) :=
+    (ContinuousLinearMap.compL ℝ V U W).flip L
+  change P '' clarkeJacobian v t (L x) ⊆ clarkeJacobian u s x
+  unfold clarkeJacobian
+  rw [show P '' convexHull ℝ (limitingJacobians v t (L x)) = _ from
+    P.toLinearMap.image_convexHull _]
+  apply convexHull_mono
+  rintro _ ⟨A, ⟨z, B, hz, hB, hder⟩, rfl⟩
+  refine ⟨Linv ∘ z, P ∘ B, ?_, P.continuous.continuousAt.tendsto.comp hB, ?_⟩
+  · simpa only [hi x] using Linv.continuous.continuousAt.tendsto.comp hz
+  · intro j
+    obtain ⟨y, hy, hyz⟩ := hL.surjOn (hder j).1
+    have hzy : Linv (z j) = y := by rw [← hyz, hi y]
+    refine ⟨by simpa only [Function.comp_apply, hzy], ?_⟩
+    change HasFDerivWithinAt u ((B j).comp L) s (Linv (z j))
+    rw [hzy]
+    have hj := (hder j).2
+    rw [← hyz] at hj
+    exact (hj.comp y L.hasFDerivAt.hasFDerivWithinAt hL.mapsTo).congr' H hy
+
+def cellLinearMap (f : Filt n S) : GridSpace (gridSize f) →ₗ[ℝ] Filt n S where
+  toFun := compose (gridSize f) (ord f)
+  map_add' _ _ := rfl
+  map_smul' _ _ := rfl
+
+abbrev CellSpace (f : Filt n S) := LinearMap.range (cellLinearMap f)
+
+def cellChart {f : Filt n S} (C : (i : Fin n) → Fin (gridSize f i) → S.Simplex)
+    (hC : IsCarrier f C) : CellSpace f ≃L[ℝ] GridSpace (gridSize f) :=
+  (LinearEquiv.ofInjective (cellLinearMap f) (by
+    intro a b hab
+    funext i j
+    have h := congrFun (congrFun hab (C i j)) i
+    change a i (ord f (C i j) i) = b i (ord f (C i j) i) at h
+    simpa only [hC i j] using h)).symm.toContinuousLinearEquiv
+
+private theorem cellChart_apply {f : Filt n S} {C : (i : Fin n) → Fin (gridSize f i) → S.Simplex}
+    (hC : IsCarrier f C) (g : CellSpace f) : cellChart C hC g = cstar C (coords g.val) := by
+  have hh : cellLinearMap f (cellChart C hC g) = g.val :=
+    LinearEquiv.ofInjective_symm_apply _ g
+  funext i j
+  have h := congrFun (congrFun hh (C i j)) i
+  change (cellChart C hC g) i (ord f (C i j) i) = g.val (C i j) i at h
+  change (cellChart C hC g) i j = g.val (C i j) i
+  simpa only [hC i j] using h
+
+/-- **Change.** Use the intrinsic cell space, where the cell is open, to state the pullback. -/
+theorem proposition3_20_jacobian {D : ℕ} (α : Filt n S → Fin D → ℝ) {f : Filt n S} (hf : f ∈ Fil n S)
+    {C : (i : Fin n) → Fin (gridSize f i) → S.Simplex} (hC : IsCarrier f C) :
+    IsOpen ((Subtype.val : CellSpace f → Filt n S) ⁻¹' cell f) ∧ ∀ g : CellSpace f,
+      (fun A : GridSpace (gridSize f) →L[ℝ] (Fin D → ℝ) =>
+        A.comp (cellChart C hC).toContinuousLinearMap) ''
+        clarkeJacobian (push α (ord f)) (incl (gridSize f)) (cellChart C hC g) ⊆
+        clarkeJacobian (α ∘ Subtype.val) (Subtype.val ⁻¹' cell f) g := by
+  let s : Set (CellSpace f) := Subtype.val ⁻¹' cell f
+  let e := cellChart C hC
+  have hst : ∀ g : CellSpace f, g ∈ s ↔ e g ∈ incl (gridSize f) := by
+    intro g
+    constructor
+    · intro hg
+      change cellChart C hC g ∈ _
+      rw [cellChart_apply hC]
+      exact (proposition3_20 α hf hC).2.2.mapsTo hg
+    · intro hg
+      obtain ⟨hsize, hord, _⟩ := compose_grid_data _ _ (descriptor_ord_surj f) hg
+      have hh : cellLinearMap f (e g) = g.val := LinearEquiv.ofInjective_symm_apply _ g
+      change compose (gridSize f) (ord f) (e g) = g.val at hh
+      change g.val ∈ cell f
+      rw [← hh]
+      exact ⟨hsize, fun σ i => Fin.ext (hord σ i)⟩
+  have hbij : Set.BijOn e s (incl (gridSize f)) :=
+    ⟨fun g hg => (hst g).mp hg, e.injective.injOn, fun κ hκ =>
+      ⟨e.symm κ, (hst _).mpr (by simpa only [e.apply_symm_apply]), e.apply_symm_apply κ⟩⟩
+  have heq : Set.EqOn (α ∘ (Subtype.val : CellSpace f → Filt n S)) (push α (ord f) ∘ e) s := by
+    intro g hg
+    change α g.val = push α (ord f) (cellChart C hC g)
+    rw [cellChart_apply hC]
+    exact (proposition3_20 α hf hC).1 g.val hg
+  refine ⟨?_, fun g => clarkeJacobian_pullback e.toContinuousLinearMap heq hbij g
+    e.symm.toContinuousLinearMap e.symm_apply_apply⟩
+  change IsOpen s
+  rw [show s = e ⁻¹' incl (gridSize f) from Set.ext hst]
+  exact (lemma3_9 (gridSize f)).1.preimage e.continuous
+
+/-- Theorem 1.1, semilinearity and intrinsic cellwise Clarke Jacobian pullback.
+
+**Change.** Proposition B.2 and the convergence conclusion are not stated. The Jacobian is
+intrinsic to the cell, which need not be open in the ambient space of all filters.
+
 **Gap (typo).** Proposition B.2 writes the loss as `L := Φ ∘ E ∘ α`, where `E ∘ α ∘ Φ` is meant. -/
 theorem theorem1_1 {D : ℕ} (α : Filt n S → Fin D → ℝ) (hα : SemilinearlyDeterminedOnGrids α) :
     IsSemilinearOn (Fil n S) α ∧
-      ∀ f ∈ Fil n S, ∀ C, IsCarrier f C →
-        ∀ g ∈ cell f, α g = push α (ord f) (cstar C (coords g)) := by
-  exact ⟨theorem3_19 α hα, fun _ hf _ hC => (proposition3_20 α hf hC).1⟩
+      (∀ f ∈ Fil n S, ∀ C, IsCarrier f C →
+        ∀ g ∈ cell f, α g = push α (ord f) (cstar C (coords g))) ∧
+      ∀ f ∈ Fil n S, ∀ C, ∀ hC : IsCarrier f C, ∀ g : CellSpace f,
+        (fun A : GridSpace (gridSize f) →L[ℝ] (Fin D → ℝ) =>
+          A.comp (cellChart C hC).toContinuousLinearMap) ''
+          clarkeJacobian (push α (ord f)) (incl (gridSize f)) (cellChart C hC g) ⊆
+          clarkeJacobian (α ∘ Subtype.val) (Subtype.val ⁻¹' cell f) g :=
+  ⟨theorem3_19 α hα, fun _ hf _ hC => (proposition3_20 α hf hC).1,
+    fun _ hf _ hC => (proposition3_20_jacobian α hf hC).2⟩
 
 end P2406_07224
