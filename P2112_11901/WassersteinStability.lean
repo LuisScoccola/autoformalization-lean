@@ -1,4 +1,5 @@
 import P2112_11901.Hilbert
+import Mathlib.Algebra.Homology.Functor
 import P2112_11901.PresentationDistance
 import P2112_11901.OneParameter
 
@@ -581,6 +582,262 @@ private theorem barcodeDisplacement {I : Type} [Fintype I] (a : I → Grade n) (
     ((barcode a).map fun t => l1 t (X.apply t)).sum = X.displacement a := by
   simp only [barcode, Multiset.map_map, GridFunction.displacement]
   rfl
+
+set_option maxHeartbeats 1000000 in
+private theorem imageFreeOne {I J : Type} [Finite I] [Finite J]
+    {a : I → Grade 1} {b : J → Grade 1} (f : free k I a ⟶ free k J b) :
+    IsProjFin (kernel (cokernel.π f)) := by
+  let q := cokernel.π f
+  obtain ⟨C, _, hC⟩ := minimalResolution_exists (cokernelPresented f)
+  have hs : IsSurj C.ε := (hC.1 0).2.1
+  have he₀ := finiteResolution_exactAugmentation C hC
+  have he₁ := finiteResolution_exactDifferential C hC 0
+  have := (hC.1 1).1 1 le_rfl
+  obtain ⟨a₀, ha₀⟩ := lemma2_4 C.ε hs b q
+  obtain ⟨b₀, hb₀⟩ := lemma2_4 q (cokernelExact f).1 (C.g 0) C.ε
+  obtain ⟨s, hs'⟩ := liftExactFree (cokernelExact f).2 (𝟙 _ - a₀ ≫ b₀) (by
+    rw [Preadditive.sub_comp, Category.id_comp, Category.assoc, hb₀, ha₀, sub_self])
+  have hvanish : C.d 1 = 0 := (finiteResolution_terminal C hC 2 (by omega)).eq_of_src _ _
+  have hinj : IsInj (C.d 0) := by
+    intro r
+    apply LinearMap.ker_eq_bot.mp
+    rw [← he₁ r, hvanish]
+    exact LinearMap.range_zero
+  let j := kernel.lift C.ε (C.d 0) (exactCompZero he₀)
+  have hj : j ≫ kernel.ι C.ε = C.d 0 := kernel.lift_ι _ _ _
+  have : IsIso j := by
+    apply (NatTrans.isIso_iff_isIso_app j).mpr
+    intro r
+    apply (ConcreteCategory.isIso_iff_bijective _).mpr
+    constructor
+    · intro x y hxy
+      apply hinj r
+      rw [← comp_eq_apply hj r x, ← comp_eq_apply hj r y, hxy]
+    · intro x
+      have hx : ((kernel.ι C.ε).app r).hom x ∈ LinearMap.ker (C.ε.app r).hom :=
+        LinearMap.mem_ker.mpr (comp_eq_apply (kernel.condition C.ε) r x)
+      rw [← he₀ r] at hx
+      obtain ⟨y, hy⟩ := hx
+      exact ⟨y, (kernelExact C.ε).1 r ((comp_eq_apply hj r y).trans hy)⟩
+  let i := kernel.ι q
+  let r := kernel.lift C.ε (i ≫ a₀) (by
+    rw [Category.assoc, ha₀, kernel.condition]) ≫ inv j
+  have hr : r ≫ C.d 0 = i ≫ a₀ := by
+    rw [← hj, Category.assoc, ← Category.assoc (inv j), IsIso.inv_hom_id, Category.id_comp,
+      kernel.lift_ι]
+  let u := kernel.lift q (C.d 0 ≫ b₀) (by
+    rw [Category.assoc, hb₀, exactCompZero he₀])
+  let v := kernel.lift q f (cokernel.condition f)
+  have hu : u ≫ i = C.d 0 ≫ b₀ := kernel.lift_ι _ _ _
+  have hv : v ≫ i = f := kernel.lift_ι _ _ _
+  apply freePairRetract r (i ≫ s) u v
+  apply (cancel_mono i).mp
+  simp only [Preadditive.add_comp, Category.assoc, hu, hv, Category.id_comp]
+  rw [← Category.assoc r, hr, Category.assoc, ← Preadditive.comp_add, hs']
+  simp
+
+private theorem labelsPresentOfExact {r c : ℕ} {M : PM n k} (p : Labels n r c)
+    (f : free k (Fin c) p.col ⟶ free k (Fin r) p.row)
+    (q : free k (Fin r) p.row ⟶ M) (w : f ≫ q = 0)
+    (he : (ShortComplex.mk f q w).Exact) [Epi q] :
+    ∃ A : Matrix (Fin r) (Fin c) k, p.Presents A M := by
+  let A : Matrix (Fin r) (Fin c) k := fun i j =>
+    (((f.app (p.col j)).hom (gen _ p.col j)).val i)
+  have hA : p.Homogeneous A := by
+    intro i j h
+    exact ((f.app (p.col j)).hom (gen _ p.col j)).property (Finsupp.mem_support_iff.mpr h)
+  have hf : p.relation A hA = f := by
+    apply free_hom_ext
+    intro j
+    apply Subtype.ext
+    ext i
+    have h := freeDesc_gen (free k (Fin r) p.row) p.col
+      (fun j => ⟨Finsupp.equivFunOnFinite.symm (fun i => A i j),
+        freeMap_mem p.row p.col _ (p.column_supported A hA) j⟩) j
+    change (((freeDesc (free k (Fin r) p.row) p.col (fun j =>
+      ⟨Finsupp.equivFunOnFinite.symm (fun i => A i j),
+        freeMap_mem p.row p.col _ (p.column_supported A hA) j⟩)).app
+          (p.col j)).hom (gen _ p.col j)).val i = _
+    rw [h]
+    exact Finsupp.equivFunOnFinite_symm_apply_apply _ _
+  refine ⟨A, hA, q, ?_, ?_⟩
+  · intro s
+    exact (ModuleCat.epi_iff_surjective _).mp ((NatTrans.epi_iff_epi_app _).mp inferInstance s)
+  · rw [hf]
+    intro s
+    exact (he.map ((evaluation (Grade n) (ModuleCat k)).obj s)).moduleCat_range_eq_ker
+
+private theorem labelsPresentHomology (D : ChainComplex (PM n k) ℕ) (i : ℕ) {r c : ℕ}
+    (p : Labels n r c) (a : free k (Fin r) p.row ≅ D.cycles i)
+    (b : free k (Fin c) p.col ⟶ D.cycles i)
+    (u : D.X (i + 1) ⟶ free k (Fin c) p.col) [Epi u]
+    (w : u ≫ b = D.toCycles (i + 1) i) :
+    ∃ A : Matrix (Fin r) (Fin c) k, p.Presents A (D.homology i) := by
+  let q := D.homologyπ i
+  have hb : b ≫ q = 0 := by
+    apply (cancel_epi u).mp
+    rw [← Category.assoc, w, D.toCycles_comp_homologyπ, comp_zero]
+  have hw : (b ≫ a.inv) ≫ (a.hom ≫ q) = 0 := by simp [hb]
+  let S := ShortComplex.mk (b ≫ a.inv) (a.hom ≫ q) hw
+  let T := ShortComplex.mk (D.toCycles (i + 1) i) q (D.toCycles_comp_homologyπ (i + 1) i)
+  have hT : T.Exact := by
+    apply T.exact_of_g_is_cokernel
+    exact D.homologyIsCokernel (i := i + 1) (j := i) (ChainComplex.prev ℕ i)
+  let z : T ⟶ S :=
+    { τ₁ := u, τ₂ := a.inv, τ₃ := 𝟙 _, comm₁₂ := by simp [S, T, ← w],
+      comm₂₃ := by simp [S, T] }
+  have : Epi z.τ₁ := ‹Epi u›
+  have : IsIso z.τ₂ := inferInstanceAs (IsIso a.inv)
+  have : Mono z.τ₃ := inferInstanceAs (Mono (𝟙 (D.homology i)))
+  have hS := (ShortComplex.exact_iff_of_epi_of_isIso_of_mono z).mp hT
+  exact labelsPresentOfExact p _ _ hw hS
+
+private def cyclesIsoFreeKernel (D : ChainComplex (PM n k) ℕ) (i : ℕ) {r c : ℕ}
+    {a : Fin r → Grade n} {b : Fin c → Grade n}
+    (e : free k (Fin r) a ≅ D.X i)
+    (f : free k (Fin c) b ≅ D.X ((ComplexShape.down ℕ).next i)) :
+    D.cycles i ≅ kernel (e.hom ≫ D.d i ((ComplexShape.down ℕ).next i) ≫ f.inv) :=
+  (IsLimit.conePointUniqueUpToIso (D.cyclesIsKernel i _ rfl) (limit.isLimit _)) ≪≫
+    kernel.mapIso _ _ e.symm f.symm (by simp)
+
+private theorem chainPresentationTwo (D : ChainComplex (PM 2 k) ℕ) (N : ℕ → ℕ)
+    (g : ∀ i, Fin (N i) → Grade 2) (e : ∀ i, free k (Fin (N i)) (g i) ≅ D.X i)
+    (G : GridFunction 2) (i : ℕ) :
+    ∃ (r c : ℕ) (A : Matrix (Fin r) (Fin c) k) (p : Labels 2 r c),
+      p.Presents A (D.homology i) ∧ p.cost (G.mapLabels p) ≤
+        G.displacement (g i) + G.displacement (g (i + 1)) := by
+  let j := (ComplexShape.down ℕ).next i
+  let f := (e i).hom ≫ D.d i j ≫ (e j).inv
+  obtain ⟨m, a, ⟨d⟩⟩ := kernel_free_two f
+  let Z := cyclesIsoFreeKernel D i (e i) (e j) ≪≫ d
+  let p : Labels 2 m (N (i + 1)) := ⟨a, g (i + 1)⟩
+  obtain ⟨A, hA⟩ := labelsPresentHomology D i p Z.symm
+    ((e (i + 1)).hom ≫ D.toCycles (i + 1) i) (e (i + 1)).inv (by simp)
+  exact ⟨_, _, A, p, hA, add_le_add_left (lemma6_10 f d G) _⟩
+
+private def toCokernelKernel {U V : PM n k} (f : U ⟶ V) : U ⟶ kernel (cokernel.π f) :=
+  kernel.lift (cokernel.π f) f (cokernel.condition f)
+
+private theorem toCokernelKernel_epi {U V : PM n k} (f : U ⟶ V) : Epi (toCokernelKernel f) := by
+  apply (NatTrans.epi_iff_epi_app _).mpr
+  intro s
+  apply (ModuleCat.epi_iff_surjective _).mpr
+  intro y
+  let j := kernel.ι (cokernel.π f)
+  have hy : (j.app s).hom y ∈ LinearMap.ker ((cokernel.π f).app s).hom :=
+    comp_eq_apply (kernel.condition (cokernel.π f)) s y
+  rw [← (cokernelExact f).2 s] at hy
+  obtain ⟨x, hx⟩ := hy
+  exact ⟨x, (kernelExact (cokernel.π f)).1 s
+    ((comp_eq_apply (kernel.lift_ι _ _ _) s x).trans hx)⟩
+
+private theorem displacementKernelPlusImage {r c m l : ℕ}
+    {g : Fin r → Grade 1} {h : Fin c → Grade 1}
+    {a : Fin m → Grade 1} {b : Fin l → Grade 1}
+    (f : free k (Fin r) g ⟶ free k (Fin c) h)
+    (e : kernel f ≅ free k (Fin m) a)
+    (d : kernel (cokernel.π f) ≅ free k (Fin l) b) (G : GridFunction 1) :
+    G.displacement a + G.displacement b = G.displacement g := by
+  have he : barcode a + barcode b = barcode g := by
+    apply lemma5_1
+    funext s
+    rw [barcodeHilbertAdd, barcodeHilbertFree (k := k), barcodeHilbertFree (k := k),
+      barcodeHilbertFree (k := k)]
+    have hF : Module.Finite k ((free k (Fin r) g).obj s) := by
+      change Module.Finite k (Finsupp.supported k k {i | g i ≤ s})
+      infer_instance
+    have hker : Module.finrank k (LinearMap.ker (f.app s).hom) =
+        Module.finrank k ((free k (Fin m) a).obj s) := by
+      rw [← (kernelExact f).2 s, LinearMap.finrank_range_of_inj ((kernelExact f).1 s)]
+      exact (e.app s).toLinearEquiv.finrank_eq
+    have him : Module.finrank k (LinearMap.range (f.app s).hom) =
+        Module.finrank k ((free k (Fin l) b).obj s) := by
+      rw [(cokernelExact f).2 s, ← (kernelExact (cokernel.π f)).2 s,
+        LinearMap.finrank_range_of_inj ((kernelExact (cokernel.π f)).1 s)]
+      exact (d.app s).toLinearEquiv.finrank_eq
+    have hr := (f.app s).hom.finrank_range_add_finrank_ker
+    rw [hker, him] at hr
+    unfold hilbert
+    omega
+  have hw := congrArg (fun S : Barcode 1 => (S.map fun t => l1 t (G.apply t)).sum) he
+  simpa only [Multiset.map_add, Multiset.sum_add, barcodeDisplacement] using hw
+
+private theorem chainPresentCostOne (D : ChainComplex (PM 1 k) ℕ) (N : ℕ → ℕ)
+    (g : ∀ i, Fin (N i) → Grade 1) (e : ∀ i, free k (Fin (N i)) (g i) ≅ D.X i)
+    (G : GridFunction 1) :
+    ∃ a b : ℕ → ℝ≥0∞,
+      (∀ i, a i + b i = G.displacement (g i)) ∧
+      (∀ i, ∃ (r c : ℕ) (A : Matrix (Fin r) (Fin c) k) (p : Labels 1 r c),
+        p.Presents A (D.homology i) ∧ (p.cost (G.mapLabels p) : ℝ≥0∞) ≤ a i + b (i + 1)) := by
+  let j (i : ℕ) := (ComplexShape.down ℕ).next i
+  let f (i : ℕ) := (e i).hom ≫ D.d i (j i) ≫ (e (j i)).inv
+  have hZ (i : ℕ) : IsProjFin (kernel (f i)) := kernelFreeSmall (by decide) (f i)
+  have hB (i : ℕ) : IsProjFin (kernel (cokernel.π (f i))) := imageFreeOne (f i)
+  choose zr za ze using hZ
+  choose br ba be using hB
+  let Z (i : ℕ) := Classical.choice (ze i)
+  let B (i : ℕ) := Classical.choice (be i)
+  refine ⟨fun i => G.displacement (za i), fun i => G.displacement (ba i), ?_, ?_⟩
+  · intro i
+    rw [← ENNReal.coe_add, displacementKernelPlusImage (f i) (Z i) (B i) G]
+  intro i
+  have hji : j (i + 1) = i := ChainComplex.next_nat_succ i
+  let v := (e (i + 1)).inv ≫ toCokernelKernel (f (i + 1)) ≫ (B (i + 1)).hom
+  have : Epi (toCokernelKernel (f (i + 1))) := toCokernelKernel_epi _
+  have : Epi v := by dsimp only [v]; infer_instance
+  let t := (B (i + 1)).inv ≫ kernel.ι (cokernel.π (f (i + 1))) ≫ (e (j (i + 1))).hom ≫
+    eqToHom (congrArg D.X hji)
+  have hv : v ≫ t = D.d (i + 1) i := by
+    dsimp only [v, t]
+    simp only [Category.assoc, Iso.hom_inv_id_assoc, toCokernelKernel, kernel.lift_ι_assoc]
+    dsimp only [f]
+    simp only [Category.assoc, Iso.inv_hom_id_assoc]
+    have hrel : (ComplexShape.down ℕ).Rel (i + 1) (j (i + 1)) := hji.symm ▸
+      (show (ComplexShape.down ℕ).Rel (i + 1) i from rfl)
+    exact D.d_comp_eqToHom rfl hrel
+  have ht : t ≫ D.d i (j i) = 0 := by
+    apply (cancel_epi v).mp
+    rw [← Category.assoc, hv, D.d_comp_d, comp_zero]
+  let u := D.liftCycles t (j i) rfl ht
+  have hu : v ≫ u = D.toCycles (i + 1) i := by
+    apply (cancel_mono (D.iCycles i)).mp
+    simp [u, hv]
+  let p : Labels 1 (zr i) (br (i + 1)) := ⟨za i, ba (i + 1)⟩
+  obtain ⟨A, hA⟩ := labelsPresentHomology D i p
+    (cyclesIsoFreeKernel D i (e i) (e (j i)) ≪≫ Z i).symm u v hu
+  refine ⟨_, _, A, p, hA, ?_⟩
+  change ((G.displacement (za i) + G.displacement (ba (i + 1)) : ℝ≥0) : ℝ≥0∞) ≤ _
+  rw [ENNReal.coe_add]
+
+private theorem sumDegreeShift (a b : ℕ → ℝ≥0∞) :
+    (∑' i, (a i + b (i + 1))) ≤ ∑' i, (a i + b i) := by
+  rw [tsum_add, tsum_add]
+  exact add_le_add_right (tsum_comp_le_tsum_of_injective Nat.succ_injective b) _
+
+private theorem sumDegreeTwice (a : ℕ → ℝ≥0∞) :
+    (∑' i, (a i + a (i + 1))) ≤ 2 * ∑' i, a i := by
+  rw [two_mul, ← tsum_add]
+  exact sumDegreeShift a a
+
+theorem filtered_chain_presentation_cost (D : ChainComplex (PM n k) ℕ) (hn : n = 1 ∨ n = 2)
+    (N : ℕ → ℕ) (g : ∀ i, Fin (N i) → Grade n)
+    (e : ∀ i, free k (Fin (N i)) (g i) ≅ D.X i) (G : GridFunction n) :
+    ∃ w : ℕ → ℝ≥0∞,
+      (∀ i, ∃ (r c : ℕ) (A : Matrix (Fin r) (Fin c) k) (p : Labels n r c),
+        p.Presents A (D.homology i) ∧ (p.cost (G.mapLabels p) : ℝ≥0∞) ≤ w i) ∧
+      (∑' i, w i) ≤ (n : ℝ≥0∞) * ∑' i, (G.displacement (g i) : ℝ≥0∞) := by
+  rcases hn with hn | hn
+  · subst n
+    obtain ⟨a, b, hab, hpres⟩ := chainPresentCostOne D N g e G
+    refine ⟨fun i => a i + b (i + 1), hpres, ?_⟩
+    simpa only [hab, Nat.cast_one, one_mul] using sumDegreeShift a b
+  · subst n
+    let a (i : ℕ) : ℝ≥0∞ := G.displacement (g i)
+    refine ⟨fun i => a i + a (i + 1), ?_, ?_⟩
+    · intro i
+      obtain ⟨r, c, A, p, hp, hw⟩ := chainPresentationTwo D N g e G i
+      exact ⟨r, c, A, p, hp, by simpa only [a, ← ENNReal.coe_add, ENNReal.coe_le_coe] using hw⟩
+    · simpa only [Nat.cast_ofNat] using sumDegreeTwice a
 
 private theorem barcodeCount {I : Type} [Fintype I] (a : I → Grade n) (r : Grade n) :
     (barcode a).count r = Fintype.card {i // a i = r} := by

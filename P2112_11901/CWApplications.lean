@@ -1,5 +1,9 @@
 import P2112_11901.Bottleneck
 import P2112_11901.WassersteinStability
+import TauCeti.AlgebraicTopology.Cellular.Naturality
+import TauCeti.AlgebraicTopology.Cellular.Permutation
+import Mathlib.Algebra.Homology.Functor
+import Mathlib.LinearAlgebra.FiniteDimensional.Defs
 
 open CategoryTheory Topology
 open scoped NNReal ENNReal BigOperators
@@ -45,10 +49,9 @@ def cellSupDistance {K : Set X} [CWComplex K] [Fintype (CWCells K)]
 def cellSumDistance {K : Set X} [CWComplex K] [Fintype (CWCells K)]
     (f g : CWCells K → Grade n) : ℝ≥0 := ∑ σ, l1 (f σ) (g σ)
 
-private theorem cellSublevel_finite_subcomplex [T2Space X] {K : Set X} [CWComplex K]
-    [Finite (CWCells K)] {f : CWCells K → Grade n} (hf : MonotoneCellGrades f) (r : Grade n) :
-    ∃ L : CWComplex.Subcomplex K,
-      (L : Set X) = cellSublevel f r ∧ Finite (CWCells (L : Set X)) := by
+private def cellSubcomplex [T2Space X] {K : Set X} [CWComplex K]
+    {f : CWCells K → Grade n} (hf : MonotoneCellGrades f) (r : Grade n) :
+    CWComplex.Subcomplex K := by
   let I (j : ℕ) : Set (RelCWComplex.cell (D := ∅) K j) := {c | f ⟨j, c⟩ ≤ r}
   have hc (j : ℕ) (c : I j) : RelCWComplex.closedCell (C := K) (D := ∅) j c.1 ⊆
       cellSublevel f r := fun _ hx => Set.mem_iUnion₂.mpr ⟨⟨j, c.1⟩, c.2, hx⟩
@@ -69,9 +72,12 @@ private theorem cellSublevel_finite_subcomplex [T2Space X] {K : Set X} [CWComple
         have hmd := hf ⟨m, d⟩ ⟨j, c⟩ ⟨x, hd, hfront⟩
         exact Set.mem_iUnion₂.mpr ⟨m, ⟨d, hmd.trans hcr⟩, hd⟩
       · exact Set.mem_iUnion₂.mpr ⟨j, ⟨c, hcr⟩, hopen⟩
-  let L := CWComplex.Subcomplex.mk' K (cellSublevel f r) I hc hu
-  refine ⟨L, rfl, ?_⟩
-  change Finite (Σ j, I j)
+  exact CWComplex.Subcomplex.mk' K (cellSublevel f r) I hc hu
+
+private theorem cellSubcomplex_finite [T2Space X] {K : Set X} [CWComplex K]
+    [Finite (CWCells K)] {f : CWCells K → Grade n} (hf : MonotoneCellGrades f) (r : Grade n) :
+    Finite (CWCells (cellSubcomplex hf r : Set X)) := by
+  change Finite (Σ j, {c : RelCWComplex.cell (D := ∅) K j // f ⟨j, c⟩ ≤ r})
   exact Finite.of_injective (Sigma.map id (fun _ => Subtype.val))
     (Function.injective_id.sigma_map fun _ => Subtype.val_injective)
 
@@ -173,61 +179,204 @@ private theorem sublevelHomology_finitelyPresented_of_pointwiseFinite {K : Set X
   obtain ⟨m, G, hG⟩ := sublevelHomology_grid (k := k) f i
   exact finitelyPresented_of_grid hG fun g => hfin (G.grade g)
 
-open CategoryTheory.Limits in
-private theorem finite_singularHomology_zero_of_finite_cells (L : Set X) [CWComplex L]
-    [Finite (CWCells L)] : Module.Finite k
-      (((AlgebraicTopology.singularHomologyFunctor (ModuleCat.{0} k) 0).obj
+set_option maxHeartbeats 600000 in
+private theorem finite_singularHomology_of_finite_cells [T2Space X] (L : Set X) [CWComplex L]
+    [Finite (CWCells L)] (i : ℕ) : Module.Finite k
+      (((AlgebraicTopology.singularHomologyFunctor (ModuleCat.{0} k) i).obj
         (ModuleCat.of k k)).obj (TopCat.of L)) := by
-  classical
-  let ctr (c : CWCells L) : L := ⟨RelCWComplex.map (C := L) (D := ∅) c.1 c.2 0,
-    RelCWComplex.closedCell_subset_complex c.1 c.2
-      (RelCWComplex.map_zero_mem_closedCell c.1 c.2)⟩
-  have hsurj : Function.Surjective (fun c => ZerothHomotopy.mk (ctr c)) := by
-    intro a
-    obtain ⟨x, rfl⟩ := ZerothHomotopy.mk_surjective a
-    have hx : x.val ∈ ⋃ (j : ℕ) (c : RelCWComplex.cell (D := ∅) L j),
-        RelCWComplex.closedCell (C := L) (D := ∅) j c :=
-      (CWComplex.union (C := L)).symm ▸ x.property
-    obtain ⟨j, c, hc⟩ := Set.mem_iUnion₂.mp hx
-    refine ⟨⟨j, c⟩, ZerothHomotopy.sound ?_⟩
-    have hconn : IsPathConnected (RelCWComplex.closedCell (C := L) (D := ∅) j c) :=
-      ((convex_closedBall (0 : Fin j → ℝ) 1).isPathConnected
-        ⟨0, Metric.mem_closedBall_self zero_le_one⟩).image'
-          (RelCWComplex.continuousOn j c)
-    have h := hconn.joinedIn (ctr ⟨j, c⟩).val
-      (RelCWComplex.map_zero_mem_closedCell j c) x.val hc
-    exact ((h.mono (RelCWComplex.closedCell_subset_complex j c)).joined_subtype).somePath
-  let : Finite (ZerothHomotopy L) := Finite.of_surjective _ hsurj
-  let := Fintype.ofFinite (ZerothHomotopy L)
-  let e := TopCat.singularHomology₀Iso (TopCat.of L) (ModuleCat.of k k) ≪≫
-    ModuleCat.coprodIsoDirectSum (fun _ : ZerothHomotopy L => ModuleCat.of k k)
-  let el := e.toLinearEquiv.trans
-    (DirectSum.linearEquivFunOnFintype k (ZerothHomotopy L) (fun _ => k))
-  exact Module.Finite.equiv el.symm
+  let C := TauCeti.cellularChainComplex L (ModuleCat.of k k)
+  have : Finite (RelCWComplex.cell (D := ∅) L i) :=
+    Finite.of_injective (Sigma.mk i) sigma_mk_injective
+  have : FiniteDimensional k (C.X i) := by
+    let b : Module.Basis (RelCWComplex.cell (D := ∅) L i) k (C.X i) :=
+      TauCeti.cellularChainBasis L k i
+    exact b.finiteDimensional_of_finite
+  have : FiniteDimensional k (C.cycles i) :=
+    FiniteDimensional.of_injective (C.iCycles i).hom
+      ((ModuleCat.mono_iff_injective _).mp inferInstance)
+  have : FiniteDimensional k (C.homology i) :=
+    FiniteDimensional.of_surjective (C.homologyπ i).hom
+      ((ModuleCat.epi_iff_surjective _).mp inferInstance)
+  exact Module.Finite.equiv
+    (TauCeti.cellularSingularHomologyIsoOfCWComplex L (ModuleCat.of k k) i).toLinearEquiv
 
 /-- Corollary 8.3, p. 20. Homology of a finite CW sublevel filtration is finitely presented.
-**Gap (proof gap).** The formalization lacks the excision computation of relative homology
-for consecutive CW skeleta. Degree zero and reduction to pointwise finite dimension are proved.
-Results used: the finite cellular chain complexes and the grid of grades of the cells. -/
+Results used: TauCeti's cellular chain basis and comparison with singular homology, and the grid
+of grades of the cells. -/
 theorem sublevelHomology_finitelyPresented [T2Space X] {K : Set X} [CWComplex K]
     [Fintype (CWCells K)] {f : CWCells K → Grade n} (hf : MonotoneCellGrades f) (i : ℕ) :
     FinitelyPresented (sublevelHomology k f i) := by
   apply sublevelHomology_finitelyPresented_of_pointwiseFinite f i
-  suffices hfin : ∀ (L : Set X) [CWComplex L] [Finite (CWCells L)],
-      Module.Finite k (((AlgebraicTopology.singularHomologyFunctor (ModuleCat.{0} k) i).obj
-        (ModuleCat.of k k)).obj (TopCat.of L)) by
-    intro r
-    obtain ⟨L, hL, hLc⟩ := cellSublevel_finite_subcomplex hf r
-    have h := hfin (L : Set X)
-    change Module.Finite k (((AlgebraicTopology.singularHomologyFunctor (ModuleCat.{0} k) i).obj
-      (ModuleCat.of k k)).obj (TopCat.of (cellSublevel f r)))
-    rw [← hL]
-    exact h
-  intro L _ _
-  by_cases hi : i = 0
-  · subst i
-    exact finite_singularHomology_zero_of_finite_cells L
-  · sorry
+  intro r
+  have := cellSubcomplex_finite hf r
+  exact finite_singularHomology_of_finite_cells (cellSubcomplex hf r : Set X) i
+
+section CellularChains
+
+open P2410_22242
+
+section Bases
+
+variable {P I : Type} [PartialOrder P]
+
+private def freeBasis (g : I → P) (s : P) : Module.Basis {i // g i ≤ s} k ((free k I g).obj s) :=
+  (Finsupp.basisSingleOne : Module.Basis {i // g i ≤ s} k ({i // g i ≤ s} →₀ k)).map
+    (Finsupp.supportedEquivFinsupp (R := k) {i | g i ≤ s}).symm
+
+private theorem freeBasis_apply (g : I → P) (s : P) (i : {i // g i ≤ s}) :
+    freeBasis (k := k) g s i = ((free k I g).map (homOfLE i.2)).hom (gen I g i) := by
+  apply Subtype.ext
+  change ((Finsupp.supportedEquivFinsupp (R := k) {i | g i ≤ s}).symm
+    (Finsupp.single i 1)).val = Finsupp.single i.val 1
+  exact Finsupp.supportedEquivFinsupp_symm_single _ _ _
+
+private theorem freeBasis_map {g : I → P} {s t : P} (h : s ⟶ t) (i : {i // g i ≤ s}) :
+    ((free k I g).map h).hom (freeBasis g s i) =
+      freeBasis g t ⟨i, i.2.trans (leOfHom h)⟩ := by
+  rw [freeBasis_apply, freeBasis_apply]
+  rfl
+
+set_option maxHeartbeats 900000 in
+private def freeIsoOfBasis (F : PMod P k) (g : I → P)
+    (b : ∀ s, Module.Basis {i // g i ≤ s} k (F.obj s))
+    (hmap : ∀ {s t} (h : s ⟶ t) (i : {i // g i ≤ s}),
+      (F.map h).hom (b s i) = b t ⟨i, i.2.trans (leOfHom h)⟩) : free k I g ≅ F := by
+  let e (s : P) := (freeBasis (k := k) g s).repr.trans (b s).repr.symm
+  have he (s : P) (i : {i // g i ≤ s}) : e s (freeBasis g s i) = b s i := by
+    simp [e]
+  refine NatIso.ofComponents (fun s => (e s).toModuleIso) ?_
+  intro s t h
+  apply ModuleCat.hom_ext
+  apply (freeBasis g s).ext
+  intro i
+  change e t (((free k I g).map h).hom (freeBasis g s i)) =
+    (F.map h).hom (e s (freeBasis g s i))
+  rw [freeBasis_map, he, he, hmap]
+
+private def reindexFree {I J : Type} (a : I → Grade n) (e : J ≃ I) :
+    free k J (a ∘ e) ≅ free k I a := by
+  let f (s : Grade n) : {i // a i ≤ s} ≃ {j // (a ∘ e) j ≤ s} :=
+    e.symm.subtypeEquiv fun i => by simp
+  refine freeIsoOfBasis _ _ (fun s => (freeBasis a s).reindex (f s)) ?_
+  intro s t h j
+  simp only [Module.Basis.reindex_apply]
+  rw [freeBasis_map]
+  rfl
+
+private theorem displacementReindex {I J : Type} [Fintype I] [Fintype J]
+    (a : I → Grade n) (e : J ≃ I) (G : GridFunction n) :
+    G.displacement (a ∘ e) = G.displacement a :=
+  Fintype.sum_equiv e _ _ (fun _ => rfl)
+
+end Bases
+
+variable [T2Space X] {K : Set X} [CWComplex K]
+variable {f : CWCells K → Grade n} (hf : MonotoneCellGrades f)
+
+set_option maxHeartbeats 1000000 in
+private theorem sublevelMap_cellular {r s : Grade n} (h : r ⟶ s) :
+    TauCeti.IsCellular (cellSubcomplex hf r : Set X) (cellSubcomplex hf s : Set X)
+      ((sublevelSpace f).map h) := by
+  refine TauCeti.isCellular_of_map_eq _ _ (fun _ hx => False.elim hx) ?_
+  intro i c
+  let d : {c : RelCWComplex.cell (D := ∅) K i // f ⟨i, c⟩ ≤ r} := c
+  let d' : {c : RelCWComplex.cell (D := ∅) K i // f ⟨i, c⟩ ≤ s} :=
+    ⟨d.val, d.property.trans (leOfHom h)⟩
+  exact ⟨d', fun _ _ _ => rfl⟩
+
+set_option maxHeartbeats 1000000 in
+private def sublevelChains (k : Type) [Field k] : Grade n ⥤ ChainComplex (ModuleCat.{0} k) ℕ where
+  obj r := TauCeti.cellularChainComplex (cellSubcomplex hf r : Set X) (ModuleCat.of k k)
+  map {_r _s} h := TauCeti.cellularChainComplexMap _ _ (sublevelMap_cellular hf h)
+    (ModuleCat.of k k)
+  map_id r := TauCeti.cellularChainComplexMap_id (cellSubcomplex hf r : Set X) (ModuleCat.of k k)
+  map_comp {r s t} h g := TauCeti.cellularChainComplexMap_comp (cellSubcomplex hf r : Set X)
+    (cellSubcomplex hf s : Set X) (sublevelMap_cellular hf h) (cellSubcomplex hf t : Set X)
+    (sublevelMap_cellular hf g) (ModuleCat.of k k)
+
+set_option maxHeartbeats 1000000 in
+private def sublevelCellularHomologyIso (i : ℕ) :
+    sublevelChains hf k ⋙ HomologicalComplex.homologyFunctor _ _ i ≅ sublevelHomology k f i :=
+  NatIso.ofComponents
+    (fun r => TauCeti.cellularSingularHomologyIsoOfCWComplex
+      (cellSubcomplex hf r : Set X) (ModuleCat.of k k) i)
+    (fun {r s} h => TauCeti.cellularSingularHomologyIsoOfCWComplex_hom_naturality
+      (cellSubcomplex hf r : Set X) (cellSubcomplex hf s : Set X) (sublevelMap_cellular hf h)
+      (ModuleCat.of k k) i)
+
+set_option maxHeartbeats 1000000 in
+private def sublevelChainGroupIso (hf : MonotoneCellGrades f) (i : ℕ) :
+    free k (RelCWComplex.cell (D := ∅) K i) (fun c => f ⟨i, c⟩) ≅
+      sublevelChains hf k ⋙ HomologicalComplex.eval _ _ i := by
+  refine freeIsoOfBasis _ _ (fun r => TauCeti.cellularChainBasis
+    (cellSubcomplex hf r : Set X) k i) ?_
+  intro r s h c
+  change TauCeti.cellularChainGroupMap (cellSubcomplex hf r : Set X) (cellSubcomplex hf s : Set X)
+    (sublevelMap_cellular hf h) (ModuleCat.of k k) i _ = _
+  exact TauCeti.cellularChainGroupMap_cellularChainBasis (cellSubcomplex hf r : Set X)
+    (cellSubcomplex hf s : Set X) (sublevelMap_cellular hf h) k (fun _ _ _ => rfl)
+
+private def transposeChains (F : Grade n ⥤ ChainComplex (ModuleCat k) ℕ) :
+    ChainComplex (PM n k) ℕ where
+  X i := F ⋙ HomologicalComplex.eval _ _ i
+  d i j := ⟨fun r => (F.obj r).d i j, fun _ _ f => (F.map f).comm i j⟩
+  shape i j h := by
+    apply NatTrans.ext
+    funext r
+    exact (F.obj r).shape i j h
+  d_comp_d' i j l _ _ := by
+    apply NatTrans.ext
+    funext r
+    exact (F.obj r).d_comp_d i j l
+
+set_option maxHeartbeats 800000 in
+private def transposeHomologyIso (F : Grade n ⥤ ChainComplex (ModuleCat k) ℕ) (i : ℕ) :
+    (transposeChains F).homology i ≅ F ⋙ HomologicalComplex.homologyFunctor _ _ i := by
+  let S := (transposeChains F).sc i
+  let E := evaluation (Grade n) (ModuleCat k)
+  refine (NatIso.ofComponents (fun r => (S.mapHomologyIso (E.obj r))) ?_).symm
+  intro r s f
+  change ShortComplex.homologyMap (S.mapNatTrans (E.map f)) ≫
+      (S.mapHomologyIso (E.obj s)).hom =
+    (S.mapHomologyIso (E.obj r)).hom ≫ (E.map f).app S.homology
+  rw [NatTrans.app_homology, Iso.hom_inv_id_assoc]
+
+private theorem sumDegreePartition {I : ℕ → Type} [Fintype (Σ i, I i)]
+    [∀ i, Fintype (I i)] (w : (Σ i, I i) → ℝ≥0) :
+    (∑' i, ((∑ j, w ⟨i, j⟩ : ℝ≥0) : ℝ≥0∞)) = (∑ c, w c : ℝ≥0) := by
+  have coeSum {J : Type} (u : J → ℝ≥0) (s : Finset J) :
+      ((∑ j ∈ s, u j : ℝ≥0) : ℝ≥0∞) = ∑ j ∈ s, (u j : ℝ≥0∞) := by
+    classical
+    induction s using Finset.induction_on with
+    | empty => simp
+    | insert x s hx hs => simp [Finset.sum_insert hx, ENNReal.coe_add, hs]
+  calc
+    (∑' i, ((∑ j, w ⟨i, j⟩ : ℝ≥0) : ℝ≥0∞)) = ∑' i, ∑' j, (w ⟨i, j⟩ : ℝ≥0∞) :=
+      tsum_congr fun i => (coeSum _ _).trans (tsum_fintype _).symm
+    _ = ∑' c : (Σ i, I i), (w c : ℝ≥0∞) := (tsum_sigma _).symm
+    _ = _ := (tsum_fintype _).trans (coeSum _ _).symm
+
+private theorem sublevelChainPresentationCost (ha : MonotoneCellGrades f) [Fintype (CWCells K)]
+    (hn : n = 1 ∨ n = 2) (G : GridFunction n) :
+    ∃ w : ℕ → ℝ≥0∞,
+      (∀ i, ∃ (r c : ℕ) (A : Matrix (Fin r) (Fin c) k) (p : Labels n r c),
+        p.Presents A ((transposeChains (sublevelChains ha k)).homology i) ∧
+          (p.cost (G.mapLabels p) : ℝ≥0∞) ≤ w i) ∧
+      (∑' i, w i) ≤ (n : ℝ≥0∞) * G.displacement f := by
+  let I (i : ℕ) := RelCWComplex.cell (D := ∅) K i
+  let (i : ℕ) : Fintype (I i) :=
+    @Fintype.ofFinite _ (Finite.of_injective (Sigma.mk i : I i → CWCells K) sigma_mk_injective)
+  let e (i : ℕ) := (Fintype.equivFin (I i)).symm
+  let g (i : ℕ) : I i → Grade n := fun c => f ⟨i, c⟩
+  let D := transposeChains (sublevelChains ha k)
+  have h (i : ℕ) : free k _ (g i ∘ e i) ≅ D.X i :=
+    reindexFree (g i) (e i) ≪≫ sublevelChainGroupIso ha i
+  have hd : (∑' i, (G.displacement (g i ∘ e i) : ℝ≥0∞)) = G.displacement f := by
+    simp only [displacementReindex]
+    exact sumDegreePartition (fun c => l1 (f c) (G.apply (f c)))
+  simpa only [hd] using filtered_chain_presentation_cost D hn _ _ h G
+
+end CellularChains
 
 private theorem sublevel_shift_subset {K : Set X} [CWComplex K]
     {f g : CWCells K → Grade n} {ε : ℝ≥0}
@@ -474,10 +623,8 @@ private theorem presents_of_iso {r c : ℕ} {A : Matrix (Fin r) (Fin c) k}
     exact ((e.app x).toLinearEquiv.map_eq_zero_iff).symm
 
 /-- Corollary 8.3, p. 20. The across-degree 1-presentation bound for cellular filtrations.
-**Gap (proof gap).** The formalization lacks a cellular-to-singular comparison natural under
-sublevel inclusions and the across-degree count of row and column charges.
-Source: arXiv:2106.13589, Theorem 1.9(i), p=1. Results used: compatible cellular boundary
-matrices and the across-degree Betti stability of presentations. -/
+Source: arXiv:2106.13589, Theorem 1.9(i), p=1. Results used: TauCeti's natural comparison,
+cell-graded chain bases, and filtered homology presentation costs. -/
 theorem cellular_presentation_stability [T2Space X] {K : Set X} [CWComplex K]
     [Fintype (CWCells K)] (hn : n = 1 ∨ n = 2) {f g : CWCells K → Grade n}
     (hf : MonotoneCellGrades f) (hg : MonotoneCellGrades g) :
@@ -497,12 +644,7 @@ theorem cellular_presentation_stability [T2Space X] {K : Set X} [CWComplex K]
   intro a b ha _ hab
   obtain ⟨G, hG⟩ := lemma6_9 hab
   have hba : G.apply ∘ a = b := funext hG
-  have hcost : ∃ w : ℕ → ℝ≥0∞,
-      (∀ i, ∃ (r c : ℕ) (A : Matrix (Fin r) (Fin c) k) (p : Labels n r c),
-        p.Presents A (sublevelHomology k a i) ∧ (p.cost (G.mapLabels p) : ℝ≥0∞) ≤ w i) ∧
-      (∑' i, w i) ≤ (n : ℝ≥0∞) * G.displacement a := by
-    sorry
-  obtain ⟨w, hw, hw'⟩ := hcost
+  obtain ⟨w, hw, hw'⟩ := sublevelChainPresentationCost (k := k) ha hn G
   let p (j : Fin (1 + 1)) := if j = 0 then a else b
   have hp : p 0 = a := by simp [p]
   have hq : p (Fin.last 1) = b := by simp [p]
@@ -511,12 +653,14 @@ theorem cellular_presentation_stability [T2Space X] {K : Set X} [CWComplex K]
       u.Presents A (sublevelHomology k (p j.castSucc) i) ∧
       v.Presents A (sublevelHomology k (p j.succ) i) ∧ (u.cost v : ℝ≥0∞) ≤ w i := by
     obtain ⟨r, c, A, u, hu, huw⟩ := hw i
+    have hu' := presents_of_iso hu
+      (transposeHomologyIso (sublevelChains ha k) i ≪≫ sublevelCellularHomologyIso ha i)
     obtain ⟨e⟩ := sublevelHomology_regrade (k := k) G a i
     rw [hba] at e
     have hj := Fin.eq_zero j
     subst j
-    exact ⟨r, c, A, u, G.mapLabels u, hu,
-      presents_of_iso (regrade_presents G u A hu) e.symm, huw⟩
+    exact ⟨r, c, A, u, G.mapLabels u, hu',
+      presents_of_iso (regrade_presents G u A hu') e.symm, huw⟩
   refine (cellular_presentation_le_of_path hp hq hpres).trans ?_
   simpa only [Fin.sum_univ_one, GridFunction.displacement, cellSumDistance, hG] using hw'
 
