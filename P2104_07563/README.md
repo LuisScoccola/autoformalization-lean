@@ -59,7 +59,7 @@ when the declaration carrying the note is `sorry`-free.
 | Lemma 4.10 | [`lemma4_10`](Cocycles.lean#L431) | Uses coefficient `2` instead of `√2`. |
 | Lemma 4.20 | [`lemma4_20`](Cocycles.lean#L1031) | Bounds the distance `d_Ȟ` between the two classes rather than the norm between their representatives. |
 | Lemma 4.30 | [`lemma4_30`](Cocycles.lean#L1556) | Uses truncated subtraction, so the bound holds without a hypothesis comparing `ε` and `r(Ω)`. |
-| — | [`lemma5_10`](Discrete.lean#L324) | Realize the Čech complex by barycentric vectors. The weights vanish outside the open stars. Compare the classifying maps after their inclusions into complementary blocks of a common finite Grassmannian. The discrete cocycle uses symmetric witnesses as in Construction 4.8. |
+| Lemma 5.10 | [`lemma5_10`](Discrete.lean#L324) | Realize the Čech complex by barycentric vectors with weights that vanish outside the open stars. Compare the classifying maps after inclusion into complementary blocks of a common finite thickened Grassmannian, rather than in the original ambient dimension. The discrete cocycle uses symmetric witnesses as in Construction 4.8. |
 
 <!-- END GENERATED: changes -->
 

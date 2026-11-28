@@ -321,9 +321,9 @@ private theorem constCochain {V : Type} [DecidableEq V] {K : Set (Finset V)} {n 
     simp [ω]
   · simp [ω, hg, hg.not_gt]
 
-/-- **Change.** Realize the Čech complex by barycentric vectors. The weights vanish outside the
-open stars. Compare the classifying maps after their inclusions into complementary blocks of a
-common finite Grassmannian. The discrete cocycle uses symmetric witnesses as in Construction 4.8. -/
+/-- **Change (Lemma 5.10).** Realize the Čech complex by barycentric vectors with weights that vanish outside the open stars.
+Compare the classifying maps after inclusion into complementary blocks of a common finite thickened Grassmannian, rather than in the original ambient dimension.
+The discrete cocycle uses symmetric witnesses as in Construction 4.8. -/
 theorem lemma5_10 {E : Type} [MetricSpace E] [DecidableEq E] (X : Finset E) (ε δ ℓ : ℝ)
     (hε : 0 < ε) (hδ : 0 ≤ δ) (hℓ : 0 < ℓ) (d : ℕ) {n : Type} [Fintype n]
     (hd : d ≤ Fintype.card n) (f : E → Matrix n n ℝ) (hf : ∀ x ∈ X, f x ∈ Gr d n)

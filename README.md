@@ -26,6 +26,15 @@ Lean formalizations of papers by Luis Scoccola.
 
 The sorry-free theorem count checks dependencies within each library. Main-result proof status also checks dependencies outside the library. Generated certificate statements are separate from hand-written theorem counts.
 
+## Dependencies
+
+<!-- BEGIN GENERATED: dependencies -->
+
+- [Mathlib](https://github.com/leanprover-community/mathlib4) is pinned to [`1b1ccf4b088b`](https://github.com/leanprover-community/mathlib4/commit/1b1ccf4b088b32fa3f23f2de1127433254a81e1e).
+- [TauCeti](https://github.com/TauCetiProject/TauCeti) (Apache-2.0) is pinned to `v4.36.0-rc2` at [`e0610cce4004`](https://github.com/TauCetiProject/TauCeti/commit/e0610cce4004d628cbd9d2aafdbbb5459fe72938).
+
+<!-- END GENERATED: dependencies -->
+
 ## Verify formalization status
 
 ```sh

@@ -536,6 +536,18 @@ def index_row(p: Project) -> str:
             f"{axioms_cell} |")
 
 
+def dependency_block() -> str:
+    manifest = json.loads((LEAN_ROOT / "lake-manifest.json").read_text(encoding="utf-8"))
+    packages = {p["name"]: p for p in manifest["packages"]}
+    mathlib, tau_ceti = packages["mathlib"], packages["TauCeti"]
+    return "\n".join([
+        f"- [Mathlib]({mathlib['url']}) is pinned to [`{mathlib['rev'][:12]}`]"
+        f"({mathlib['url']}/commit/{mathlib['rev']}).",
+        f"- [TauCeti]({tau_ceti['url']}) (Apache-2.0) is pinned to `{tau_ceti['inputRev']}` "
+        f"at [`{tau_ceti['rev'][:12]}`]({tau_ceti['url']}/commit/{tau_ceti['rev']}).",
+    ])
+
+
 def index_block(projects: list[Project]) -> str:
     rows = ["| Project | Work | Hand-written lines | Sorry-free hand-written theorems | Generated certificate statements "
             "| `sorry` | Main results proved | Gaps found | Axioms (except `sorryAx`) |",
@@ -603,13 +615,14 @@ def main() -> int:
                 blocks["scope"] = p.meta["scope"].strip()
             new = replace_blocks(readme.read_text(encoding="utf-8"), blocks, readme)
             ok &= write(readme, new, args.check)
+    index = LEAN_ROOT / "README.md"
+    index_blocks = {"dependencies": dependency_block()}
     missing = [p.name for p in projects if p.lean is None]
     if missing:
-        print(f"skipping index: no saved proof measurements for {', '.join(missing)}", file=sys.stderr)
+        print(f"skipping project table: no saved proof measurements for {', '.join(missing)}", file=sys.stderr)
     else:
-        index = LEAN_ROOT / "README.md"
-        ok &= write(index, replace_blocks(index.read_text(encoding="utf-8"),
-                                          {"projects": index_block(projects)}, index), args.check)
+        index_blocks["projects"] = index_block(projects)
+    ok &= write(index, replace_blocks(index.read_text(encoding="utf-8"), index_blocks, index), args.check)
     return 0 if ok else 1
 
 
