@@ -1029,7 +1029,8 @@ variations mentioned after Theorem 6.3.5.  The change of enrichment of 5.1 recor
 only, so the locally persistent functors involved are stated to *exist* as `LPFunctor`s over
 the given structures.
 
-The realization property of Lemma 6.3.3 is an explicit hypothesis. The equality for birth-preserving covers in `ghInterleaving_birthPreserving_eq_filteredDist` is not proved. -/
+The realization property of Lemma 6.3.3 is an explicit hypothesis. See
+`ghInterleaving_birthPreserving_eq_filteredDist` for the equality with birth-preserving covers. -/
 
 section Filtrations
 
@@ -1510,6 +1511,92 @@ theorem ghInterleaving_filteredDist_counterexample (L : LPCat (ℝ ⥤ Diss.{0})
       _ ≤ ⨆ p ∈ R, ENNReal.ofReal |X.f p.1 - Y.f p.2| := le_iSup₂ (true, y) hy
       _ ≤ _ := le_max_right _ _
 
+private noncomputable def dissSublevelsUnderlying {A B : Type} {f : A → ℝ} {g : B → ℝ}
+    {d : A → A → ℝ≥0∞} {e : B → B → ℝ≥0∞} {a b : ℝ≥0}
+    (F : PersistentHom (dissSublevels f d) (dissSublevels g e) a b) (x : A) : B :=
+  ((F.1 (f x + 1)).1 ⟨x, by linarith⟩).1
+
+private theorem dissSublevelsUnderlying_eq {A B : Type} {f : A → ℝ} {g : B → ℝ}
+    {d : A → A → ℝ≥0∞} {e : B → B → ℝ≥0∞} {a b : ℝ≥0}
+    (F : PersistentHom (dissSublevels f d) (dissSublevels g e) a b) {r : ℝ}
+    (x : ((dissSublevels f d).obj r).carrier) :
+    dissSublevelsUnderlying F x.1 = ((F.1 r).1 x).1 := by
+  have hnat (s t : ℝ) (h : s ≤ t) (hx : f x.1 < s) :
+      (((F.1 s).1 ⟨x.1, hx⟩).1 : B) = ((F.1 t).1 ⟨x.1, hx.trans_le h⟩).1 := by
+    have hF := F.2 s t h
+    exact congrArg (fun p => ((p.1 ⟨x.1, hx⟩).1 : B)) hF
+  rcases le_total (f x.1 + 1) r with h | h
+  · exact hnat _ _ h _
+  · exact (hnat _ _ h x.2).symm
+
+private theorem dissSublevelsUnderlying_birth {A B : Type} {f : A → ℝ} {g : B → ℝ}
+    {d : A → A → ℝ≥0∞} {e : B → B → ℝ≥0∞} {a b : ℝ≥0}
+    (F : PersistentHom (dissSublevels f d) (dissSublevels g e) a b) (x : A) :
+    g (dissSublevelsUnderlying F x) ≤ f x + a := by
+  by_contra! h
+  obtain ⟨r, hxr, hrg⟩ := exists_between (show f x < g (dissSublevelsUnderlying F x) - a by linarith)
+  let u : ((dissSublevels f d).obj r).carrier := ⟨x, hxr⟩
+  have hF := ((F.1 r).1 u).2
+  change g (((F.1 r).1 u).1) < r + a at hF
+  rw [← dissSublevelsUnderlying_eq F u] at hF
+  change g (dissSublevelsUnderlying F x) < r + a at hF
+  linarith
+
+private theorem dissSublevelsUnderlying_dist {A B : Type} {f : A → ℝ} {g : B → ℝ}
+    {d : A → A → ℝ≥0∞} {e : B → B → ℝ≥0∞} {a b : ℝ≥0}
+    (F : PersistentHom (dissSublevels f d) (dissSublevels g e) a b) (x y : A) :
+    e (dissSublevelsUnderlying F x) (dissSublevelsUnderlying F y) ≤ d x y + b := by
+  let r := max (f x) (f y) + 1
+  let u : ((dissSublevels f d).obj r).carrier := ⟨x, lt_add_of_le_of_pos (le_max_left _ _) zero_lt_one⟩
+  let v : ((dissSublevels f d).obj r).carrier := ⟨y, lt_add_of_le_of_pos (le_max_right _ _) zero_lt_one⟩
+  have h := (F.1 r).2 u v
+  change e (((F.1 r).1 u).1) (((F.1 r).1 v).1) ≤ d x y + b at h
+  rwa [← dissSublevelsUnderlying_eq F u, ← dissSublevelsUnderlying_eq F v] at h
+
+private theorem dissSublevels_interleaved_equiv (L : LPCat (ℝ ⥤ Diss.{0}))
+    (hL : IsChangeOfEnrichment (pairFamily (1, 1)) (persistentLQPCat Diss.{0}) L)
+    {A B : Type} {f : A → ℝ} {g : B → ℝ} {d : A → A → ℝ≥0∞} {e : B → B → ℝ≥0∞}
+    {δ : ℝ≥0} (hI : @IsInterleaved _ _ L (dissSublevels f d) (dissSublevels g e) δ) :
+    ∃ h : A ≃ B, (∀ x, g (h x) ≤ f x + δ ∧ f x ≤ g (h x) + δ) ∧
+      ∀ x y, e (h x) (h y) ≤ d x y + δ ∧ d x y ≤ e (h x) (h y) + δ := by
+  obtain ⟨E, hz, hc, hs⟩ := hL
+  obtain ⟨I⟩ := hI
+  let q := (pairFamily (1, 1)).toFun δ
+  have h₁ : q.1 = δ := by simp [q, pairFamily]
+  have h₂ : q.2 = δ := by simp [q, pairFamily]
+  have hInv {A' B' : Type} {f' : A' → ℝ} {g' : B' → ℝ}
+      {d' : A' → A' → ℝ≥0∞} {e' : B' → B' → ℝ≥0∞}
+      (J : @Interleaving _ _ L (dissSublevels f' d') (dissSublevels g' e') δ δ) :
+      Function.LeftInverse (dissSublevelsUnderlying (cast (E _ _ δ) J.g))
+        (dissSublevelsUnderlying (cast (E _ _ δ) J.f)) := by
+    intro x
+    let F : PersistentHom (dissSublevels f' d') (dissSublevels g' e') q.1 q.2 := cast (E _ _ δ) J.f
+    let G : PersistentHom (dissSublevels g' e') (dissSublevels f' d') q.1 q.2 := cast (E _ _ δ) J.g
+    have heq := congrArg (cast (E _ _ (δ + δ))) J.isPair.1
+    change cast (E _ _ _) (L.comp J.g J.f) = cast (E _ _ _) (L.S _ (L.homZero (𝟙 _))) at heq
+    rw [hc, hs, hz] at heq
+    let r := f' x + 1
+    let u : ((dissSublevels f' d').obj r).carrier := ⟨x, by dsimp [r]; linarith⟩
+    have hh := congrArg (fun p => ((p.1 r).1 u).1) heq
+    change (((G.1 (r + q.1)).1 ((F.1 r).1 u)).1 : A') = x at hh
+    change dissSublevelsUnderlying G (dissSublevelsUnderlying F u.1) = x
+    rw [dissSublevelsUnderlying_eq F u, dissSublevelsUnderlying_eq G ((F.1 r).1 u)]
+    exact hh
+  let F : PersistentHom (dissSublevels f d) (dissSublevels g e) q.1 q.2 := cast (E _ _ δ) I.f
+  let G : PersistentHom (dissSublevels g e) (dissSublevels f d) q.1 q.2 := cast (E _ _ δ) I.g
+  let h : A ≃ B := ⟨dissSublevelsUnderlying F, dissSublevelsUnderlying G, hInv I,
+    hInv ⟨I.g, I.f, I.isPair.2, I.isPair.1⟩⟩
+  refine ⟨h, fun x => ⟨?_, ?_⟩, fun x y => ⟨?_, ?_⟩⟩
+  · change g (dissSublevelsUnderlying F x) ≤ f x + δ
+    simpa only [h₁] using dissSublevelsUnderlying_birth F x
+  · simpa only [h₁, show dissSublevelsUnderlying G (h x) = x from h.left_inv x] using
+      dissSublevelsUnderlying_birth G (h x)
+  · change e (dissSublevelsUnderlying F x) (dissSublevelsUnderlying F y) ≤ d x y + δ
+    simpa only [h₂] using dissSublevelsUnderlying_dist F x y
+  · simpa only [h₂, show dissSublevelsUnderlying G (h x) = x from h.left_inv x,
+      show dissSublevelsUnderlying G (h y) = y from h.left_inv y] using
+      dissSublevelsUnderlying_dist G (h x) (h y)
+
 /-- A birth-preserving variant of Theorem 6.4.6.
 
 **Change (Theorem 6.4.6).** Restricts covers to pullbacks of the endpoint birth functions and dissimilarities. -/
@@ -1519,7 +1606,54 @@ theorem ghInterleaving_birthPreserving_eq_filteredDist (L : LPCat (ℝ ⥤ Diss.
       Function.Surjective p ∧ Function.Surjective q ∧ @IsInterleaved _ _ L
         (dissSublevels (X.f ∘ p) (fun a b => edist (p a) (p b)))
         (dissSublevels (Y.f ∘ q) (fun a b => edist (q a) (q b))) δ), (δ : ℝ≥0∞)) = FFMet.dist X Y := by
-  sorry
+  apply le_antisymm
+  · unfold FFMet.dist
+    refine le_iInf₂ fun R hR => ?_
+    by_cases htop : FFMet.filteredDistortion R = ⊤
+    · rw [htop]; exact le_top
+    let δ := (FFMet.filteredDistortion R).toNNReal
+    have hδ : (δ : ℝ≥0∞) = FFMet.filteredDistortion R := ENNReal.coe_toNNReal htop
+    rw [← hδ]
+    let A := {p // p ∈ R}
+    let p : A → X.carrier := fun u => u.1.1
+    let q : A → Y.carrier := fun u => u.1.2
+    refine iInf₂_le_of_le δ ⟨A, A, p, q, ?_, ?_, ?_⟩ le_rfl
+    · intro x; obtain ⟨y, hy⟩ := hR.1 x; exact ⟨⟨(x, y), hy⟩, rfl⟩
+    · intro y; obtain ⟨x, hx⟩ := hR.2 y; exact ⟨⟨(x, y), hx⟩, rfl⟩
+    have hf (u : A) : |X.f (p u) - Y.f (q u)| ≤ (δ : ℝ) := by
+      apply (ENNReal.ofReal_le_iff_le_toReal (ENNReal.coe_ne_top : (δ : ℝ≥0∞) ≠ ⊤)).mp
+      rw [hδ]
+      exact (le_iSup₂ (f := fun w _ => ENNReal.ofReal |X.f w.1 - Y.f w.2|) u.1 u.2).trans (le_max_right _ _)
+    let D := fun u v : X.carrier × Y.carrier =>
+      (edist u.1 v.1 - edist u.2 v.2) ⊔ (edist u.2 v.2 - edist u.1 v.1)
+    have hd (u v : A) : D u.1 v.1 ≤ (δ : ℝ≥0∞) := by
+      rw [hδ]
+      calc D u.1 v.1 ≤ ⨆ v ∈ R, D u.1 v := le_iSup₂ (f := fun v _ => D u.1 v) v.1 v.2
+        _ ≤ ⨆ (u ∈ R) (v ∈ R), D u v := le_iSup_of_le u.1 (le_iSup_of_le u.2 le_rfl)
+        _ ≤ _ := le_max_left _ _
+    apply dissSublevels_interleaved L hL
+    · intro u; dsimp [Function.comp_def]; linarith [(abs_le.mp (hf u)).1]
+    · intro u; dsimp [Function.comp_def]; linarith [(abs_le.mp (hf u)).2]
+    · intro u v; exact tsub_le_iff_left.mp (le_sup_right.trans (hd u v))
+    · intro u v; exact tsub_le_iff_left.mp (le_sup_left.trans (hd u v))
+  · refine le_iInf₂ fun δ ⟨A, B, p, q, hp, hq, hI⟩ => ?_
+    obtain ⟨h, hf, hd⟩ := dissSublevels_interleaved_equiv L hL hI
+    let R : Set (X.carrier × Y.carrier) := Set.range fun a : A => (p a, q (h a))
+    have hs : (∀ x, ∃ y, (x, y) ∈ R) ∧ ∀ y, ∃ x, (x, y) ∈ R := by
+      constructor
+      · intro x; obtain ⟨a, rfl⟩ := hp x; exact ⟨q (h a), a, rfl⟩
+      · intro y; obtain ⟨b, rfl⟩ := hq y; exact ⟨p (h.symm b), h.symm b, by simp⟩
+    refine iInf₂_le_of_le R hs (max_le ?_ ?_)
+    · refine iSup₂_le fun u ⟨a, ha⟩ => iSup₂_le fun v ⟨b, hb⟩ => ?_
+      subst u; subst v
+      exact sup_le (tsub_le_iff_left.mpr (hd a b).2) (tsub_le_iff_left.mpr (hd a b).1)
+    · refine iSup₂_le fun u ⟨a, ha⟩ => ?_
+      subst u
+      apply (ENNReal.ofReal_le_iff_le_toReal ENNReal.coe_ne_top).mpr
+      rw [ENNReal.coe_toReal, abs_le]
+      have hfa := hf a
+      dsimp only [Function.comp_apply] at hfa ⊢
+      constructor <;> linarith [hfa.1, hfa.2]
 
 /-! #### 6.4.3 Stability of the parametrized Vietoris–Rips filtration -/
 

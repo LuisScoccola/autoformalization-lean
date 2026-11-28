@@ -1106,30 +1106,19 @@ theorem interleavingDist_complete_of_strong (h : F.IsStrong) [HasLimitsOfShape �
     (interleavingDist_complete_of_powered (C := Kleisli F.monad)
       (fun ε => F.kPow_preserves h.1 _ ε (hT ε)))
 
-/-- Theorem 5.2.20 ([Cru19, Theorem 4]): if `C` has sequential limits preserved by every `T ε`,
-the interleaving distance of `(C, T)` is complete (no strength assumption).
+/-- Theorem 5.2.20: if a strong flow preserves sequential limits, its interleaving distance is complete.
 
-**Gap (proof gap, Theorem 5.2.20).** Without strength, the proposed `limit D` need not be
-a metric limit of the geometric sequence: for the writer flow `T 0 X = X`,
-`T ε X = X × Fin 2` for `ε > 0`, the constant sequence `a k = Unit` already defeats
-that construction. This is a counterexample to the proposed construction, not to the
-completeness statement itself. The strong-flow case is proved separately in
-`interleavingDist_complete_of_strong`; the general statement remains admitted. -/
-theorem interleavingDist_complete [HasLimitsOfShape ℕᵒᵖ C]
+**Gap (proof gap, Theorem 5.2.20).** The proof of [Cru19, Theorems 3–4] needs a
+compatible reverse cone. The lax multiplication need not permit the required factorization.
+For the writer flow `T 0 X = X` and `T ε X = X × Fin 2` for `ε > 0`, the constant
+sequence `a k = Unit` defeats the proposed `limit D` construction. This example
+concerns the construction, not the general completeness statement.
+
+**Change.** Requires a strong flow and uses weighted sequential limits in the Kleisli category. -/
+theorem interleavingDist_complete (h : F.IsStrong) [HasLimitsOfShape ℕᵒᵖ C]
     (hT : ∀ ε, PreservesLimitsOfShape ℕᵒᵖ (F.T.obj ε)) :
-    IsCompleteDist F.interleavingDist := by
-  by_cases hstrong : F.IsStrong
-  · exact F.interleavingDist_complete_of_strong hstrong hT
-  apply F.complete_of_geometric_interleavings
-  intro a ha
-  let ε : ℕ → ℝ≥0 := fun k => (2⁻¹ : ℝ≥0) ^ k
-  have hε : Summable ε := (NNReal.hasSum_geometric (by norm_num : (2⁻¹ : ℝ≥0) < 1)).summable
-  choose f g hfg using ha
-  let D := F.seqLimitDiagram a ε hε f
-  refine ⟨limit D, ?_⟩
-  intro k
-  -- Construct the reverse map using the preserved limit, then prove the two equations.
-  sorry
+    IsCompleteDist F.interleavingDist :=
+  F.interleavingDist_complete_of_strong h hT
 
 end Flow
 
@@ -1604,13 +1593,15 @@ theorem powFlow_interleavingDist {C : Type u} [Category.{v} C] [LPCat C] [WeakPo
   unfold Flow.interleavingDist interleavingDist
   simp only [powFlow_interleaved_iff]
 
-/-- **Proposition 5.2.21.** If `C` has a weak power structure, sequential limits in `C₀`, and
-weak powers preserving sequential limits, then `d_I` is complete. -/
+/-- **Proposition 5.2.21.** If the strong flow of a weak power structure preserves sequential limits in `C₀`, then `d_I` is complete.
+
+**Change.** Requires that the induced flow is strong, as in the corrected Theorem 5.2.20. -/
 theorem interleavingDist_complete_of_weakPower (C : Type u) [Category.{v} C] [LPCat C]
     [W : WeakPowerStructure C] [HasLimitsOfShape ℕᵒᵖ C]
+    (hstrong : (powFlow : Flow C).IsStrong)
     (h : ∀ ε, PreservesLimitsOfShape ℕᵒᵖ (WeakPowerStructure.pow (C := C) ε)) :
     IsCompleteDist (interleavingDist (C := C)) := by
-  have hcomplete := (powFlow : Flow C).interleavingDist_complete h
+  have hcomplete := (powFlow : Flow C).interleavingDist_complete hstrong h
   have hd : (powFlow : Flow C).interleavingDist = interleavingDist (C := C) :=
     funext fun x => funext fun y => powFlow_interleavingDist x y
   rwa [hd] at hcomplete

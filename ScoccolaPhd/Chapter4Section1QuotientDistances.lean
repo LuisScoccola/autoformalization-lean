@@ -15,8 +15,7 @@ namespace ScoccolaPhd
 
 /-! ## Chapter 4.1–4.2: Characterization of the quotient interleaving distance; stability
 
-Proved: Theorem 4.1.4, Lemma 4.2.1, Theorem 4.2.2 (Theorem A) and Theorem 4.2.3;
-Lemma 4.1.5 is `sorry`. -/
+Proved: Theorem 4.1.4, Lemma 4.1.5, Lemma 4.2.1, Theorem 4.2.2 (Theorem A) and Theorem 4.2.3. -/
 
 section Quotient
 
@@ -286,8 +285,7 @@ end Quotient
 
 /-! ## Chapter 4.3–4.5: Complete, intrinsic and geodesic interleaving distances
 
-Proved: Theorem 4.3.1 and Corollary 4.3.2 (Theorem 4.3.3 is in `QuotientComplete.lean`).
-The 4.4–4.5 statements are `sorry`.
+Theorem 4.3.3 is in `Chapter4Section3CompletenessObservable.lean`.
 Proposition 4.5.12 (finitely presented multi-persistent modules) is omitted. -/
 
 section Distances

@@ -598,17 +598,109 @@ theorem exists_kdf_functor (K : Kernel) (B : ℝ≥0) :
 def levelwiseProp' {J : Type} [Category J] (W : MorphismProperty Diss.{u}) :
     MorphismProperty (J ⥤ Diss.{u}) := fun _ _ α => ∀ j, W (α.app j)
 
+private theorem kernelSublevel_nonempty (K : Kernel) {r : ℝ≥0} (hr : 0 < r) :
+    ({u | K.toFun u ≤ r} : Set ℝ≥0).Nonempty := by
+  by_contra h
+  have hle : ∀ u : ℝ≥0, r ≤ K.toFun u := fun u => le_of_not_ge fun hu => h ⟨u, hu⟩
+  have hi : (∫⁻ _ in Set.Ici (0 : ℝ), (r : ℝ≥0∞)) ≤
+      ∫⁻ t in Set.Ici (0 : ℝ), (K.toFun t.toNNReal : ℝ≥0∞) :=
+    lintegral_mono fun t => ENNReal.coe_le_coe.mpr (hle t.toNNReal)
+  rw [setLIntegral_const, Real.volume_Ici, ENNReal.mul_top (by exact_mod_cast hr.ne')] at hi
+  exact K.integral_lt_top.not_ge hi
+
+private theorem kernelInv_pos (K : Kernel) {r₀ : ℝ≥0} (hr₀ : 0 < r₀)
+    (hrK : r₀ < K.toFun 0) : 0 < K.inv r₀ := by
+  have hev := (K.rightCont 0).eventually (lt_mem_nhds hrK)
+  obtain ⟨a, ha, hsub⟩ := Metric.mem_nhdsWithin_iff.mp hev
+  obtain ⟨b, hb, hb'⟩ := exists_between ha
+  have hsmall : ∀ u : ℝ≥0, K.toFun u ≤ r₀ → Real.toNNReal b ≤ u := by
+    intro u hu
+    by_contra! h
+    have hd : dist u 0 < a := by
+      change dist (u : ℝ) (0 : ℝ) < a
+      rw [Real.dist_eq, sub_zero, abs_of_nonneg u.coe_nonneg]
+      have hh := NNReal.coe_lt_coe.mpr h
+      rw [Real.coe_toNNReal _ hb.le] at hh
+      exact hh.trans hb'
+    exact (not_lt_of_ge hu) (hsub ⟨hd, Set.mem_Ici.mpr (show 0 ≤ u from zero_le)⟩)
+  exact (Real.toNNReal_pos.mpr hb).trans_le (le_csInf (kernelSublevel_nonempty K hr₀) hsmall)
+
 /-- Lemma 6.5.20 with density truncated at `K(0)`.
 
 **Gap (error, Lemma 6.5.20).** For the untruncated formula, an approximate morphism
 from positive mass to zero mass cannot bound infinite density by any finite error
-(`wDiss_density_stability_counterexample`). -/
+(`wDiss_density_stability_counterexample`).
+
+**Change.** Integrates density only up to `K(0)`. -/
 theorem wDiss_density_stability (K : Kernel) {X Y : WDiss.{u}} {ε B r₀ : ℝ≥0}
     (f : WDissHom X Y ε ε) (hY : Y.IsBoundedBy B) (hr₀ : 0 < r₀) (hrK : r₀ < K.toFun 0)
     (s : ℝ≥0) (x : X.carrier) :
     X.density K s x ≤ Y.density K (s + ε / K.inv r₀ : ℝ≥0) (f.1 x) +
       ((B * K.toFun 0 * (K.toFun 0 / r₀ - 1) + K.toFun 0 * ε : ℝ≥0) : ℝ≥0∞) := by
-  sorry
+  have hpos := kernelInv_pos K hr₀ hrK
+  let C := K.toFun 0
+  let S := Set.Ioc (0 : ℝ) (C : ℝ)
+  let T := Set.Ioi (r₀ : ℝ)
+  let G : ℝ → ℝ≥0∞ := fun t =>
+    (Y.M (f.1 x) ((s + ε / K.inv r₀) * K.inv t.toNNReal) : ℝ≥0∞)
+  let E : ℝ → ℝ≥0∞ := T.indicator (fun _ => (B : ℝ≥0∞))
+  have hE : Measurable E := measurable_const.indicator measurableSet_Ioi
+  have hcomp : X.density K s x ≤ ∫⁻ t in S, G t + E t + (ε : ℝ≥0∞) := by
+    unfold WDiss.density
+    simp only [Real.toNNReal_coe]
+    apply setLIntegral_mono' measurableSet_Ioc
+    intro t ht
+    apply (ENNReal.coe_le_coe.mpr (f.2.2 x _)).trans
+    rw [ENNReal.coe_add]
+    apply add_le_add_left
+    by_cases h : t ∈ T
+    · exact (ENNReal.coe_le_coe.mpr (hY _ _)).trans (by simp [E, h])
+    · have htr : t.toNNReal ≤ r₀ := by
+        apply Real.toNNReal_le_iff_le_coe.mpr
+        exact le_of_not_gt h
+      have hi : K.inv r₀ ≤ K.inv t.toNNReal :=
+        csInf_le_csInf' (kernelSublevel_nonempty K (Real.toNNReal_pos.mpr ht.1))
+          (fun u hu => hu.trans htr)
+      have hmul : s * K.inv t.toNNReal + ε ≤ (s + ε / K.inv r₀) * K.inv t.toNNReal := by
+        rw [add_mul]
+        apply add_le_add_right
+        calc ε = (ε / K.inv r₀) * K.inv r₀ := (div_mul_cancel₀ ε hpos.ne').symm
+          _ ≤ _ := by gcongr
+      simp only [E, Set.indicator_of_notMem h, add_zero]
+      exact ENNReal.coe_le_coe.mpr (Y.mono _ hmul)
+  have hmeasure : S ∩ T = Set.Ioc (r₀ : ℝ) (C : ℝ) := by
+    ext t
+    change (0 < t ∧ t ≤ (C : ℝ)) ∧ (r₀ : ℝ) < t ↔ (r₀ : ℝ) < t ∧ t ≤ (C : ℝ)
+    have hr : (0 : ℝ) ≤ r₀ := r₀.coe_nonneg
+    constructor
+    · exact fun h => ⟨h.2, h.1.2⟩
+    · exact fun h => ⟨⟨hr.trans_lt h.1, h.2⟩, h.1⟩
+  have herr : C - r₀ ≤ C * (C / r₀ - 1) := by
+    have hle : r₀ ≤ C := hrK.le
+    have heq : r₀ * (C / r₀ - 1) = C - r₀ := by
+      rw [mul_tsub, mul_one, mul_div_cancel₀ _ hr₀.ne']
+    rw [← heq]
+    gcongr
+  refine hcomp.trans ?_
+  rw [lintegral_add_right _ measurable_const, lintegral_add_right _ hE]
+  change (∫⁻ t in S, G t) + (∫⁻ t in S, E t) + (∫⁻ _ in S, (ε : ℝ≥0∞)) ≤ _
+  have hvol : (∫⁻ t in S, E t) = ((B * (C - r₀) : ℝ≥0) : ℝ≥0∞) := by
+    dsimp only [E]
+    rw [lintegral_indicator measurableSet_Ioi, Measure.restrict_restrict measurableSet_Ioi,
+      Set.inter_comm T S, hmeasure, setLIntegral_const, Real.volume_Ioc, ← NNReal.coe_sub hrK.le,
+      ENNReal.ofReal_coe_nnreal, ENNReal.coe_mul]
+  have hεvol : (∫⁻ _ in S, (ε : ℝ≥0∞)) = ((C * ε : ℝ≥0) : ℝ≥0∞) := by
+    dsimp only [S]
+    rw [setLIntegral_const, Real.volume_Ioc, sub_zero, ENNReal.ofReal_coe_nnreal,
+      ENNReal.coe_mul, mul_comm]
+  have hG : Y.density K (s + ε / K.inv r₀ : ℝ≥0) (f.1 x) = ∫⁻ t in S, G t := by
+    simp only [WDiss.density, Real.toNNReal_coe, S, C, G]
+  rw [hG]
+  rw [hvol, hεvol, add_assoc, ← ENNReal.coe_add]
+  apply add_le_add_right
+  apply ENNReal.coe_le_coe.mpr
+  rw [mul_assoc B C]
+  gcongr
 
 theorem wDiss_density_stability_counterexample (K : Kernel) (s s' : ℝ) (e : ℝ≥0) :
     ∃ (X Y : WDiss.{u}) (f : WDissHom X Y 1 1) (x : X.carrier),
@@ -778,11 +870,116 @@ theorem kdf_uniformContinuous_printed_false (K : Kernel) :
   rw [hout] at hle
   exact (not_le_of_gt (show (1 : ℝ≥0∞) < ⊤ by simp)) hle
 
+private noncomputable def kdfAcyclicMap (K : Kernel) {X Y : WDiss.{u}} (f : X ⟶ Y)
+    (hf : acyclicWDiss f) : kdfFunctor K X ⟶ kdfFunctor K Y where
+  app sk := ⟨fun x => ⟨f.1 x.1, by
+    have heq : X.density K sk.1 x.1 = Y.density K sk.1 (f.1 x.1) := by
+      unfold WDiss.density
+      simp only [hf.2.2]
+    exact x.2.imp_right (fun h => ⟨h.1, heq ▸ h.2⟩)⟩, fun a b => (hf.2.1 a.1 b.1).le⟩
+  naturality _ _ _ := rfl
+
+private theorem kdfAcyclicMap_acyclic (K : Kernel) {X Y : WDiss.{u}} (f : X ⟶ Y)
+    (hf : acyclicWDiss f) : levelwiseProp' acyclicDiss (kdfAcyclicMap K f hf) := by
+  intro sk
+  refine ⟨?_, fun a b => hf.2.1 a.1 b.1⟩
+  intro y
+  obtain ⟨x, hx⟩ := hf.1 y.1
+  have heq : X.density K sk.1 x = Y.density K sk.1 y.1 := by
+    unfold WDiss.density
+    simp only [hf.2.2, hx]
+  exact ⟨⟨x, y.2.imp_right (fun h => ⟨h.1, heq.symm ▸ h.2⟩)⟩, Subtype.ext hx⟩
+
+private noncomputable def kdfApproxMap (K : Kernel) {X Y : WDiss.{u}} {e z B r : ℝ≥0}
+    (f : WDissHom X Y e e) (hY : Y.IsBoundedBy B) (hr : 0 < r) (hrK : r < K.toFun 0)
+    (hez : e ≤ z) (hb : e / K.inv r ≤ z)
+    (hd : B * K.toFun 0 * (K.toFun 0 / r - 1) + K.toFun 0 * e ≤ z) :
+    kdfFunctor K X ⟶ kdfDiagramPow z (kdfFunctor K Y) where
+  app sk := ⟨fun x => ⟨f.1 x.1, by
+    change sk.2.unop - (z : ℝ) ≤ 0 ∨
+      (0 < sk.1 + (z : ℝ) ∧ ENNReal.ofReal (sk.2.unop - (z : ℝ)) ≤
+        Y.density K (sk.1 + (z : ℝ)) (f.1 x.1))
+    by_cases hk : sk.2.unop - (z : ℝ) ≤ 0
+    · exact Or.inl hk
+    have hx : 0 < sk.1 ∧ ENNReal.ofReal sk.2.unop ≤ X.density K sk.1 x.1 :=
+      x.2.resolve_left (by linarith [z.coe_nonneg])
+    refine Or.inr ⟨by linarith [z.coe_nonneg, hx.1], ?_⟩
+    have h := wDiss_density_stability K f hY hr hrK sk.1.toNNReal x.1
+    have hs : (↑(sk.1.toNNReal + e / K.inv r) : ℝ) ≤ sk.1 + z := by
+      rw [NNReal.coe_add, Real.coe_toNNReal _ hx.1.le]
+      exact add_le_add_right (by exact_mod_cast hb) _
+    rw [Real.coe_toNNReal _ hx.1.le] at h
+    have he : ENNReal.ofReal sk.2.unop ≤ Y.density K (sk.1 + z) (f.1 x.1) + (z : ℝ≥0∞) :=
+      hx.2.trans (h.trans (add_le_add (Y.density_mono K hs _) (ENNReal.coe_le_coe.mpr hd)))
+    apply ENNReal.le_of_add_le_add_right (show (z : ℝ≥0∞) ≠ ⊤ from ENNReal.coe_ne_top)
+    rw [← ENNReal.ofReal_coe_nnreal, ← ENNReal.ofReal_add (lt_of_not_ge hk).le z.coe_nonneg, sub_add_cancel]
+    simpa only [ENNReal.ofReal_coe_nnreal] using he⟩, fun a b => tsub_le_iff_right.mpr
+      ((f.2.1 a.1 b.1).trans (add_le_add_right (ENNReal.coe_le_coe.mpr hez) _))⟩
+  naturality _ _ _ := rfl
+
+private theorem kdfMap_val (K : Kernel) (X : WDiss.{u}) {s t : ℝ × ℝᵒᵖ} (h : s ⟶ t)
+    (x : ((kdfFunctor K X).obj s).carrier) : (((kdfFunctor K X).map h).1 x).1 = x.1 := rfl
+
+private theorem kdfApproxMap_val (K : Kernel) {X Y : WDiss.{u}} {e z B r : ℝ≥0}
+    (f : WDissHom X Y e e) (hY : Y.IsBoundedBy B) (hr : 0 < r) (hrK : r < K.toFun 0)
+    (hez : e ≤ z) (hb : e / K.inv r ≤ z)
+    (hd : B * K.toFun 0 * (K.toFun 0 / r - 1) + K.toFun 0 * e ≤ z)
+    (sk : ℝ × ℝᵒᵖ) (x : ((kdfFunctor K X).obj sk).carrier) :
+    (((kdfApproxMap K f hY hr hrK hez hb hd).app sk).1 x).1 = f.1 x.1 := rfl
+
+private theorem kdfInterleaved_of_wDissInterleaved (K : Kernel) {L : LPCat WDiss.{u}}
+    (hL : IsChangeOfEnrichment (pairFamily (1, 1)) wDissLQPCat L)
+    {X Y : WDiss.{u}} {e z B r : ℝ≥0} (hX : X.IsBoundedBy B) (hY : Y.IsBoundedBy B)
+    (hr : 0 < r) (hrK : r < K.toFun 0) (hez : e ≤ z) (hb : e / K.inv r ≤ z)
+    (hd : B * K.toFun 0 * (K.toFun 0 / r - 1) + K.toFun 0 * e ≤ z)
+    (hI : @IsInterleaved _ _ L X Y e) : KDFInterleaved (kdfFunctor K X) (kdfFunctor K Y) z := by
+  obtain ⟨E, hz, hc, hs⟩ := hL
+  obtain ⟨I⟩ := hI
+  let q := (pairFamily (1, 1)).toFun e
+  have hq : q = (e, e) := by simp [q, pairFamily]
+  have hcast {A D : WDiss.{u}} {p p' : ℝ≥0 × ℝ≥0} (h : p = p')
+      (F : wDissLQPCat.hom A D p) : (cast (congrArg (wDissLQPCat.hom A D) h) F).1 = F.1 := by
+    subst p'; rfl
+  let f₀ := cast (E X Y e) I.f
+  let g₀ := cast (E Y X e) I.g
+  let f : WDissHom X Y e e := cast (congrArg (wDissLQPCat.hom X Y) hq) f₀
+  let g : WDissHom Y X e e := cast (congrArg (wDissLQPCat.hom Y X) hq) g₀
+  have hf : f.1 = f₀.1 := hcast hq f₀
+  have hg : g.1 = g₀.1 := hcast hq g₀
+  have hgf : g₀.1 ∘ f₀.1 = id := by
+    have hh := congrArg (cast (E X X (e + e))) I.isPair.1
+    change cast (E X X _) (L.comp I.g I.f) = cast (E X X _) (L.S _ (L.homZero (𝟙 X))) at hh
+    rw [hc, hs, hz] at hh
+    exact congrArg Subtype.val hh
+  have hfg : f₀.1 ∘ g₀.1 = id := by
+    have hh := congrArg (cast (E Y Y (e + e))) I.isPair.2
+    change cast (E Y Y _) (L.comp I.f I.g) = cast (E Y Y _) (L.S _ (L.homZero (𝟙 Y))) at hh
+    rw [hc, hs, hz] at hh
+    exact congrArg Subtype.val hh
+  refine ⟨kdfApproxMap K f hY hr hrK hez hb hd, kdfApproxMap K g hX hr hrK hez hb hd, ?_, ?_⟩
+  · intro sk x
+    apply Subtype.ext
+    refine (kdfApproxMap_val K g hX hr hrK hez hb hd _ _).trans
+      ((congrArg g.1 (kdfApproxMap_val K f hY hr hrK hez hb hd sk x)).trans ?_)
+    have hx : g.1 (f.1 x.1) = x.1 := by
+      rw [hf, hg]
+      exact congrFun hgf x.1
+    exact hx.trans (kdfMap_val K X (kdfShiftMap z sk ≫ kdfShiftMap z _) x).symm
+  · intro sk y
+    apply Subtype.ext
+    refine (kdfApproxMap_val K f hY hr hrK hez hb hd _ _).trans
+      ((congrArg f.1 (kdfApproxMap_val K g hX hr hrK hez hb hd sk y)).trans ?_)
+    have hy : f.1 (g.1 y.1) = y.1 := by
+      rw [hf, hg]
+      exact congrFun hfg y.1
+    exact hy.trans (kdfMap_val K Y (kdfShiftMap z sk ≫ kdfShiftMap z _) y).symm
+
 /-- Theorem 6.5.22: stability of the kernel density filtration for weighted spaces.
 
 **Gap (error, Theorem 6.5.22).** Untruncated density sends arbitrarily close one-point
 weighted spaces to filtrations at infinite quotient distance (`kdf_uniformContinuous_counterexample`).
-Use the truncated filtration, canonical weighted morphisms, and target interleavings
+
+**Change.** Uses the truncated filtration, canonical weighted morphisms, and target interleavings
 that shift bandwidth up, density down, and allow the same spatial error. -/
 theorem kdf_uniformContinuous (K : Kernel) (B : ℝ≥0) [L : LPCat WDiss.{u}]
     [LD : LPCat (ℝ × ℝᵒᵖ ⥤ Diss.{u})]
@@ -792,7 +989,67 @@ theorem kdf_uniformContinuous (K : Kernel) (B : ℝ≥0) [L : LPCat WDiss.{u}]
       quotientInterleavingDist acyclicWDiss X.1 Y.1 < δ →
         quotientInterleavingDist (levelwiseProp' (J := ℝ × ℝᵒᵖ) acyclicDiss)
           (kdfFunctor K X.1) (kdfFunctor K Y.1) ≤ ε := by
-  sorry
+  intro ε hε
+  obtain ⟨v, hv, hv'⟩ := exists_between (lt_min hε (by norm_num : (0 : ℝ≥0∞) < 1))
+  have hvfin := ne_top_of_lt (hv'.trans_le (min_le_right _ _))
+  let z := v.toNNReal
+  have hz : (z : ℝ≥0∞) = v := ENNReal.coe_toNNReal hvfin
+  have hzpos : 0 < z := ENNReal.coe_pos.mp (hz ▸ hv)
+  let C := K.toFun 0
+  have hC : 0 < C := by
+    by_contra! h
+    have hzero (r : ℝ≥0) : K.toFun r = 0 := le_antisymm ((K.anti (show 0 ≤ r from zero_le)).trans h) zero_le
+    have hi := K.integral_pos
+    simp [hzero] at hi
+  let t := z / (2 * (B * C + 1))
+  have ht : 0 < t := div_pos hzpos (by positivity)
+  let r := C / (1 + t)
+  have hr : 0 < r := div_pos hC (by positivity)
+  have hrC : r < C := div_lt_self hC (by simpa using ht)
+  have hratio : C / r - 1 = t := by
+    dsimp [r]
+    rw [div_div_eq_mul_div, mul_div_cancel_left₀ _ hC.ne', add_tsub_cancel_left]
+  let a := min z (min (z * K.inv r) (z / (2 * (C + 1))))
+  have ha : 0 < a := lt_min hzpos (lt_min (mul_pos hzpos (kernelInv_pos K hr hrC))
+    (div_pos hzpos (by positivity)))
+  have hat : a ≤ z := min_le_left _ _
+  have hab : a ≤ z * K.inv r := (min_le_right _ _).trans (min_le_left _ _)
+  have hae : a ≤ z / (2 * (C + 1)) := (min_le_right _ _).trans (min_le_right _ _)
+  have ht' : B * C * t ≤ z / 2 := by
+    calc B * C * t ≤ (B * C + 1) * t := by gcongr; exact le_self_add
+      _ = z / 2 := by
+        dsimp [t]
+        rw [← div_div, mul_div_cancel₀ _ (by positivity : B * C + 1 ≠ 0)]
+  have ha' : C * a ≤ z / 2 := by
+    calc C * a ≤ (C + 1) * (z / (2 * (C + 1))) := by gcongr; exact le_self_add
+      _ = z / 2 := by
+        rw [← div_div, mul_div_cancel₀ _ (by positivity : C + 1 ≠ 0)]
+  have hbudget : B * C * (C / r - 1) + C * a ≤ z := by
+    rw [hratio]
+    exact (add_le_add ht' ha').trans (add_halves z).le
+  refine ⟨a, ENNReal.coe_pos.mpr ha, fun X Y hXY => ?_⟩
+  rw [quotientInterleavingDist_eq_inf_acyclicCover (isStableUnderWeightedPullbacks_acyclicWDiss L hL)] at hXY
+  simp only [iInf_lt_iff] at hXY
+  obtain ⟨e, ⟨X', Y', f, g, hf, hg, hI⟩, he⟩ := hXY
+  have hea : e ≤ a := ENNReal.coe_le_coe.mp he.le
+  have hX' : X'.IsBoundedBy B := fun x s => (hf.2.2 x s).symm ▸ X.2 (f.1 x) s
+  have hY' : Y'.IsBoundedBy B := fun y s => (hg.2.2 y s).symm ▸ Y.2 (g.1 y) s
+  have hB' : B * C * (C / r - 1) + C * e ≤ z :=
+    (show B * C * (C / r - 1) + C * e ≤ _ by gcongr).trans hbudget
+  have hshift : e / K.inv r ≤ z := (div_le_iff₀ (kernelInv_pos K hr hrC)).mpr (hea.trans hab)
+  have hI' : IsInterleaved (kdfFunctor K X') (kdfFunctor K Y') z := (hLD _ _ z).mpr
+    (kdfInterleaved_of_wDissInterleaved K hL hX' hY' hr hrC (hea.trans hat) hshift hB' hI)
+  let W := levelwiseProp' (J := ℝ × ℝᵒᵖ) acyclicDiss
+  have hQ := weaklyEquivalent_equivalence W
+  have hF : WeaklyEquivalent W (kdfFunctor K X') (kdfFunctor K X.1) :=
+    Relation.EqvGen.rel _ _ ⟨kdfAcyclicMap K f hf, kdfAcyclicMap_acyclic K f hf⟩
+  have hG : WeaklyEquivalent W (kdfFunctor K Y') (kdfFunctor K Y.1) :=
+    Relation.EqvGen.rel _ _ ⟨kdfAcyclicMap K g hg, kdfAcyclicMap_acyclic K g hg⟩
+  unfold quotientInterleavingDist quotientInterleavingDistOf
+  rw [quotientDist_isInvariant _ _ hQ _ _ _ _ (hQ.symm hF) (hQ.symm hG)]
+  apply (quotientDist_le _ _ _ _).trans (le_trans (iInf₂_le_of_le z hI' le_rfl) _)
+  rw [hz]
+  exact hv'.le.trans (min_le_left _ _)
 
 /-- Theorem 6.5.23: for compact metric probability spaces,
 `(d_I^{wDiss_{(1,1)}})/≃ (X, Y) ≤ 2 d_GHP (X, Y)`.

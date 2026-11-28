@@ -21,9 +21,7 @@ We present it, as the thesis remarks, as *a category with extra structure*: the 
 `Category C` is the underlying category `C₀`, and `LPCat C` adds the approximate morphisms
 `hom x y ε` (with `hom x y 0 ≃ (x ⟶ y)`), composition, and shifts. Composition indices are
 written exactly as in the thesis, `comp g f : hom x z (ε + δ)`, and the unit/associativity
-laws are stated by re-indexing along `add_zero`, `zero_add`, `add_assoc`.
-
-Most proofs are given; the remaining ones are `sorry`. -/
+laws are stated by re-indexing along `add_zero`, `zero_add`, `add_assoc`. -/
 
 section Basic
 
@@ -345,9 +343,7 @@ Diagrams (3.2.1; see `LPCat.Commutes`), free locally persistent categories (3.2.
 powers and copowers by representables (3.2.3), weighted pullbacks (3.2.4), weighted
 sequential limits (3.2.5) and terminal midpoints (3.2.6).
 Section 3.2.7 (these as weighted limits) is omitted: it needs the enriched functor category
-from the abstract class `FunctorHoms`, which has no instance here.
-
-Proved: 3.2.11 and the `ε = 0` symmetry of weighted pullbacks; the rest are `sorry`. -/
+from the abstract class `FunctorHoms`, which has no instance here. -/
 
 section Constructions
 
