@@ -15,8 +15,9 @@ namespace P2411_19319
 
 variable (k : Type) [Field k]
 
-/-- Proposition 5.1 (p. 15), correctness, corrected: line 9 also checks `f_T(x) = f_T(y)`.
-Proof: `prop5_1_iso` and `prop5_1_indec`. -/
+/-- Proposition 5.1 (p. 15), correctness.
+
+**Change.** Proves correctness for the version of Algorithm 1 that also checks `f_T(x) = f_T(y)` in line 9. -/
 theorem prop5_1 : Alg1Correct k true :=
   fun Q T sel h => ⟨prop5_1_iso k Q T sel h, prop5_1_indec k Q T sel h⟩
 

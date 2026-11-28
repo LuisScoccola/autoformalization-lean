@@ -1323,7 +1323,11 @@ theorem lemma5_2 (M : Rep2 k) (hM : PFD M) (p : Grade2) (m : SquareKind → ℕ)
   dsimp only [koszulBetti]
   exact ⟨by omega, by omega, by omega⟩
 
-/-- Lemma 5.2, p. 24. **Gap (error).** The equalizer counts more than type j. Use the intersection of the incoming images modulo the diagonal image. -/
+/-- Lemma 5.2, p. 24.
+
+**Gap (error).** The equalizer counts more than type j.
+
+**Change.** Counts type j by taking the intersection of the incoming images modulo the diagonal image. -/
 theorem square_j_multiplicity (M : Rep2 k) (hM : PFD M) (p : Grade2) (m : SquareKind → ℕ)
     (e : (localSquare p).monotone.functor ⋙ M ≅ squareSum k m) :
     m .j = Module.finrank k (((xMap M).app p).hom.range ⊓ ((yMap M).app p).hom.range : Submodule k (M.obj p)) -

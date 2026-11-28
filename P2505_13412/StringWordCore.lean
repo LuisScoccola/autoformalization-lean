@@ -4005,7 +4005,11 @@ private theorem rep_iso_comp_inverse {L M N : Q.Rep k} (e : Iso L N) (f : Iso M 
     let instE : IsIso (e.toMap.app v) := e.isIso v
     infer_instance
 
-/-- Theorem 2.2, p. 13. **Gap (error).** Reversing the primitive period inverts its Laurent operator. -/
+/-- Theorem 2.2, p. 13, the band isomorphism criterion.
+
+**Gap (error).** The stated criterion does not distinguish rotation from reversal of the period.
+
+**Change.** Tests similarity to the inverse Laurent operator when the primitive periods agree by reversal and rotation. -/
 theorem band_iso_iff (hQ : Q.IsString) (W Z : CycleWord Q) (hW : W.Primitive) (hZ : Z.Primitive)
     (A B : LaurentSpace k) (hA : A.Indecomposable) (hB : B.Indecomposable) :
     Nonempty (Iso (W.rep A) (Z.rep B)) ↔

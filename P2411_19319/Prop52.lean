@@ -586,8 +586,9 @@ theorem alg52_main (Q : RTree) (T : QuivOver Q.Q) (hT : T.IsForest)
     exact alg52_indec_iso k
       (alg52_comp_iso k T (T.graph.connectedComponentMk v0) sel _ (hs _) v0 rfl).some (hind _ _)
 
-/-- Proposition 5.2 (p. 18), correctness, corrected: line 9 of Algorithm 1 also checks
-`f_T(x) = f_T(y)`. Proof uses `alg3_correct` and `prop5_1`. -/
+/-- Proposition 5.2 (p. 18), correctness.
+
+**Change.** Proves correctness for the version of Algorithm 2 that calls the corrected Algorithm 1 from Proposition 5.1. -/
 theorem prop5_2 : Alg2Correct k true := by
   intro Q F sel h
   obtain ⟨hF, ⟨e⟩⟩ := QFiltration.alg3_correct k F

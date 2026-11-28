@@ -521,8 +521,9 @@ theorem cellular_presentation_stability [T2Space X] {K : Set X} [CWComplex K]
   simpa only [Fin.sum_univ_one, GridFunction.displacement, cellSumDistance, hG] using hw'
 
 /-- Corollary 8.3, p. 20. Betti bottleneck stability for sublevel-set persistence.
-**Gap (missing hypothesis).** The printed bound requires `n ≥ 2`.
-Results used: Theorem 1.1 and the interleaving of sublevel inclusions. -/
+**Gap (missing hypothesis).** The printed coefficient vanishes at `n = 1`, where the distance can be positive.
+
+**Change.** Requires `n ≥ 2`. -/
 theorem corollary8_3_bottleneck [T2Space X] {K : Set X} [CWComplex K]
     [Fintype (CWCells K)] (hn : 2 ≤ n) {f g : CWCells K → Grade n}
     (hf : MonotoneCellGrades f) (hg : MonotoneCellGrades g) :
