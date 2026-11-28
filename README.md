@@ -6,7 +6,7 @@ Lean formalizations of papers by Luis Scoccola.
 
 | Project | Work | Hand-written lines | Sorry-free hand-written theorems | Generated certificate statements | `sorry` | Main results proved | Gaps found | Axioms (except `sorryAx`) |
 |:---|:---|---:|---:|---:|---:|---:|---:|:---|
-| [ScoccolaPhd](ScoccolaPhd/README.md) | Luis N. Scoccola, *Locally Persistent Categories and Metric Properties of Interleaving Distances* (PhD thesis, Western University, 2020) | 20,662 | 793/798 | 0 | 4 | 10/16 | 24 (3 open) | `Classical.choice`, `Quot.sound`, `propext` |
+| [ScoccolaPhd](ScoccolaPhd/README.md) | Luis N. Scoccola, *Locally Persistent Categories and Metric Properties of Interleaving Distances* (PhD thesis, Western University, 2020) | 20,662 | 793/798 | 0 | 4 | 13/16 | 24 (3 open) | `Classical.choice`, `Quot.sound`, `propext` |
 | [P2411_19319](P2411_19319/README.md) | Riju Bindua, Thomas Brüstle, Luis Scoccola, *Decomposing zero-dimensional persistent homology over rooted tree quivers* ([arXiv:2411.19319](https://arxiv.org/abs/2411.19319), 2024) | 13,937 | 578/578 | 0 | 0 | 7/7 | 11 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
 | [Persistence](Persistence/README.md) | Autoformalization project, *Shared persistence library* (Lean library, 2026) | 3,061 | 128/128 | 0 | 0 | 1/1 | 0 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |
 | [P2410_22242](P2410_22242/README.md) | Yuan Luo, Dmitriy Morozov, Luis Scoccola, *Computing Betti tables and minimal presentations of zero-dimensional persistent homology* ([arXiv:2410.22242](https://arxiv.org/abs/2410.22242), 2024) | 13,111 | 525/525 | 0 | 0 | 10/10 | 14 (0 open) | `Classical.choice`, `Quot.sound`, `propext` |

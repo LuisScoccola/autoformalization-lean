@@ -25,12 +25,12 @@ The formalization covers Chapters 2 through 6.
 | Prop. 3.2.19 (terminal midpoints) | [`hasTerminalMidpoints_of_powered`](Chapter3Section2PowersLimits.lean#L667) | 0 | **proved** |
 | Theorem D (4.4.2) | [`interleavingDist_intrinsic`](Chapter4Section1QuotientDistances.lean#L568) | 0 | **proved** |
 | Theorem D (4.4.2 with Prop. 3.2.19) | [`interleavingDist_intrinsic_of_powered`](Chapter4Section3CompletenessObservable.lean#L1036) | 0 | **proved** |
-| Theorem E (Theorem 6.1.7) | [`homotopyInterleavingDist_persistent`](Chapter6Section1DissimilarityFiltrations.lean#L416) | — | not measured |
-| Theorem F (Proposition 6.2.21, uniform continuity) | [`gromovHausdorff_universal`](Chapter6Section2MetricSpaces.lean#L1131) | — | not measured |
-| Theorem F (Proposition 6.2.21, Lipschitz bound) | [`gromovHausdorff_universal_lipschitz`](Chapter6Section2MetricSpaces.lean#L1187) | — | not measured |
-| Theorem G (Proposition 5.1.11, levelwise acyclicity) | [`exists_levelwise_functor`](Chapter5Section1ChangeOfEnrichment.lean#L1581) | — | **partial**: does not state the Lipschitz bounds. Lean: not measured |
-| Theorem H (Theorem 6.5.1, kernel density filtration) | [`kdf_uniformContinuous`](Chapter6Section5ClusteringDiagrams.lean#L787) | — | **partial**: states an intermediate bound for truncated filtrations on bounded weighted spaces, not the full Gromov–Hausdorff–Prokhorov bound. Lean: not measured |
-| Theorem I (Theorem 6.7.2, right-continuous q-tame persistent sets) | [`rtSet_geodesic_complete`](Chapter6Section7PersistentSetMetric.lean#L493) | — | **partial**: covers the right-continuous subcategory. Lean: not measured |
+| Theorem E (Theorem 6.1.7) | [`homotopyInterleavingDist_persistent`](Chapter6Section1DissimilarityFiltrations.lean#L416) | 0 | **proved** |
+| Theorem F (Proposition 6.2.21, uniform continuity) | [`gromovHausdorff_universal`](Chapter6Section2MetricSpaces.lean#L1131) | 0 | **proved** |
+| Theorem F (Proposition 6.2.21, Lipschitz bound) | [`gromovHausdorff_universal_lipschitz`](Chapter6Section2MetricSpaces.lean#L1187) | 0 | **proved** |
+| Theorem G (Proposition 5.1.11, levelwise acyclicity) | [`exists_levelwise_functor`](Chapter5Section1ChangeOfEnrichment.lean#L1581) | 0 | **partial**: does not state the Lipschitz bounds. Lean: proved |
+| Theorem H (Theorem 6.5.1, kernel density filtration) | [`kdf_uniformContinuous`](Chapter6Section5ClusteringDiagrams.lean#L787) | 1 | **partial**: states an intermediate bound for truncated filtrations on bounded weighted spaces, not the full Gromov–Hausdorff–Prokhorov bound. Lean: open (contains `sorry`) |
+| Theorem I (Theorem 6.7.2, right-continuous q-tame persistent sets) | [`rtSet_geodesic_complete`](Chapter6Section7PersistentSetMetric.lean#L493) | 0 | **partial**: covers the right-continuous subcategory. Lean: proved |
 
 *Open `sorry` declarations* counts distinct declarations in this project that contain `sorry`
 and are reached through the result's statement or proof, including the result itself when it
