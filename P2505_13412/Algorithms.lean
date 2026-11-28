@@ -501,6 +501,40 @@ private theorem generators_le_relations (M : Rep2 k) (hM : FiniteRep M) (C : Res
   have hd := LinearMap.finrank_le_finrank_of_surjective hs
   rwa [free_finrank_full (C.g 0) p h0, free_finrank_full (C.g 1) p h1] at hd
 
+abbrev BirthWrite (p q : ℕ) := Fin p ⊕ ((Fin q ⊕ Fin p) ⊕ (Fin p × (Fin q ⊕ Fin p)))
+
+def birthWrite {p q : ℕ} (a : Fin p → Grade2) (b : Fin q → Grade2)
+    (A : Matrix (Fin p) (Fin q) k) : BirthWrite p q → Grade2 ⊕ k
+  | .inl i => .inl (a i)
+  | .inr (.inl (.inl j)) => .inl (b j)
+  | .inr (.inl (.inr j)) => .inl (a j + (1, 1))
+  | .inr (.inr (i, .inl j)) => .inr (A i j)
+  | .inr (.inr (i, .inr j)) => .inr (if i = j then 1 else 0)
+
+theorem birthWrite_coefficients {p q : ℕ} (a : Fin p → Grade2) (b : Fin q → Grade2)
+    (A : Matrix (Fin p) (Fin q) k) (i : Fin p) (j : Fin q ⊕ Fin p) :
+    birthWrite a b A (.inr (.inr (i, j))) = Sum.inr (Matrix.fromCols A 1 i j) := by
+  cases j <;> simp [birthWrite, Matrix.one_apply]
+
+/-- **Change.** Count the dense birth construction in a unit-cost random-access model.
+Each index specifies one write. The branch, address arithmetic, input access, grade addition,
+and index equality test take bounded work. The bound counts these
+instructions for nonzero generator count, not bit operations on grades or field elements. -/
+theorem proposition8_1_birth_writes (M : Rep2 k) (hM : FiniteRep M) (C : Resolution M)
+    (hC : C.IsRes 1) (hp : 0 < Nat.card (C.I 0)) :
+    Fintype.card (BirthWrite (Nat.card (C.I 0)) (Nat.card (C.I 1))) ≤ 5 * denseEntries C := by
+  generalize he : Nat.card (C.I 0) = p at hp ⊢
+  generalize hf : Nat.card (C.I 1) = q at ⊢
+  have hpq : p ≤ q := he ▸ hf ▸ generators_le_relations M hM C hC
+  simp only [Fintype.card_sum, Fintype.card_prod, Fintype.card_fin]
+  unfold denseEntries
+  rw [he, hf]
+  have hh : q ≤ p * q := by
+    simpa only [one_mul] using Nat.mul_le_mul_right q (show 1 ≤ p from hp)
+  have hm : p * p ≤ p * q := Nat.mul_le_mul_left p hpq
+  rw [Nat.mul_add]
+  omega
+
 private theorem pad_relations (M : Rep2 k) (C : Resolution M) (hC : C.IsRes 1) (q : ℕ)
     (h : Nat.card (C.I 1) ≤ q) : ∃ D : Resolution M, D.IsRes 1 ∧
       Nat.card (D.I 0) = Nat.card (C.I 0) ∧ Nat.card (D.I 1) = q := by
@@ -914,7 +948,11 @@ private theorem dual_birth_small {M : Rep2 k} (hM : FiniteRep M) (C : Resolution
     finsum_min_betti hC 0 (by decide)] at he
   exact ⟨G, isRes_of_isMinRes hG, by omega, hg₁⟩
 
-/-- Proposition 8.1, pp. 33–34. **Gap (error).** The dense death presentation has a quadratic bound in q. -/
+/-- Proposition 8.1, pp. 33–34. **Gap (error).** The dense death presentation has a quadratic bound in q.
+
+**Change.** `proposition8_1_birth_writes` bounds the birth construction in a unit-cost model.
+The cubic death runtime is not stated. This proof uses existence of resolution completion and
+minimization, not an implementation with a cost bound. -/
 theorem proposition8_1 (M : Rep2 k) (hM : FiniteRep M) (C : Resolution M) (hC : C.IsRes 1) :
     (∃ B : Resolution (birthXY M), B.IsRes 1 ∧
       denseEntries B ≤ Nat.card (C.I 0) * (Nat.card (C.I 1) + Nat.card (C.I 0))) ∧

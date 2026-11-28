@@ -380,9 +380,9 @@ label = "Corollary G (classification of finite spread sums)"
 name = "P2505_13412.corollaryG"
 
 [[P2505_13412.main]]
-label = "Proposition 8.1 (corrected presentation size bounds)"
+label = "Proposition 8.1 (corrected presentation sizes and birth write count)"
 name = "P2505_13412.proposition8_1"
-partial = "runtime bounds are not formalized"
+partial = "the birth construction has a unit-cost write bound; the cubic death runtime is not formalized"
 
 [P2306_03801]
 title = "Stable Vectorization of Multiparameter Persistent Homology using Signed Barcodes as Measures"

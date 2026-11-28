@@ -18,7 +18,7 @@ Build with `lake build P2505_13412`.
 | Corollary E (simplicial homology bound) | [`corollaryE_simplicial`](Simplicial.lean#L208) | 0 | **proved** |
 | Theorem F (boundary component decomposition) | [`theoremF`](BoundaryDecomposition.lean#L797) | 0 | **proved** |
 | Corollary G (classification of finite spread sums) | [`corollaryG`](BoundaryDecomposition.lean#L2185) | 0 | **proved** |
-| Proposition 8.1 (corrected presentation size bounds) | [`proposition8_1`](Algorithms.lean#L918) | 0 | **partial**: runtime bounds are not formalized. Lean: proved |
+| Proposition 8.1 (corrected presentation sizes and birth write count) | [`proposition8_1`](Algorithms.lean#L956) | 0 | **partial**: the birth construction has a unit-cost write bound; the cubic death runtime is not formalized. Lean: proved |
 
 *Open `sorry` declarations* counts distinct declarations in this project that contain `sorry`
 and are reached through the result's statement or proof, including the result itself when it
@@ -34,9 +34,9 @@ only the stated portion of the source result and is not counted as proved in the
 
 | Severity | Where | Kind | Lean | Status | Note |
 |:---|:---|:---|:---|:---|:---|
-| high | Lemma 8.3 | error | [`lemma8_3`](Algorithms.lean#L540) | formalized | The dual dense matrix has at most q² entries, not O(pq) in general. |
-| high | Proposition 8.1 | error | [`proposition8_1`](Algorithms.lean#L917) | formalized | The dense death presentation has a quadratic bound in q. |
-| high | Lemma 8.3 | error | [`dense_bound_counterexample`](Algorithms.lean#L1322) | formalized | The modules k[x,y]/(x,y)^n have linear input and quadratic output. |
+| high | Lemma 8.3 | error | [`lemma8_3`](Algorithms.lean#L574) | formalized | The dual dense matrix has at most q² entries, not O(pq) in general. |
+| high | Proposition 8.1 | error | [`proposition8_1`](Algorithms.lean#L951) | formalized | The dense death presentation has a quadratic bound in q. |
+| high | Lemma 8.3 | error | [`dense_bound_counterexample`](Algorithms.lean#L1360) | formalized | The modules k[x,y]/(x,y)^n have linear input and quadratic output. |
 | high | Lemma 5.2 | error | [`square_j_multiplicity`](Betti.lean#L1326) | formalized | The equalizer counts more than type j. |
 | high | — | error | [`cycleGradeTrace`](BoundaryCycles.lean#L174) | formalized | Every additional pair of switches records one additional occurrence of the grade. |
 | high | Lemma 6.13 | error | [`lemma6_13`](BoundaryCycles.lean#L1610) | formalized | The repaired construction retains run lengths and has an inverse up to rotation. |
@@ -61,6 +61,8 @@ when the declaration carrying the note is `sorry`-free.
 
 | Where | Lean | Change |
 |:---|:---|:---|
+| — | [`proposition8_1_birth_writes`](Algorithms.lean#L519) | Count the dense birth construction in a unit-cost random-access model. Each index specifies one write. The branch, address arithmetic, input access, grade addition, and index equality test take bounded work. The bound counts these instructions for nonzero generator count, not bit operations on grades or field elements. |
+| Proposition 8.1 | [`proposition8_1`](Algorithms.lean#L951) | `proposition8_1_birth_writes` bounds the birth construction in a unit-cost model. The cubic death runtime is not stated. This proof uses existence of resolution completion and minimization, not an implementation with a cost bound. |
 | Lemma 5.2 | [`square_j_multiplicity`](Betti.lean#L1326) | Counts type j by taking the intersection of the incoming images modulo the diagonal image. |
 | Theorem 2.2 | [`band_iso_iff`](StringWordCore.lean#L4008) | Tests similarity to the inverse Laurent operator when the primitive periods agree by reversal and rotation. |
 
@@ -72,7 +74,7 @@ when the declaration carrying the note is `sorry`-free.
 
 | Prefix | File | Lines | Statements | Defs | Types | `sorry`s | Max statement DAG (statement) | Max proof DAG (proof) | Max proof dependency footprint | Theorems with `sorry` |
 |:---|:---|---:|---:|---:|---:|---:|:---|:---|:---|:---|
-|  | [Algorithms.lean](Algorithms.lean) | 1,390 | 54 | 3 | 0 | 0 | 1,189 (<code>dual_koszul_ranks</code>) | 16,460 (<code>death_dual_birth</code>) | [<code>extend_to_two</code>](Algorithms.lean#L949) | — |
+|  | [Algorithms.lean](Algorithms.lean) | 1,428 | 56 | 5 | 0 | 0 | 1,189 (<code>dual_koszul_ranks</code>) | 16,460 (<code>death_dual_birth</code>) | [<code>extend_to_two</code>](Algorithms.lean#L987) | — |
 |  | [BandRealization.lean](BandRealization.lean) | 1,291 | 101 | 25 | 2 | 0 | 2,849 (<code>BandComparisons.mk.injEq</code>) | 69,820 (<code>port_table</code>) | [<code>coordY</code>](BandRealization.lean#L418) | — |
 |  | [Basic.lean](Basic.lean) | 105 | 5 | 28 | 0 | 0 | 223 (<code>incoming._proof_2</code>) | 446 (<code>deathX._proof_1</code>) | [<code>cubeStep_nonneg</code>](Basic.lean#L95) | — |
 |  | [Betti.lean](Betti.lean) | 2,547 | 80 | 23 | 3 | 0 | 4,072 (<code>dot_diagonal_quotient_rank._proof_1_2</code>) | 34,814 (<code>square_has_retract</code>) | [<code>lemma5_1</code>](Betti.lean#L1222) | — |
@@ -133,7 +135,7 @@ when the declaration carrying the note is `sorry`-free.
 |  | [StringWordCore.lean](StringWordCore.lean) | 4,032 | 139 | 19 | 5 | 0 | 1,149 (<code>BoundQuiver.occurrence_relabel_apply_single</code>) | 16,964 (<code>BoundQuiver.pfd_sum_cancel</code>) | [<code>BoundQuiver.finite_relation_minimal</code>](StringWordCore.lean#L1780) | — |
 |  | [StringWords.lean](StringWords.lean) | 2 | 0 | 0 | 0 | 0 | — | — | — | — |
 |  | [P2505_13412.lean](../P2505_13412.lean) | 17 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **28,601** | **1,271** | **448** | **65** | **0** | **18,843** (<code>lemma6_4._proof_1_3</code>) | **69,820** (<code>port_table</code>) | | |
+| **Total / maximum** | | **28,639** | **1,273** | **450** | **65** | **0** | **18,843** (<code>lemma6_4._proof_1_3</code>) | **69,820** (<code>port_table</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.
