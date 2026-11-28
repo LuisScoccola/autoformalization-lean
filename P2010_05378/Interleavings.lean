@@ -178,11 +178,18 @@ private theorem postcompose_interleaved {D E : Type*} [Category* D] [Category* E
     erw [← Functor.map_comp, interleaving_fg I]
     rfl
 
-private theorem fibrant_span {E : Type*} [Category* E] [HasFiniteLimits E]
-    (N : ScoccolaPhd.ModelStructure E) {A B : {X : E // N.Fib (terminal.from X)}}
-    (h : Relation.EqvGen (fun X Y : {X : E // N.Fib (terminal.from X)} =>
-      ∃ f : X.val ⟶ Y.val, N.W f) A B) :
-    ∃ (T : E) (a : T ⟶ A.val) (b : T ⟶ B.val), (N.Fib ⊓ N.W) a ∧ (N.Fib ⊓ N.W) b := by
+private theorem pointwise_pullback [HasLimits C] {D : Type} [Category D] {W : MorphismProperty C}
+    [W.IsStableUnderBaseChange] {X Y Z U : D ⥤ C} {a : U ⟶ X} {b : U ⟶ Y}
+    {f : X ⟶ Z} {g : Y ⟶ Z} (sq : IsPullback a b f g)
+    (hg : W.functorCategory D g) : W.functorCategory D a :=
+  fun i => W.of_isPullback (sq.flip.map ((evaluation D C).obj i)) (hg i)
+
+private theorem fibrant_span [HasLimits C] (N : ScoccolaPhd.ModelStructure C)
+    {D : Type} [Category D] {A B : {X : D ⥤ C // N.Fib.functorCategory D (terminal.from X)}}
+    (h : Relation.EqvGen (fun X Y : {X : D ⥤ C // N.Fib.functorCategory D (terminal.from X)} =>
+      ∃ f : X.val ⟶ Y.val, N.W.functorCategory D f) A B) :
+    ∃ (T : D ⥤ C) (a : T ⟶ A.val) (b : T ⟶ B.val),
+      (N.Fib ⊓ N.W).functorCategory D a ∧ (N.Fib ⊓ N.W).functorCategory D b := by
   let := N.twoOutOfThree
   have hFib : N.Fib = (N.Cof ⊓ N.W).rlp := by
     rw [← N.wfs₂_L, ← N.wfs₂_R, N.wfs₂.R_eq]
@@ -194,54 +201,72 @@ private theorem fibrant_span {E : Type*} [Category* E] [HasFiniteLimits E]
   have : (N.Fib ⊓ N.W).ContainsIdentities := hTF ▸ inferInstanceAs (N.Cof.rlp.ContainsIdentities)
   have : (N.Fib ⊓ N.W).IsStableUnderComposition := hTF ▸ inferInstanceAs (N.Cof.rlp.IsStableUnderComposition)
   let R := N.wfs₂
-  have span {X Y : E} (hX : N.Fib (terminal.from X)) (hY : N.Fib (terminal.from Y))
-      (f : X ⟶ Y) (hf : N.W f) :
-      ∃ (T : E) (a : T ⟶ X) (b : T ⟶ Y), (N.Fib ⊓ N.W) a ∧ (N.Fib ⊓ N.W) b := by
-    let g := Arrow.mk (prod.lift (𝟙 X) f)
-    let j := R.ι.app g
-    let p := R.π.app g
-    have hj : N.W j := by
-      have h := R.ι_mem g
-      exact (show (N.Cof ⊓ N.W) j by rwa [← N.wfs₂_L]).2
-    have hp : N.Fib p := by
+  have span {X Y : D ⥤ C} (hX : N.Fib.functorCategory D (terminal.from X))
+      (hY : N.Fib.functorCategory D (terminal.from Y)) (f : X ⟶ Y)
+      (hf : N.W.functorCategory D f) :
+      ∃ (T : D ⥤ C) (a : T ⟶ X) (b : T ⟶ Y),
+        (N.Fib ⊓ N.W).functorCategory D a ∧ (N.Fib ⊓ N.W).functorCategory D b := by
+    let k := prod.lift (𝟙 X) f
+    let G : D ⥤ Arrow C := {
+      obj := fun i => Arrow.mk (k.app i)
+      map := fun v => Arrow.homMk (X.map v) ((X ⨯ Y).map v) (k.naturality v)
+      map_id := fun i => by
+        apply Arrow.hom_ext
+        · exact X.map_id i
+        · exact (X ⨯ Y).map_id i
+      map_comp := fun v w => by
+        apply Arrow.hom_ext
+        · exact X.map_comp v w
+        · exact (X ⨯ Y).map_comp v w }
+    let j := Functor.whiskerLeft G R.ι
+    let p := Functor.whiskerLeft G R.π
+    have fac : j ≫ p = k := NatTrans.ext (funext fun i => R.fac (G.obj i))
+    have hj (i : D) : N.W (j.app i) := by
+      have h := R.ι_mem (G.obj i)
+      exact (show (N.Cof ⊓ N.W) (j.app i) by rwa [← N.wfs₂_L]).2
+    have hp (i : D) : N.Fib (p.app i) := by
       rw [← N.wfs₂_R]
-      exact R.π_mem g
-    have hpb : IsPullback (prod.fst : X ⨯ Y ⟶ X) prod.snd (terminal.from X) (terminal.from Y) :=
-      IsPullback.of_hasBinaryProduct' X Y
-    have hfst : N.Fib (prod.fst : X ⨯ Y ⟶ X) := N.Fib.of_isPullback hpb.flip hY
-    have hsnd : N.Fib (prod.snd : X ⨯ Y ⟶ Y) := N.Fib.of_isPullback hpb hX
-    refine ⟨_, p ≫ prod.fst, p ≫ prod.snd, ⟨N.Fib.comp_mem _ _ hp hfst, ?_⟩,
-      ⟨N.Fib.comp_mem _ _ hp hsnd, ?_⟩⟩
-    · refine N.W.of_precomp j _ hj ?_
-      erw [← Category.assoc, R.fac g, prod.lift_fst]
-      exact ((N.Fib ⊓ N.W).id_mem X).2
-    · refine N.W.of_precomp j _ hj ?_
-      erw [← Category.assoc, R.fac g, prod.lift_snd]
-      exact hf
+      exact R.π_mem (G.obj i)
+    have hpb := IsPullback.of_hasBinaryProduct' X Y
+    have hfst := pointwise_pullback hpb hY
+    have hsnd := pointwise_pullback hpb.flip hX
+    refine ⟨_, p ≫ prod.fst, p ≫ prod.snd,
+      fun i => ⟨N.Fib.comp_mem _ _ (hp i) (hfst i), ?_⟩,
+      fun i => ⟨N.Fib.comp_mem _ _ (hp i) (hsnd i), ?_⟩⟩
+    · refine N.W.of_precomp (j.app i) _ (hj i) ?_
+      change N.W ((j ≫ p ≫ prod.fst).app i)
+      rw [← Category.assoc, fac, prod.lift_fst]
+      exact ((N.Fib ⊓ N.W).id_mem (X.obj i)).2
+    · refine N.W.of_precomp (j.app i) _ (hj i) ?_
+      change N.W ((j ≫ p ≫ prod.snd).app i)
+      rw [← Category.assoc, fac, prod.lift_snd]
+      exact hf i
   induction h with
   | rel X Y h =>
     obtain ⟨f, hf⟩ := h
     exact span X.property Y.property f hf
   | refl X =>
-    exact ⟨X.val, 𝟙 _, 𝟙 _, (N.Fib ⊓ N.W).id_mem _, (N.Fib ⊓ N.W).id_mem _⟩
+    exact ⟨X.val, 𝟙 _, 𝟙 _, fun i => (N.Fib ⊓ N.W).id_mem (X.val.obj i),
+      fun i => (N.Fib ⊓ N.W).id_mem (X.val.obj i)⟩
   | symm X Y _ ih =>
     obtain ⟨T, a, b, ha, hb⟩ := ih
     exact ⟨T, b, a, hb, ha⟩
   | trans X Y Z _ _ ih₁ ih₂ =>
     obtain ⟨T, a, b, ha, hb⟩ := ih₁
     obtain ⟨U, c, d, hc, hd⟩ := ih₂
+    have sq := IsPullback.of_hasPullback b c
     exact ⟨pullback b c, pullback.fst _ _ ≫ a, pullback.snd _ _ ≫ d,
-      (N.Fib ⊓ N.W).comp_mem _ _ ((N.Fib ⊓ N.W).pullback_fst _ _ hc) ha,
-      (N.Fib ⊓ N.W).comp_mem _ _ ((N.Fib ⊓ N.W).pullback_snd _ _ hb) hd⟩
+      fun i => (N.Fib ⊓ N.W).comp_mem _ _ (pointwise_pullback sq hc i) (ha i),
+      fun i => (N.Fib ⊓ N.W).comp_mem _ _ (pointwise_pullback sq.flip hb i) (hd i)⟩
 
 private theorem homotopyInterleaved_trans (M : ScoccolaPhd.ModelCategory C)
-    (hM : ScoccolaPhd.IsCofibrantlyGenerated M.str) {X Y Z : P ⥤ C} {ε₁ ε₂ δ₁ δ₂ : P}
+    {X Y Z : P ⥤ C} {ε₁ ε₂ δ₁ δ₂ : P}
     (h₁ : HomotopyInterleaved M.str.W X Y ε₁ ε₂)
     (h₂ : HomotopyInterleaved M.str.W Y Z δ₁ δ₂) :
     HomotopyInterleaved M.str.W X Z (ε₁ + δ₁) (ε₂ + δ₂) := by
   let : HasLimits C := M.hasLimits
   let := M.str.twoOutOfThree
-  obtain ⟨N, hN⟩ := ScoccolaPhd.exists_projectiveModelStructure (D := P) M hM
+  let N := M.str
   let K : C ⥤ Arrow C := {
     obj := fun A => Arrow.mk (terminal.from A)
     map := fun f => Arrow.homMk f (𝟙 _) (by simp)
@@ -262,8 +287,7 @@ private theorem homotopyInterleaved_trans (M : ScoccolaPhd.ModelCategory C)
     rw [← M.str.wfs₂_L, ← M.str.wfs₂_R, M.str.wfs₂.R_eq]
   have : M.str.Fib.IsStableUnderBaseChange := hFib ▸
     inferInstanceAs ((M.str.Cof ⊓ M.str.W).rlp.IsStableUnderBaseChange)
-  have hRF (A : P ⥤ C) : N.Fib (terminal.from (A ⋙ F)) := by
-    rw [hN.Fib_eq]
+  have hRF (A : P ⥤ C) : N.Fib.functorCategory P (terminal.from (A ⋙ F)) := by
     intro r
     let e := PreservesTerminal.iso ((evaluation P C).obj r)
     have hπ : M.str.Fib (R.π.app (K.obj (A.obj r))) := by
@@ -272,15 +296,14 @@ private theorem homotopyInterleaved_trans (M : ScoccolaPhd.ModelCategory C)
     have he : (terminal.from (A ⋙ F)).app r ≫ e.hom = R.π.app (K.obj (A.obj r)) :=
       terminalIsTerminal.hom_ext _ _
     exact (M.str.Fib.cancel_right_of_respectsIso _ e.hom).mp (by rwa [he])
-  let Rf (A : P ⥤ C) : {B : P ⥤ C // N.Fib (terminal.from B)} := ⟨A ⋙ F, hRF A⟩
+  let Rf (A : P ⥤ C) : {B : P ⥤ C // N.Fib.functorCategory P (terminal.from B)} := ⟨A ⋙ F, hRF A⟩
   have hRf {A B : P ⥤ C} (h : WeaklyEquivalent M.str.W A B) :
-      Relation.EqvGen (fun V U : {D : P ⥤ C // N.Fib (terminal.from D)} =>
-        ∃ f : V.val ⟶ U.val, N.W f) (Rf A) (Rf B) := by
+      Relation.EqvGen (fun V U : {D : P ⥤ C // N.Fib.functorCategory P (terminal.from D)} =>
+        ∃ f : V.val ⟶ U.val, N.W.functorCategory P f) (Rf A) (Rf B) := by
     induction h with
     | rel A B h =>
       obtain ⟨f, hf⟩ := h
       refine .rel _ _ ⟨Functor.whiskerRight f F, ?_⟩
-      rw [hN.W_eq]
       exact fun r => hF _ (hf r)
     | refl A => exact .refl _
     | symm A B _ ih => exact .symm _ _ ih
@@ -294,18 +317,13 @@ private theorem homotopyInterleaved_trans (M : ScoccolaPhd.ModelCategory C)
   have hTF : N.Fib ⊓ N.W = N.Cof.rlp := by
     rw [← N.wfs₁_R, N.wfs₁.R_eq, N.wfs₁_L]
   have : (N.Fib ⊓ N.W).IsStableUnderBaseChange := hTF ▸ inferInstanceAs (N.Cof.rlp.IsStableUnderBaseChange)
-  have shiftTF {A B : P ⥤ C} (f : A ⟶ B) (hf : (N.Fib ⊓ N.W) f) (s : P) :
-      (N.Fib ⊓ N.W) ((shiftFunctor s).map f) := by
-    rw [hN.Fib_eq, hN.W_eq] at hf ⊢
-    exact ⟨fun r => hf.1 (r + s), fun r => hf.2 (r + s)⟩
   have pull {A B : P ⥤ C} {s t : P} (I : Interleaving A B s t) (f : T ⟶ B)
-      (hf : (N.Fib ⊓ N.W) f) :
+      (hf : (N.Fib ⊓ N.W).functorCategory P f) :
       ∃ A' : P ⥤ C, WeaklyEquivalent M.str.W A A' ∧ Interleaved A' T s t := by
     let g := (shiftFunctor s).map f
-    have hw : N.W (pullback.fst I.f g) :=
-      (MorphismProperty.IsStableUnderBaseChange.of_isPullback
-        (P := N.Fib ⊓ N.W) (IsPullback.of_hasPullback I.f g).flip (shiftTF f hf s)).2
-    rw [hN.W_eq] at hw
+    have hg : (N.Fib ⊓ N.W).functorCategory P g := fun r => hf (r + s)
+    have hw : projW M.str.W P (pullback.fst I.f g) := fun r =>
+      (pointwise_pullback (IsPullback.of_hasPullback I.f g) hg r).2
     obtain ⟨I', _⟩ := lemma2_2 I f _ _ (IsPullback.of_hasPullback I.f g)
     exact ⟨_, .symm _ _ (.rel _ _ ⟨pullback.fst I.f g, hw⟩), ⟨I'⟩⟩
   obtain ⟨X'', hX'', hIX⟩ := pull I a ha
@@ -324,7 +342,8 @@ theorem proposition2_3 (M : ScoccolaPhd.ModelCategory C)
     {ε₁ ε₂ δ₁ δ₂ : Rm m} (h₁ : HomotopyInterleaved M.str.W X Y ε₁ ε₂)
     (h₂ : HomotopyInterleaved M.str.W Y Z δ₁ δ₂) :
     HomotopyInterleaved M.str.W X Z (ε₁ + δ₁) (ε₂ + δ₂) := by
-  exact homotopyInterleaved_trans M hM h₁ h₂
+  clear hM
+  exact homotopyInterleaved_trans M h₁ h₂
 
 private theorem hoShift_map_Q (W : MorphismProperty C) (s : P) {X Y : P ⥤ C} (f : X ⟶ Y) :
     (hoShift W s).map ((projW W P).Q.map f) = (projW W P).Q.map ((shiftFunctor s).map f) := by
@@ -504,6 +523,7 @@ theorem lemma3_2 (M : ScoccolaPhd.ModelCategory C)
     (hM : ScoccolaPhd.IsCofibrantlyGenerated M.str) (X Y : ℝ ⥤ C) {m : ℕ} (hm : 1 ≤ m)
     (h : HomotopyInterleaved M.str.W (intIncl ⋙ X) (intIncl ⋙ Y) (m : ℤ) (m : ℤ)) :
     HomotopyInterleaved M.str.W X Y ((m : ℝ) + 2) ((m : ℝ) + 2) := by
+  clear hM
   have hfloor (r : ℝ) : ⌊r⌋ + (m : ℤ) ≤ ⌊r + (m : ℝ)⌋ := by
     rw [Int.floor_add_natCast]
   have hmid := scheduledHomotopyInterleaved M.str.W Int.floor_mono Int.floor_mono h
@@ -534,8 +554,8 @@ theorem lemma3_2 (M : ScoccolaPhd.ModelCategory C)
     ⟨⟨J.hδ, J.hε, J.g, J.f, J.fg, J.gf⟩⟩
   have hmid' : HomotopyInterleaved M.str.W (floorF ⋙ intIncl ⋙ X) (floorF ⋙ intIncl ⋙ Y)
       (m : ℝ) (m : ℝ) := hmid
-  have hz := homotopyInterleaved_trans M hM
-    (homotopyInterleaved_trans M hM (hh (hleft X)) hmid') (hh hy)
+  have hz := homotopyInterleaved_trans M
+    (homotopyInterleaved_trans M (hh (hleft X)) hmid') (hh hy)
   have e₁ : 1 + (m : ℝ) + 0 = (m : ℝ) + 1 := by ring
   have e₂ : 0 + (m : ℝ) + 1 = (m : ℝ) + 1 := by ring
   rw [e₁, e₂] at hz
@@ -1373,6 +1393,141 @@ theorem lemma3_4_weaklyEquivalent (M : ScoccolaPhd.ModelCategory C) (A B : ℤ �
   exact .trans _ _ _ (.symm _ _ (.rel _ _ ⟨p, hp⟩))
     (.trans _ _ _ (.rel _ _ ⟨f, hw⟩) (.symm _ _ (.rel _ _ ⟨q, hq⟩)))
 
+private theorem mono_parity (a : ℤ) : Monotone (fun i : ℤ => 2 * i + a) := by
+  intro i j h
+  dsimp
+  omega
+
+private abbrev parityF (a : ℤ) : ℤ ⥤ ℤ := Monotone.functor (mono_parity a)
+
+private theorem alternating_chain {D : Type*} [Category* D] {A B : ℤ ⥤ D}
+    (I : Interleaving A B (1 : ℤ) 1) :
+    ∃ K : ℤ ⥤ D, Nonempty (parityF 0 ⋙ A ≅ parityF 0 ⋙ K) ∧
+      Nonempty (parityF 1 ⋙ B ≅ parityF 1 ⋙ K) := by
+  let X (i : ℤ) := if i % 2 = 0 then A.obj i else B.obj i
+  let a (i : ℤ) (h : i % 2 = 0) : A.obj i ≅ X i := eqToIso (ite_eq_left h).symm
+  let b (i : ℤ) (h : i % 2 ≠ 0) : B.obj i ≅ X i := eqToIso (ite_eq_right h).symm
+  let f (i : ℤ) : A.obj i ⟶ B.obj (i + 1) := I.f.app i
+  let g (i : ℤ) : B.obj i ⟶ A.obj (i + 1) := I.g.app i
+  let e (i : ℤ) : X i ⟶ X (i + 1) := if h : i % 2 = 0 then
+    (a i h).inv ≫ f i ≫ (b (i + 1) (by omega)).hom
+    else (b i h).inv ≫ g i ≫ (a (i + 1) (by omega)).hom
+  obtain ⟨map, mid, mcomp, msucc⟩ := int_chain X e
+  let K : ℤ ⥤ D := ⟨X, fun h => map _ _ (leOfHom h), mid,
+    fun p q => mcomp _ _ _ (leOfHom p) (leOfHom q)⟩
+  have even (i j : ℤ) (he : j = i + 1 + 1) (h : i % 2 = 0) (hj : j % 2 = 0)
+      (hij : i ≤ j) : A.map (homOfLE hij) ≫ (a j hj).hom =
+        (a i h).hom ≫ map i j hij := by
+    subst j
+    rw [mcomp i (i + 1) (i + 1 + 1) (by omega) (by omega), msucc i, msucc (i + 1)]
+    simp only [e, dite_eq_left h, dite_eq_right (show (i + 1) % 2 ≠ 0 by omega),
+      Category.assoc, Iso.hom_inv_id_assoc]
+    rw [← Category.assoc (f i)]
+    exact congrArg (· ≫ (a (i + 1 + 1) (by omega)).hom) (interleaving_gf I i).symm
+  have odd (i j : ℤ) (he : j = i + 1 + 1) (h : i % 2 ≠ 0) (hj : j % 2 ≠ 0)
+      (hij : i ≤ j) : B.map (homOfLE hij) ≫ (b j hj).hom =
+        (b i h).hom ≫ map i j hij := by
+    subst j
+    rw [mcomp i (i + 1) (i + 1 + 1) (by omega) (by omega), msucc i, msucc (i + 1)]
+    simp only [e, dite_eq_right h, dite_eq_left (show (i + 1) % 2 = 0 by omega),
+      Category.assoc, Iso.hom_inv_id_assoc]
+    rw [← Category.assoc (g i)]
+    exact congrArg (· ≫ (b (i + 1 + 1) (by omega)).hom) (interleaving_fg I i).symm
+  let ea (i : ℤ) : (parityF 0 ⋙ A).obj i ≅ (parityF 0 ⋙ K).obj i :=
+    a (2 * i + 0) (by omega)
+  let eb (i : ℤ) : (parityF 1 ⋙ B).obj i ≅ (parityF 1 ⋙ K).obj i :=
+    b (2 * i + 1) (by omega)
+  refine ⟨K, ⟨NatIso.ofComponents ea (fun {_ _} v =>
+    int_chain_naturality (F := parityF 0 ⋙ A) (G := parityF 0 ⋙ K)
+      (fun i => (ea i).hom) (fun i => ?_) v)⟩,
+    ⟨NatIso.ofComponents eb (fun {_ _} v =>
+    int_chain_naturality (F := parityF 1 ⋙ B) (G := parityF 1 ⋙ K)
+      (fun i => (eb i).hom) (fun i => ?_) v)⟩⟩
+  · exact even (2 * i + 0) (2 * (i + 1) + 0) (by omega) (by omega) (by omega) (by omega)
+  · exact odd (2 * i + 1) (2 * (i + 1) + 1) (by omega) (by omega) (by omega) (by omega)
+
+/-- **Change.** The alternating-chain construction gives `3m - 1`, instead of the stated `2m`.
+The two bounds agree when `m = 1`. -/
+theorem proposition3_5_weaker (M : ScoccolaPhd.ModelCategory C) (A B : ℤ ⥤ C)
+    {m : ℕ} (hm : 1 ≤ m)
+    (h : HomotopyCommutativeInterleaved M.str.W A B (m : ℤ) (m : ℤ)) :
+    HomotopyInterleaved M.str.W A B (3 * (m : ℤ) - 1) (3 * (m : ℤ) - 1) := by
+  let d : ℤ := m
+  have hd : 0 < d := by dsimp [d]; omega
+  let s (i : ℤ) := i * d
+  have hs : Monotone s := fun _ _ h => mul_le_mul_of_nonneg_right h hd.le
+  let S := Monotone.functor hs
+  have hS (i : ℤ) : s i + d ≤ s (i + 1) := by dsimp [s]; rw [add_mul, one_mul]
+  have hsc : Interleaved ((S ⋙ A) ⋙ M.str.W.Q) ((S ⋙ B) ⋙ M.str.W.Q) 1 1 :=
+    scheduledInterleaved hs hs h hS hS (by decide) (by decide)
+  obtain ⟨I⟩ := hsc
+  obtain ⟨K, ⟨ea⟩, ⟨eb⟩⟩ := alternating_chain I
+  obtain ⟨L, ⟨e⟩⟩ := chain_essSurj M K
+  have wa : WeaklyEquivalent M.str.W (parityF 0 ⋙ S ⋙ A) (parityF 0 ⋙ L) :=
+    lemma3_4_weaklyEquivalent M _ _ ⟨ea.trans (Functor.isoWhiskerLeft _ e.symm)⟩
+  have wb : WeaklyEquivalent M.str.W (parityF 1 ⋙ S ⋙ B) (parityF 1 ⋙ L) :=
+    lemma3_4_weaklyEquivalent M _ _ ⟨eb.trans (Functor.isoWhiskerLeft _ e.symm)⟩
+  let q (a r : ℤ) := (r / d - a) / 2
+  have hq (a : ℤ) : Monotone (q a) := fun _ _ h =>
+    Int.ediv_le_ediv (by decide) (sub_le_sub_right (Int.ediv_le_ediv hd h) a)
+  let p (a r : ℤ) := 2 * q a r + a
+  have hp (a : ℤ) : Monotone (p a) := (mono_parity a).comp (hq a)
+  let v (a r : ℤ) := s (p a r)
+  have hv (a : ℤ) : Monotone (v a) := hs.comp (hp a)
+  have hw (a r : ℤ) : v a r ≤ r ∧ r - (2 * d - 1) ≤ v a r := by
+    have hq₁ : p a r ≤ r / d := by dsimp [p, q]; omega
+    have hq₂ : r / d ≤ p a r + 1 := by dsimp [p, q]; omega
+    have hrem₁ := Int.emod_nonneg r hd.ne'
+    have hrem₂ := Int.emod_lt_of_pos r hd
+    have hdiv := Int.ediv_mul_add_emod r d
+    have h₁ := hs hq₁
+    have h₂ := hs hq₂
+    change p a r * d ≤ r / d * d at h₁
+    change r / d * d ≤ (p a r + 1) * d at h₂
+    rw [add_mul, one_mul] at h₂
+    dsimp [v, s]
+    omega
+  have hswap (a r : ℤ) : p (a + 1) (r + d) = p a r + 1 := by
+    have hr : (r + d) / d = r / d + 1 := by
+      simpa only [one_mul] using Int.add_mul_ediv_right r 1 hd.ne'
+    unfold p q
+    rw [hr, show r / d + 1 - (a + 1) = r / d - a by omega]
+    omega
+  have h₁ (r : ℤ) : p 0 r + 0 ≤ p 1 (r + d) := by
+    have h : p 1 (r + d) = p 0 r + 1 := hswap 0 r
+    omega
+  have h₂ (r : ℤ) : p 1 r + 0 ≤ p 0 (r + d) := by
+    have h : p 2 (r + d) = p 1 r + 1 := hswap 1 r
+    have he (t : ℤ) : p 2 t = p 0 t := by dsimp [p, q]; omega
+    rw [he] at h
+    omega
+  have refl (X : ℤ ⥤ C) : Interleaved X X 0 0 := by
+    refine ⟨⟨le_rfl, le_rfl, shiftUnit le_rfl X, shiftUnit le_rfl X, ?_, ?_⟩⟩ <;>
+      (apply NatTrans.ext; funext i; exact poset_map_comp X _ _)
+  have hid : Monotone.functor (monotone_id : Monotone (id : ℤ → ℤ)) = 𝟭 ℤ := by
+    apply CategoryTheory.Functor.ext (fun _ => rfl)
+  have endpt (a : ℤ) (X : ℤ ⥤ C) : Interleaved X (Monotone.functor (hv a) ⋙ X) (2 * d - 1) 0 := by
+    have hi (r : ℤ) : id r + 0 ≤ v a (r + (2 * d - 1)) := by
+      have h := (hw a (r + (2 * d - 1))).2
+      simpa only [id_eq, add_zero, add_sub_cancel_right] using h
+    have hj (r : ℤ) : v a r + 0 ≤ id (r + 0) := by simpa only [id_eq, add_zero] using (hw a r).1
+    have J := scheduledInterleaved monotone_id (hv a) (refl X) hi hj (by omega) le_rfl
+    rwa [hid, Functor.id_comp] at J
+  have mid : HomotopyInterleaved M.str.W (Monotone.functor (hv 0) ⋙ A)
+      (Monotone.functor (hv 1) ⋙ B) d d :=
+    ⟨Monotone.functor (hp 0) ⋙ L, Monotone.functor (hp 1) ⋙ L,
+      reindex_weaklyEquivalent _ (Monotone.functor (hq 0)) wa,
+      reindex_weaklyEquivalent _ (Monotone.functor (hq 1)) wb,
+      scheduledInterleaved (hp 0) (hp 1) (refl L) h₁ h₂ hd.le hd.le⟩
+  have hh {X Y : ℤ ⥤ C} {i j : ℤ} (I : Interleaved X Y i j) :
+      HomotopyInterleaved M.str.W X Y i j := ⟨X, Y, .refl _, .refl _, I⟩
+  obtain ⟨J⟩ := endpt 1 B
+  have hr : Interleaved (Monotone.functor (hv 1) ⋙ B) B 0 (2 * d - 1) :=
+    ⟨⟨J.hδ, J.hε, J.g, J.f, J.fg, J.gf⟩⟩
+  have H := homotopyInterleaved_trans M (homotopyInterleaved_trans M (hh (endpt 0 A)) mid) (hh hr)
+  change HomotopyInterleaved M.str.W A B (3 * d - 1) (3 * d - 1)
+  convert H using 1 <;> omega
+
 /-- Proposition 3.5. Let `A, B ∈ M^ℤ` and `m ≥ 1`. If `hA` and `hB` are `m`-interleaved in
 `Ho(M)^ℤ`, then `A` and `B` are `2m`-homotopy interleaved in `M^ℤ`. The proof uses Lemma 3.4
 and Proposition 2.3.
@@ -1383,11 +1538,14 @@ are not `(m, 0)`-interleaved: `e_m(m + 1) = 0` and `m + 1 > 0 + m`. The step dia
 odd block `[km, km + m)` to `km - 1`. Then `n - e'(n) ≤ m`.
 This repair does not justify the splice either: for `m = 2`, `A(n) = (1 ≤ n)` and
 `B(n) = (3 ≤ n)` are `2`-interleaved, but the splice needs a map `A(1) → B(2) = ∅`.
-The alternating chain of the paper gives the bound `3m - 1`. -/
+`proposition3_5_weaker` proves the bound `3m - 1` by the alternating chain construction.
+It proves the stated `2m` bound when `m = 1`. The case `m ≥ 2` remains open. -/
 theorem proposition3_5 (M : ScoccolaPhd.ModelCategory C) (A B : ℤ ⥤ C) {m : ℕ} (hm : 1 ≤ m)
     (h : HomotopyCommutativeInterleaved M.str.W A B (m : ℤ) (m : ℤ)) :
     HomotopyInterleaved M.str.W A B (2 * m : ℤ) (2 * m : ℤ) := by
-  sorry
+  rcases eq_or_lt_of_le hm with rfl | hm'
+  · simpa using proposition3_5_weaker M A B hm h
+  · sorry
 
 /-- Theorem A. Let `M` be a cofibrantly generated model category, `X, Y ∈ M^ℝ`, and `δ > 0`. If
 `X` and `Y` are `δ`-homotopy commutative interleaved, then they are `cδ`-homotopy interleaved

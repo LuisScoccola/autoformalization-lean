@@ -16,7 +16,7 @@ The formalization covers Sections 2–5. Model categories, cofibrant generation 
 
 | Result | Lean | Open `sorry` declarations | Status |
 |:---|:---|---:|:---|
-| Theorem A (rectification of interleavings) | [`theoremA`](Interleavings.lean#L1395) | 1 | open |
+| Theorem A (rectification of interleavings) | [`theoremA`](Interleavings.lean#L1553) | 1 | open |
 | Proposition 3.12 (lower bound 3/2) | [`proposition3_12`](LowerBound.lean#L125) | 1 | open (contains `sorry`) |
 | Proposition 3.14 (no rectification for m = 2) | [`proposition3_14`](LowerBound.lean#L643) | 0 | **proved** |
 | Proposition 4.5 (filtered iff projective cofibrant) | [`proposition4_5`](Filtered.lean#L1310) | 0 | **proved** |
@@ -37,7 +37,7 @@ only the stated portion of the source result and is not counted as proved in the
 
 | Severity | Where | Kind | Lean | Status | Note |
 |:---|:---|:---|:---|:---|:---|
-| medium | Proposition 3.5 | proof gap | [`proposition3_5`](Interleavings.lean#L1376) | open (`sorry`) | For `m ≥ 2` the proof uses `e_m(n) = e(n // m) · m`. Then `A` and `e_m^* A` are not `(m, 0)`-interleaved: `e_m(m + 1) = 0` and `m + 1 > 0 + m`. The step diagram `A(n) = (0 < n)` in `Set^ℤ` shows this. A repair keeps the even blocks of `ℤ` and sends each odd block `[km, km + m)` to `km - 1`. Then `n - e'(n) ≤ m`. This repair does not justify the splice either: for `m = 2`, `A(n) = (1 ≤ n)` and `B(n) = (3 ≤ n)` are `2`-interleaved, but the splice needs a map `A(1) → B(2) = ∅`. The alternating chain of the paper gives the bound `3m - 1`. |
+| medium | Proposition 3.5 | proof gap | [`proposition3_5`](Interleavings.lean#L1531) | open (`sorry`) | For `m ≥ 2` the proof uses `e_m(n) = e(n // m) · m`. Then `A` and `e_m^* A` are not `(m, 0)`-interleaved: `e_m(m + 1) = 0` and `m + 1 > 0 + m`. The step diagram `A(n) = (0 < n)` in `Set^ℤ` shows this. A repair keeps the even blocks of `ℤ` and sends each odd block `[km, km + m)` to `km - 1`. Then `n - e'(n) ≤ m`. This repair does not justify the splice either: for `m = 2`, `A(n) = (1 ≤ n)` and `B(n) = (3 ≤ n)` are `2`-interleaved, but the splice needs a map `A(1) → B(2) = ∅`. `proposition3_5_weaker` proves the bound `3m - 1` by the alternating chain construction. It proves the stated `2m` bound when `m = 1`. The case `m ≥ 2` remains open. |
 | medium | Proposition 3.12 | proof gap | [`proposition3_12`](LowerBound.lean#L120) | open (`sorry`) | The formal proof needs Toda brackets and the nontriviality of this bracket, and Mathlib has neither. |
 | medium | Example 5.8 | proof gap | [`example5_8`](Whitehead.lean#L292) | open (`sorry`) | The formal proof needs a homeomorphism of pairs between `&#124;∂Δⁿ → Δⁿ&#124;` and `Sⁿ⁻¹ → Dⁿ`. Mathlib identifies only the realized simplex. |
 | medium | Lemma 5.12 | proof gap | [`lemma5_12`](Whitehead.lean#L403) | open (`sorry`) | The formal proof needs a natural comparison between based simplex classes of Kan complexes and homotopy groups of their realizations, which Mathlib lacks. |
@@ -59,6 +59,7 @@ when the declaration carrying the note is `sorry`-free.
 
 | Where | Lean | Change |
 |:---|:---|:---|
+| — | [`proposition3_5_weaker`](Interleavings.lean#L1449) | The alternating-chain construction gives `3m - 1`, instead of the stated `2m`. The two bounds agree when `m = 1`. |
 | Example 5.8 | [`example5_8`](Whitehead.lean#L292) | Uses the hypotheses of Lemma 5.5: projective cofibrancy and pointwise `n`-skeletality. |
 
 <!-- END GENERATED: changes -->
@@ -71,11 +72,11 @@ when the declaration carrying the note is `sorry`-free.
 |:---|:---|---:|---:|---:|---:|---:|:---|:---|:---|:---|
 |  | [Basic.lean](Basic.lean) | 424 | 8 | 50 | 4 | 0 | 3,202 (<code>PiInterleaving.mk.inj</code>) | 5,462 (<code>PiInterleaving.mk.injEq</code>) | [<code>shift_naturality_apply</code>](Basic.lean#L231) | — |
 |  | [Filtered.lean](Filtered.lean) | 1,320 | 29 | 2 | 0 | 0 | 1,047 (<code>orderedCellMaps</code>) | 33,409 (<code>projCofibrantOfFiltered</code>) | [<code>proposition4_5</code>](Filtered.lean#L1310) | — |
-|  | [Interleavings.lean](Interleavings.lean) | 1,475 | 44 | 0 | 0 | 1 | 720 (<code>addShiftHom_cancel</code>) | 13,493 (<code>chain_localized_fraction</code>) | [<code>model_weak_of_localized_iso</code>](Interleavings.lean#L1152) | <code>proposition3_5</code> |
+|  | [Interleavings.lean](Interleavings.lean) | 1,633 | 48 | 1 | 0 | 1 | 720 (<code>addShiftHom_cancel</code>) | 13,493 (<code>chain_localized_fraction</code>) | [<code>pointwise_pullback</code>](Interleavings.lean#L181) | <code>proposition3_5</code> |
 |  | [LowerBound.lean](LowerBound.lean) | 712 | 22 | 1 | 0 | 1 | 537 (<code>squareConnectionInvariant</code>) | 43,081 (<code>circleSquares</code>) | [<code>lemma3_15</code>](LowerBound.lean#L511) | <code>proposition3_12</code> |
 |  | [Whitehead.lean](Whitehead.lean) | 886 | 25 | 0 | 0 | 4 | 486 (<code>gen_lifting_iff</code>) | 33,160 (<code>simplicialSkeletonExtensions</code>) | [<code>simplicialSkeletonExtensions</code>](Whitehead.lean#L19) | <code>example5_8</code>, <code>lemma5_12</code>, <code>theoremB_sSet</code>, <code>theoremB_top</code> |
 |  | [P2010_05378.lean](../P2010_05378.lean) | 5 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **4,822** | **128** | **53** | **4** | **6** | **3,202** (<code>PiInterleaving.mk.inj</code>) | **43,081** (<code>circleSquares</code>) | | |
+| **Total / maximum** | | **4,980** | **132** | **54** | **4** | **6** | **3,202** (<code>PiInterleaving.mk.inj</code>) | **43,081** (<code>circleSquares</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.
