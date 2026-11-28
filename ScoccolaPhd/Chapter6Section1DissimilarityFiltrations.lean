@@ -1029,7 +1029,7 @@ variations mentioned after Theorem 6.3.5.  The change of enrichment of 5.1 recor
 only, so the locally persistent functors involved are stated to *exist* as `LPFunctor`s over
 the given structures.
 
-Statements only (the definitions are given); all proofs are `sorry`. -/
+The realization property of Lemma 6.3.3 is an explicit hypothesis. The equality for birth-preserving covers in `ghInterleaving_birthPreserving_eq_filteredDist` is not proved. -/
 
 section Filtrations
 
@@ -1140,14 +1140,18 @@ theorem exists_vr_lpFunctor :
 
 /-- Lemma 6.3.3 (hypothesis on the geometric realization `real`): a simplicial map which is
 surjective on vertices and such that `σ` is a simplex iff `f σ` is, realizes to a weak
-equivalence. -/
+equivalence.
+
+**Change.** Encodes the lemma as a property of the realization functor for use as a hypothesis. -/
 def RealizationInvertsFullSurjections (real : SCpx.{u} ⥤ TopCat.{u})
     (Wtop : MorphismProperty TopCat.{u}) : Prop :=
   ∀ {X Y : SCpx.{u}} (f : X ⟶ Y), Function.Surjective f.1 →
     (∀ σ : Finset X.carrier, σ.Nonempty → (σ ∈ X.S ↔ σ.image f.1 ∈ Y.S)) → Wtop (real.map f)
 
 /-- Proposition 6.3.4: the Vietoris–Rips functor followed by the realization maps acyclic
-morphisms of dissimilarity spaces to weak equivalences, at every scale. -/
+morphisms of dissimilarity spaces to weak equivalences, at every scale.
+
+**Change.** Assumes Lemma 6.3.3 for the supplied realization and weak equivalences. -/
 theorem vr_maps_acyclic (real : SCpx.{u} ⥤ TopCat.{u}) (Wtop : MorphismProperty TopCat.{u})
     (h : RealizationInvertsFullSurjections real Wtop) {X Y : Diss.{u}} (f : X ⟶ Y)
     (hf : acyclicDiss f) (r : ℝ) : Wtop (real.map (vrMap f r)) := by
@@ -1193,7 +1197,9 @@ def vrTop (real : SCpx.{u} ⥤ TopCat.{u}) : Diss.{u} ⥤ (ℝ ⥤ TopCat.{u}) w
     rw [← real.map_comp]; rfl
 
 /-- Theorem 6.3.5 (cf. [BL17]): `real ∘ VR : Diss → Top^ℝ` is 2-Lipschitz with respect to the
-Gromov–Hausdorff distance and the homotopy interleaving distance. -/
+Gromov–Hausdorff distance and the homotopy interleaving distance.
+
+**Change.** Assumes Lemma 6.3.3 for the supplied realization and weak equivalences. -/
 theorem vr_lipschitz (real : SCpx.{u} ⥤ TopCat.{u}) (Wtop : MorphismProperty TopCat.{u})
     (h : RealizationInvertsFullSurjections real Wtop) :
     letI : LPCat (ℝ ⥤ TopCat.{u}) := persistentLPCat TopCat.{u}
@@ -1366,7 +1372,9 @@ private theorem coverInterleaving_le (L : LPCat (ℝ ⥤ Diss.{0}))
 /-- The valid direction of Theorem 6.4.6.
 
 **Gap (error, Theorem 6.4.6).** The reverse inequality fails. An acyclic cover can add
-later births in a distance-zero fiber (`ghInterleaving_filteredDist_counterexample`). -/
+later births in a distance-zero fiber (`ghInterleaving_filteredDist_counterexample`).
+
+**Change.** States only the upper bound by the filtered metric distance. -/
 theorem ghInterleaving_le_filteredDist (L : LPCat (ℝ ⥤ Diss.{0}))
     (hL : IsChangeOfEnrichment (pairFamily (1, 1)) (persistentLQPCat Diss.{0}) L)
     (X Y : FFMet) :
@@ -1502,6 +1510,9 @@ theorem ghInterleaving_filteredDist_counterexample (L : LPCat (ℝ ⥤ Diss.{0})
       _ ≤ ⨆ p ∈ R, ENNReal.ofReal |X.f p.1 - Y.f p.2| := le_iSup₂ (true, y) hy
       _ ≤ _ := le_max_right _ _
 
+/-- A birth-preserving variant of Theorem 6.4.6.
+
+**Change (Theorem 6.4.6).** Restricts covers to pullbacks of the endpoint birth functions and dissimilarities. -/
 theorem ghInterleaving_birthPreserving_eq_filteredDist (L : LPCat (ℝ ⥤ Diss.{0}))
     (hL : IsChangeOfEnrichment (pairFamily (1, 1)) (persistentLQPCat Diss.{0}) L) (X Y : FFMet) :
     (⨅ (δ : ℝ≥0) (_ : ∃ (A B : Type) (p : A → X.carrier) (q : B → Y.carrier),

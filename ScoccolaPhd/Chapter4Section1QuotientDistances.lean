@@ -400,8 +400,9 @@ for `ε = 0` between distinct isomorphic objects, and midpoint constructions onl
 endpoint isomorphisms (`0`-interleavings). Furthermore, the composition identities
 `f_{r',r''} ∘ f_{r,r'} = f_{r,r''}` are neither used in Theorem 4.4.2 nor proved in the thesis
 for terminal midpoints (the thesis on p. 78 asserts without proof that midpoints give coherent
-factorizations; see also p. 64). We formalize the factorization with endpoint `0`-interleavings
-and interleaving pairs `(f_{r,r'}, g_{r,r'})`. -/
+factorizations; see also p. 64).
+
+**Change (Definition 4.4.1).** Uses endpoint `0`-interleavings and interleaving pairs `(f_{r,r'}, g_{r,r'})`, without composition identities between pairs. -/
 structure CoherentFactorization (C : Type u) [Category.{v} C] [LPCat C] (ε : ℝ≥0) where
   z : Set.Icc (0 : ℝ≥0) ε → C
   f : ∀ r r' : Set.Icc (0 : ℝ≥0) ε, r ≤ r' → hom (z r) (z r') ((r' : ℝ≥0) - r)

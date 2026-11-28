@@ -263,8 +263,9 @@ private theorem normalized_kde_eq (K : Kernel) {d : ℕ} (f : Euc d → ℝ) (hf
 /-- Lemma 96. `f_s / v_s → f` uniformly on `S(f)` as `s → 0`.
 
 **Gap (missing hypothesis).** Definition 25 only asks `∫₀^∞ K < ∞`, which does not make
-`v_s = ∫_{ℝ^d} K(‖x‖/s) dx` finite: `K(r) = (1 + r)⁻²` in `d = 2` has `v_s = ∞`. The hypothesis
-`hK` requires a finite Euclidean kernel integral in dimension `d`. -/
+`v_s = ∫_{ℝ^d} K(‖x‖/s) dx` finite: `K(r) = (1 + r)⁻²` in `d = 2` has `v_s = ∞`.
+
+**Change.** Requires a finite Euclidean kernel integral in dimension `d`. -/
 theorem lemma96 (K : Kernel) {d : ℕ}
     (hK : ∫⁻ x : Euc d, (K.toFun (‖x‖).toNNReal : ℝ≥0∞) ≠ ∞) (f : Euc d → ℝ) (hf : IsDensity f) :
     ∀ ε > 0, ∃ δ > 0, ∀ s, 0 < s → s < δ → ∀ x ∈ tsupport f,
@@ -1661,7 +1662,9 @@ CI-consistent with respect to every continuous, compactly supported density.
 hypothesis `hK` of `lemma96`. Theorem 58 is an instance with the uniform kernel.
 
 **Gap (missing hypothesis).** In dimension `0` the statement fails:
-see `theorem108_dim0_counterexample`. The hypothesis `hd : 0 < d` excludes this case. -/
+See `theorem108_dim0_counterexample`.
+
+**Change.** Requires positive dimension and a finite Euclidean kernel integral in that dimension. -/
 theorem theorem108 {Θ : Type} (K : Kernel) (d : ℕ) (hd : 0 < d)
     (hK : ∫⁻ x : Euc d, (K.toFun (‖x‖).toNNReal : ℝ≥0∞) ≠ ∞) (Γ : Θ → SlicingCurve)
     (hΓ : IsAdmissible Γ) (f : Euc d → ℝ) (hf : IsDensity f) :
@@ -1789,7 +1792,9 @@ continuous, compactly supported density.
 Stated after Theorem 108, which its proof uses.
 
 **Gap (missing hypothesis).** In dimension `0` the statement fails:
-see `theorem58_dim0_counterexample`. The hypothesis `hd : 0 < d` excludes this case. -/
+See `theorem58_dim0_counterexample`.
+
+**Change.** Requires positive dimension. -/
 theorem theorem58 (d : ℕ) (hd : 0 < d) (f : Euc d → ℝ) (hf : IsDensity f) :
     CIConsistent (gammaAlg Kernel.uniform d
       (fun θ : {p : ℝ × ℝ // 0 < p.1 ∧ 0 < p.2} => lamConCurve θ.1.1 θ.1.2)) f := by

@@ -945,9 +945,12 @@ theorem igusa_chain_cohom_finrank [Fintype P] {x y : P} (hyx : y < x)
     exact igusa_cohom_finrank_congr_neg _ _ (coboundary k I n) (coboundary k I (n + 1))
       (L n) (L (n + 1)) (L (n + 2)) (hS n) (hS (n + 1))
 
-/-- **Gap (error).** Corrected form of Theorem 5.8 (p. 19). For a finite poset, `y < x` with
+/-- Theorem 5.8 (p. 19), from [30, Theorem 1.2]. For a finite poset, `y < x` with
 `I(x, y) = {z : y < z < x}` nonempty, and `i ≥ 2`, `Ext^i(S_y, S_x) ≅ H̃^{i-2}(|I(x, y)|; k)`.
-Source: cited, [30, Theorem 1.2]. -/
+
+**Gap (error).** The printed formula orders the simple modules as `S_x, S_y` and uses ordinary cohomology.
+
+**Change.** Reverses the arguments to `Ext` and uses reduced cohomology. -/
 theorem theorem5_8 [Fintype P] {x y : P} (hyx : y < x) (hI : ∃ z, y < z ∧ z < x) {i : ℕ}
     (hi : 2 ≤ i) (C : Resolution (simple k y)) (hC : C.IsRes (i + 1)) :
     C.extDim (simple k x) i = redCohomDim k {z // y < z ∧ z < x} (i - 2) := by

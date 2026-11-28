@@ -702,8 +702,9 @@ pullbacks if the pullback of a morphism in `E` along any approximate morphism ex
 (every such pullback) is again in `E`.
 
 **Gap (imprecise).** The thesis says "the pullback … is again a morphism in `E`"; weighted
-pullbacks are only determined up to isomorphism, so we require every one of them to be in
-`E`. -/
+pullbacks are only determined up to isomorphism.
+
+**Change.** Requires that weighted pullbacks exist and that the projection of every such pullback belongs to `E`. -/
 @[reducible] def IsStableUnderWeightedPullbacks (E : MorphismProperty C) : Prop :=
   ∀ {a b c : C} {ε : ℝ≥0} (h : hom a c ε) (k : b ⟶ c), E k →
     Nonempty (WeightedPullback h k) ∧ ∀ P : WeightedPullback h k, E P.j
@@ -806,7 +807,7 @@ theorem WeightedPullback.interleaving {a b c : C} {ε δ : ℝ≥0} {h : hom a c
       rw [S_trans, this]
     · rw [Commutes_iff _ _ _ (by ring : ε + δ = δ + ε), hp.2, S_trans]
 
--- Proposition 3.2.12 (`exists_weightedPullback`) is proved in `Chapter3PowerLimits.lean`.
+-- Proposition 3.2.12 (`exists_weightedPullback`) is proved in `Chapter3Section2PowersLimits.lean`.
 
 /-! ### 3.2.5 Weighted sequential limits -/
 
@@ -849,7 +850,7 @@ def HasWeightedSeqLimits (C : Type u) [Category.{v} C] [LPCat C] : Prop :=
 
 -- Proposition 3.2.14 (`WeightedSeqLimit.interleaving`) is proved in `Chapter3SeqLimit.lean`.
 
--- Proposition 3.2.15 (`hasWeightedSeqLimits_of_powered`) is proved in `Chapter3PowerLimits.lean`.
+-- Proposition 3.2.15 (`hasWeightedSeqLimits_of_powered`) is proved in `Chapter3Section2PowersLimits.lean`.
 
 /-! ### 3.2.6 Midpoints -/
 
@@ -1313,7 +1314,7 @@ theorem TerminalMidpoint.compare {x y : C} {ε : ℝ≥0} {f : hom x y ε} {g : 
   · exact hj'_eq
   · exact hk'_eq
 
--- Proposition 3.2.19 (`hasTerminalMidpoints_of_powered`) is proved in `Chapter3PowerLimits.lean`.
+-- Proposition 3.2.19 (`hasTerminalMidpoints_of_powered`) is proved in `Chapter3Section2PowersLimits.lean`.
 
 end Constructions
 

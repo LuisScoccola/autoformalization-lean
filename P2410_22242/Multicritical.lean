@@ -300,9 +300,11 @@ theorem sameVertex (C : G.Choice) (hC : ∀ v, C.Ev v = G.pairs v) (r : P) (v : 
     · rw [hC]; simp [pairs, hp, hp', h]
     · exact sup_le h1 h2
 
-/-- **Gap (error).** Corrected form of the claim of Section 4.3 (p. 16): with `E_v' = E_v''`
-(all pairs), the map `π₀(V', E', ∂', f_{V'}, f_{E'})_r → π₀(G, f)_r` is a bijection at every
-grade `r`, for every choice of `q₀` and `q₁`. -/
+/-- Section 4.3 (p. 16). The map of connected components is a bijection at every grade `r`, for every choice of `q₀` and `q₁`.
+
+**Gap (error).** The covering and minimum-cardinality conditions on `E_v'` need not preserve connected components.
+
+**Change.** Uses all pairs, `E_v' = E_v''`, instead of choosing a minimum-cardinality subset that covers the minimal joins. -/
 theorem multicritical_allPairs (C : G.Choice) (hC : ∀ v, C.Ev v = G.pairs v) (r : P) :
     Function.Bijective (C.projPi0 r) := by
   constructor

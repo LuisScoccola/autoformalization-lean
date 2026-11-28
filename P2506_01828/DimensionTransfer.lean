@@ -942,7 +942,11 @@ theorem proposition4_4_bounds [Linear k C] (A : FiniteAdditiveClass k C) :
   exact ⟨generatorDim_lower A, (lemma4_3 A R).trans (add_le_add
     (iSup_le fun i => le_iSup (approximationDim A.objects) (kernel (R.map i))) le_rfl)⟩
 
-/-- Proposition 4.4, second part. **Gap (error).** The unqualified equality fails at dimension zero. Use the natural-number threshold after two shifts. -/
+/-- Proposition 4.4, second part.
+
+**Gap (error).** The unqualified equality fails at dimension zero.
+
+**Change.** Equates a bound of `d` on the relative dimension with a bound of `d + 2` on the generator dimension. -/
 theorem proposition4_4 [Linear k C] [EnoughInjectives C]
     (A : FiniteAdditiveClass k C) (hA : containsInjectives A.objects) (d : ℕ) :
     approximationGlobalDim A.objects ≤ d ↔ generatorGlobalDim A.generator ≤ (d : ℕ∞) + 2 := by

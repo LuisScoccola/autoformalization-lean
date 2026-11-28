@@ -516,7 +516,9 @@ theorem corollary3_6 (S : GridRectangle n) : GlueCover S.expanded S.carrierᶜ :
     · exact rect_connected_of_extremal ⟨y, ⟨hy, hy'⟩, hxy, le_rfl⟩ (Or.inl fun z => z.property.2.2)
 
 /-- Corollary 3.7(1), pp. 11–12. A replacement on an expanded rectangle glues to the exterior.
-**Gap (error).** The printed uniqueness conclusion only fixes the interior and exterior. The corrected statement fixes the expanded rectangle. -/
+**Gap (error).** The printed uniqueness conclusion only fixes the interior and exterior.
+
+**Change.** Requires the glued functor to agree with the replacement on the expanded rectangle. -/
 theorem corollary3_7_glue (S : GridRectangle n) {U : Set (GridLattice n)} (hU : S.expanded ⊆ U)
     (M : PMod (GridLattice n) k) (N : PMod ↥U k)
     (e : inclusion (show U \ S.carrier ⊆ U from Set.diff_subset) ⋙ N = onSet M (U \ S.carrier)) :

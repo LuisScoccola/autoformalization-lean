@@ -170,9 +170,11 @@ theorem lemmaA_1_counterexample : ¬ ∀ (M : PMod Bool k) (f : free k Bool id �
       (Finsupp.single true (1 : k) : Bool →₀ k) false := h2
   simp at h2'
 
-/-- **Gap (error).** Corrected form of Lemma A.1 (p. 23), second claim, which the proof of
-Lemma 2.14 needs: an endomorphism `θ` of the domain of a projective cover `f` with
-`θ ≫ f = f` is an isomorphism. Results used: `lemmaA_1`, `lemma2_4`. -/
+/-- Lemma A.1 (p. 23), second claim, in a form suitable for Lemma 2.14.
+
+**Gap (error).** The preimage of a generator's image need not be unique.
+
+**Change.** Replaces uniqueness of the preimage with invertibility of endomorphisms of the projective cover over the target. -/
 theorem lemmaA_1_corrected {M : PMod P k} {I : Type} {g : I → P} (f : free k I g ⟶ M)
     (hf : IsCover f) (θ : free k I g ⟶ free k I g) (hθ : θ ≫ f = f) : IsIso θ :=
   isIso_of_comp_eq hf θ hθ

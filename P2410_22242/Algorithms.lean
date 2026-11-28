@@ -1087,9 +1087,11 @@ theorem aux_contract (k : Type) [Field k] : ∀ (n : ℕ) (G : FGraph P) (C : G.
       exact aux_homEquiv_trans hG1
         (aux_homEquiv_trans (ih (Fintype.card G1.V) (by omega) G1 C1 rfl) hC1)
 
-/-- **Gap (error).** Corrected form of Lemma 4.3 (p. 14), last claim: the contraction of a
-rooted forest of collapsible edges is homology-equivalent to `(G, f)`. Results used: Lemma 3.6,
-Lemma 4.3 (collapse of leaf edges). -/
+/-- Lemma 4.3 (p. 14), last claim. The contraction of a rooted forest of collapsible edges is homology-equivalent to `(G, f)`.
+
+**Gap (error).** An arbitrary collapse order need not preserve collapsibility of the remaining edges.
+
+**Change.** Proves the contraction result using an order that collapses leaves. -/
 theorem lemma4_3_contract (k : Type) [Field k] : HomEquiv k G C.contract :=
   aux_contract k _ G C rfl
 

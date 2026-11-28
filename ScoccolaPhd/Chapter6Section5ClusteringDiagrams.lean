@@ -1039,9 +1039,7 @@ category structure (its `0`-morphisms); its locally persistent structure is stat
 Omitted from 6.6.3: the comparison with the Carlsson–Mémoli distance on dendrograms and with
 the merge distortion metric of [EBW15] (merge functions, cluster trees).
 
-Density-clustering stability and the acyclic-morphism laws are proved. The structural
-lemma remains open. Completeness and the correspondence-distance comparison are proved
-from that structural lemma, using the sequential-limit and correspondence arguments of the source. -/
+Lemma 6.6.13 is proved for the canonical locally persistent structure. The proof of Theorem 6.6.14 uses this lemma and the sequential-limit and correspondence arguments of the source. -/
 
 section Clustering
 
@@ -1949,9 +1947,7 @@ has pullbacks, binary products and sequential limits (hence it admits weighted p
 weighted sequential limits and terminal midpoints), and acyclic morphisms are closed under
 weighted pullbacks.
 
-**Change.** Fixes the canonical locally persistent structure, including composition and
-shift maps. Identifying only the hom-types, as the earlier outline did, does not specify
-these operations. -/
+**Change.** Fixes the canonical locally persistent structure, including composition and shift maps. -/
 theorem hCl_structure {n : ℕ} (v : Fin n → Bool) (L : LPCat (HCl.{u} v))
     (hL : L = hClLPCatStd v) :
     Nonempty (@PoweredByRepresentables (HCl.{u} v) _ L) ∧

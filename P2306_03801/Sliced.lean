@@ -566,7 +566,9 @@ bounded by `2 SW^α`. Results used: Lemma 6, Schoenberg's theorem and the kernel
 [7, Theorem 3.2.2, p. 74].
 **Gap (error).** The source claims `‖Φ(μ) - Φ(ν)‖ ≤ 2 SW^α(μ, ν)`. The proof shows
 `‖Φ(μ) - Φ(ν)‖² = 2 - 2 k_SW^α(μ, ν) ≤ 2 SW^α(μ, ν)`, with the square that the source omits.
-`theorem3_printed_counterexample` refutes the printed bound. -/
+`theorem3_printed_counterexample` refutes the printed bound.
+
+**Change.** Bounds the squared Hilbert space norm instead of the norm. -/
 theorem theorem3_kernel (α : Measure (Sphere n)) [IsFiniteMeasure α] :
     ∃ (H : Type) (_ : NormedAddCommGroup H) (_ : InnerProductSpace ℝ H) (_ : CompleteSpace H)
       (Φ : M0 n → H),

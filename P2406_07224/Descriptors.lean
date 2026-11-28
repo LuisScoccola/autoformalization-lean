@@ -172,9 +172,9 @@ of `f`; the map `C* ∘ I_f` is linear and bijective onto the open set `incl(gri
 
 **Gap (imprecise).** The paper speaks of the Clarke differential of `α|cell(f)`, but `cell(f)` is
 not open in `(ℝⁿ)^K` in general, and the paper does not define the Clarke differential of a
-function on a non-open set. This outline states the factorization through the linear bijection,
-from which the pullback of Clarke differentials follows. Results used: Corollary 3.13,
-Proposition 3.15. -/
+function on a non-open set.
+
+**Change.** States a factorization through the linear bijection instead of a formula for Clarke differentials. -/
 theorem proposition3_20 {D : ℕ} (α : Filt n S → Fin D → ℝ) {f : Filt n S} (hf : f ∈ Fil n S)
     {C : (i : Fin n) → Fin (gridSize f i) → S.Simplex} (hC : IsCarrier f C) :
     (∀ g ∈ cell f, α g = push α (ord f) (cstar C (coords g))) ∧

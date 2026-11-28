@@ -1383,7 +1383,7 @@ are not `(m, 0)`-interleaved: `e_m(m + 1) = 0` and `m + 1 > 0 + m`. The step dia
 odd block `[km, km + m)` to `km - 1`. Then `n - e'(n) ≤ m`.
 This repair does not justify the splice either: for `m = 2`, `A(n) = (1 ≤ n)` and
 `B(n) = (3 ≤ n)` are `2`-interleaved, but the splice needs a map `A(1) → B(2) = ∅`.
-The alternating chain of the paper gives the bound `3m - 1`. Open after the retry ladder. -/
+The alternating chain of the paper gives the bound `3m - 1`. -/
 theorem proposition3_5 (M : ScoccolaPhd.ModelCategory C) (A B : ℤ ⥤ C) {m : ℕ} (hm : 1 ≤ m)
     (h : HomotopyCommutativeInterleaved M.str.W A B (m : ℤ) (m : ℤ)) :
     HomotopyInterleaved M.str.W A B (2 * m : ℤ) (2 * m : ℤ) := by

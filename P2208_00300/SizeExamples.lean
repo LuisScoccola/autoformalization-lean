@@ -1179,8 +1179,11 @@ private theorem band_rectangle_bound {m ℓ : ℕ} (hm : 1 ≤ m) (hℓ : 1 ≤ 
       simp only [Multiset.card_add, hc₀]
       omega
 
-/-- Lemma 5.26, p. 23. **Gap (error).** Use a right-open upper boundary.
-A closed death boundary need not give a finitely presented module. -/
+/-- Lemma 5.26, p. 23.
+
+**Gap (error).** A closed death boundary need not give a finitely presented module.
+
+**Change.** Uses a right-open upper boundary. -/
 theorem lemma5_26 {m ℓ : ℕ} (hm : 1 ≤ m) (hℓ : 1 ≤ ℓ)
     (g : Fin m → Grade 2) (c : Fin ℓ → Grade 2) (hg : ascendingAntichain g) (hc : ascendingAntichain c)
     (hsep : ∀ i j d, g i d < c j d) :

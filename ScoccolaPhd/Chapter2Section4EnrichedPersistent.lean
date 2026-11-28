@@ -1275,9 +1275,9 @@ def persEv {F G : P ⥤ Type (max u w)} {r : P} (γ : (internalHom F G).obj r) (
 
 **Gap (missing hypothesis, Proposition 2.6.10).** The proof uses `lim_{r' > r} G^{r'} ≅ G^r`, i.e. that
 `r' ↦ r' + t` maps `{r' > r}` coinitially into `{q > r + t}`, and that `{r' > r}` is
-codirected. This holds for `ℝ≥0` and `ℝ`, but not for an arbitrary monoidal poset `P`. We state
-it for `P` totally ordered (`hlin`) with the coinitiality condition `hP`, both of which hold
-for `ℝ≥0` and `ℝ`. -/
+codirected. These conditions need not hold for an arbitrary monoidal poset `P`.
+
+**Change (Proposition 2.6.10).** Assumes that `P` is totally ordered and that addition satisfies the coinitiality condition `hP`. Both conditions hold for `ℝ≥0` and `ℝ`. -/
 theorem internalHom_isRightContinuous
     (hlin : ∀ a b : P, a ≤ b ∨ b ≤ a)
     (hP : ∀ r q s : P, r + q < s → ∃ r', r < r' ∧ r' + q ≤ s)

@@ -3137,10 +3137,11 @@ theorem k4_final (k : Type) [Field k] :
       funext r
       simp [h]
 
-/-- **Gap (error).** Corrected form of Lemma 5.5 (p. 18): the second and third Betti tables of
-`H₀(k4; k)` depend on the characteristic of `k`, over the finite poset `{0, 1}³`. The three
-`4`-cycles, at `011`, `101`, and `110`, are independent at `111` if and only if the characteristic
-is not `2`. Results used: Theorem 3.8, `betti_H0_add_two`. -/
+/-- Lemma 5.5 (p. 18). The three `4`-cycles at `011`, `101`, and `110` are independent at `111` if and only if the characteristic is not `2`.
+
+**Gap (error).** The graph in the printed lemma does not have the asserted dependence on the field.
+
+**Change.** Uses `k4` over `{0, 1}³` as the example with field-dependent second and third Betti tables. -/
 theorem lemma5_5_corrected (k : Type) [Field k] :
     k4.IsMinimal ∧ Resolvable (k4.H0 k) 3 ∧
       betti (k4.H0 k) 2 = (fun r => delta (b3 false true true) r + delta (b3 true false true) r +

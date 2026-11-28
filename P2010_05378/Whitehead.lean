@@ -295,9 +295,10 @@ persistent simplicial set is an `n`-dimensional persistent CW-complex.
 **Gap (imprecise).** The paper says "any `n`-cofibrant persistent simplicial set". An
 `n`-cofibration may attach cells in any order of dimension, for example a `0`-dimensional and then
 a `2`-dimensional extension for `n = 1`, while Definition 5.7 attaches `i`-cells at step `i`.
-This statement uses the hypotheses of Lemma 5.5 instead.
 
-**Gap (proof gap).** Open after the retry ladder. The proof needs a homeomorphism of pairs
+**Change.** Uses the hypotheses of Lemma 5.5: projective cofibrancy and pointwise `n`-skeletality.
+
+**Gap (proof gap).** The formal proof needs a homeomorphism of pairs
 between `|∂Δⁿ → Δⁿ|` and `Sⁿ⁻¹ → Dⁿ`. Mathlib identifies only the realized simplex. -/
 theorem example5_8 {P : Type} [AddCommGroup P] [PartialOrder P] [IsOrderedAddMonoid P]
     (A : P ⥤ SSet.{0}) (n : ℕ) (hA : IsProjCofibrant sBd A)
@@ -404,7 +405,7 @@ in homotopy groups. If `X` and `Y` are projective fibrant and `f` is a projectiv
 `f` has the right `2δ`-lifting property with respect to `r ⊙ ∂Δⁿ → r ⊙ Δⁿ` for all `r` and
 `n`.
 
-**Gap (proof gap).** Open after the retry ladder. The proof needs a natural comparison between
+**Gap (proof gap).** The formal proof needs a natural comparison between
 based simplex classes of Kan complexes and homotopy groups of their realizations, which
 Mathlib lacks. -/
 theorem lemma5_12 {m : ℕ} {X Y : Rm m ⥤ SSet.{0}} (f : X ⟶ Y) {δ : Rm m} (hδ : 0 ≤ δ)
@@ -857,7 +858,7 @@ homotopy groups, then `X` and `Y` are `4(d + 1)δ`-interleaved in `Ho(sSet^{ℝ^
 
 **Gap (typo).** The proof writes `S_{4(d+1)δ, 8(n+1)δ}`, where `8(d+1)δ` is meant.
 
-**Gap (proof gap).** Open after the retry ladder. The proof needs Lemma 5.12, a comparison of
+**Gap (proof gap).** The formal proof needs Lemma 5.12, a comparison of
 projective Kan replacements with the localization, and a filtered cell structure on the
 cylinder. -/
 theorem theoremB_sSet {m d : ℕ} {X Y : Rm m ⥤ SSet.{0}} (hX : IsProjCofibrant sBd X)
@@ -873,7 +874,7 @@ most `d`, and let `δ ≥ 0`. If a morphism `X → Y^δ` of `Ho(Top^{ℝ^m})` in
 `δ`-interleavings in all homotopy groups, then `X` and `Y` are `4(d + 1)δ`-interleaved in
 `Ho(Top^{ℝ^m})`.
 
-**Gap (proof gap).** Open after the retry ladder. The proof needs a shifted lifting property
+**Gap (proof gap).** The formal proof needs a shifted lifting property
 for Serre fibrations or a dimension-preserving simplicial model of persistent CW-complexes. -/
 theorem theoremB_top {m d : ℕ} {X Y : Rm m ⥤ TopCat.{0}} (hX : IsPersistentCW d X)
     (hY : IsPersistentCW d Y) {δ : Rm m} (hδ : 0 ≤ δ)

@@ -425,11 +425,13 @@ theorem lemma4_9 {n : Type} [Fintype n] (ε : ℝ≥0∞) (Φ : ι → B → Mat
 /-- Lemma 4.10. Witnesses `Ω` of `Φ` and `Λ` of `Ψ` satisfy
 `d_Z(Ω, Λ) ≤ ε + δ + 2 d_T(Φ, Ψ)`.
 
-**Gap (error).** The printed coefficient `√2` is false. The corrected bound uses `2`.
+**Gap (error).** The printed coefficient `√2` is false.
 Exact witnesses `Φ_iᵗ Φ_j` of frames on a one-point base,
 with `Φ = id` and `Ψ` given by rotations with cosine `4/5`, have `d_T ≤ 1` and `d_Z > √2`
 (`lemma4_10_counterexample`). The printed proof bounds `‖Φ_iᵗ Φ_j - Ψ_iᵗ Ψ_j‖` by
-`√2 ‖Φ_i - Ψ_i‖` alone, which ignores the change in `Φ_j`. -/
+`√2 ‖Φ_i - Ψ_i‖` alone, which ignores the change in `Φ_j`.
+
+**Change.** Uses coefficient `2` instead of `√2`. -/
 theorem lemma4_10 {n : Type} [Fintype n] (ε δ : ℝ≥0∞) (Φ Ψ : ι → B → Matrix n (Fin d) ℝ)
     (hΦ : IsLT U d Φ) (hΨ : IsLT U d Ψ) (Ω Λ : ι → ι → B → Matrix (Fin d) (Fin d) ℝ)
     (hΩ : IsWitness U ε Φ Ω) (hΛ : IsWitness U δ Ψ Λ) :
@@ -973,7 +975,9 @@ private theorem coho_refl {κ : Type} {V : κ → Set B} (Ω : Cochain V d) : Co
 /-- Lemma 4.20. Two refinements `mu, nu` give classes with `d_Ȟ(mu(Ω), nu(Ω)) ≤ 2ε`.
 
 **Gap (imprecise).** The source states `‖mu(Ω)_jk - nu(Ω)_jk‖ < 2ε`; its proof bounds
-`‖mu(Ω)_jk - (Θ · nu(Ω))_jk‖` instead, which is what gives the bound on `d_Ȟ`. -/
+`‖mu(Ω)_jk - (Θ · nu(Ω))_jk‖` instead.
+
+**Change.** Bounds the distance `d_Ȟ` between the two classes rather than the norm between their representatives. -/
 theorem lemma4_20 {κ : Type} [Fintype κ] {V : κ → Set B} (mu nu : κ → ι)
     (hmu : ∀ k, V k ⊆ U (mu k)) (hnu : ∀ k, V k ⊆ U (nu k)) (ε : ℝ≥0∞) (Ω : Cochain U d)
     (hΩ : Ω.IsApproxCocycle ε) :
@@ -1496,7 +1500,9 @@ theorem lemma4_29 (ε δ : ℝ≥0∞) (Λ Ω : Cochain U d) (hΛ : Λ.IsApproxC
 `d_Ȟ(Ω, Λ) ≥ r(Ω)/3` for an exact cocycle `Λ`.
 
 **Gap (typo).** The source assumes `ε > r(Ω)`, where the bound is trivial; the intended
-hypothesis is `ε < r(Ω)`. With truncated subtraction the bound needs no hypothesis. -/
+hypothesis is `ε < r(Ω)`.
+
+**Change.** Uses truncated subtraction, so the bound holds without a hypothesis comparing `ε` and `r(Ω)`. -/
 theorem lemma4_30 (ε : ℝ≥0∞) (Ω Λ : Cochain U d) (hΛ : Λ.IsApproxCocycle ε) :
     (Ω.radius - ε) / 3 ≤ dH Ω Λ := by
   refine le_iInf fun A => le_iInf fun hA => le_iInf fun C => le_iInf fun hC => ?_

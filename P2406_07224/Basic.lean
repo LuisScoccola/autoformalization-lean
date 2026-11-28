@@ -29,8 +29,9 @@ functionals `ℓ`, by finite unions and finite intersections.
 
 **Gap (imprecise).** The paper defines a semilinear set as a finite union of sets `{P = 0}` and
 `{P > 0}` with `deg P ≤ 1`. Under that reading the open quadrant `{x > 0, y > 0}` of `ℝ²` is not
-semilinear, but the proofs of Lemmas 3.5 and 3.9 use finite intersections of such sets. This
-outline uses the standard definition, which allows finite intersections. -/
+semilinear, but the proofs of Lemmas 3.5 and 3.9 use finite intersections of such sets.
+
+**Change.** Allows finite intersections as well as finite unions. -/
 inductive IsSemilinearSet : Set V → Prop
   | eq (ℓ : V →ₗ[ℝ] ℝ) (c : ℝ) : IsSemilinearSet {x | ℓ x = c}
   | pos (ℓ : V →ₗ[ℝ] ℝ) (c : ℝ) : IsSemilinearSet {x | c < ℓ x}

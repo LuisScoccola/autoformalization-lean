@@ -120,7 +120,7 @@ theorem lemma3_11 {C : Type u} [Category.{0} C] (X Y : ℤ ⥤ C) {r : ℝ} (hr�
 /-- Proposition 3.12. Let `M = Top`. If `d_HI ≤ c d_HC`, then `c ≥ 3/2`. The proof uses the
 Toda bracket of `S⁴ → S⁴ → S³ → S³` (degree 2, suspended Hopf map, degree 2).
 
-**Gap (proof gap).** Open after the retry ladder. The proof needs Toda brackets and the
+**Gap (proof gap).** The formal proof needs Toda brackets and the
 nontriviality of this bracket, and Mathlib has neither. -/
 theorem proposition3_12 (c : ℝ)
     (h : ∀ X Y : ℝ ⥤ TopCat.{0}, dHI topW X Y ≤ ENNReal.ofReal c * dHC topW X Y) :

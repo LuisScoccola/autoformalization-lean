@@ -97,8 +97,9 @@ def components [TopologicalSpace X] (A : Set X) : Clustering X where
 /-- Section 2.2, before Definition 16. The pullback `ψ^*(S) = {ψ⁻¹(C)}` along `ψ : Y → X`.
 
 **Gap (imprecise).** The paper calls `{ψ⁻¹(Cᵢ)}` a clustering, but a preimage can be empty
-when `ψ` is not surjective. We discard empty preimages. The paper applies `ψ^*` only to the
-surjective projections of a correspondence, where nothing is discarded. -/
+when `ψ` is not surjective. The paper applies `ψ^*` only to the surjective projections of a correspondence.
+
+**Change.** Discards empty preimages. This has no effect when `ψ` is surjective. -/
 def comap (ψ : Y → X) (S : Clustering X) : Clustering Y where
   clusters := {C | ∃ A ∈ S.clusters, C = ψ ⁻¹' A ∧ C.Nonempty}
   nonempty := by

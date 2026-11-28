@@ -1161,8 +1161,11 @@ private theorem barIntegral_reduce (ψ : Grade n → ℝ) (B : SignedBarcode n) 
   linarith
 
 /-- Example 3.23. For a Lipschitz `ψ : ℝⁿ → ℝ`, the map `µ ↦ ∫ ψ dµ` is Lipschitz for `OT` on
-discrete signed measures. The outline requires `0 < L`: with `L = 0` the convention `0 · ∞ = 0`
-makes a constant `ψ` and two barcodes of different total masses a counterexample. -/
+discrete signed measures.
+
+**Gap (missing hypothesis).** With `L = 0`, the convention `0 · ∞ = 0` makes a nonzero constant `ψ` and two different total masses a counterexample.
+
+**Change.** Requires a positive Lipschitz constant `L`. -/
 theorem example3_23 (L : ℝ≥0) (hL : 0 < L) (ψ : Grade n → ℝ) (hψ : LipschitzWith L ψ)
     (B B' : SignedBarcode n) :
     ENNReal.ofReal |barIntegral ψ B - barIntegral ψ B'| ≤
