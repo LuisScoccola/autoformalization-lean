@@ -1,4 +1,4 @@
-import P2104_07563.Appendix
+import P2104_07563.Cocycles
 
 /-!
 # Sections 5 and 6 of 2104.07563: discrete approximate bundles and the first Stiefel–Whitney class
@@ -211,7 +211,7 @@ private theorem exists_frame {n : Type} [Fintype n] {d : ℕ} (hd : d ≤ Fintyp
 trivialization on `Č(X)(ε)`.
 
 **Gap (typo).** The source writes `Gr(n, d)` for `Gr(d, n)`. -/
-theorem lemma5_10 {E : Type} [MetricSpace E] [DecidableEq E] (X : Finset E) (ε δ ℓ : ℝ)
+theorem lemma5_10_frames {E : Type} [MetricSpace E] [DecidableEq E] (X : Finset E) (ε δ ℓ : ℝ)
     (hε : 0 < ε) (hδ : 0 ≤ δ) (hℓ : 0 < ℓ) (d : ℕ) {n : Type} [Fintype n]
     (hd : d ≤ Fintype.card n) (f : E → Matrix n n ℝ) (hf : ∀ x ∈ X, f x ∈ Gr d n)
     (hL : ∀ x ∈ X, ∀ x' ∈ X, frob (f x - f x') ≤ ℓ * dist x x' + δ) :
@@ -238,6 +238,179 @@ theorem lemma5_10 {E : Type} [MetricSpace E] [DecidableEq E] (X : Finset E) (ε 
   apply hdist.trans_lt ((hL i (hsub hi) j (hsub hj)).trans_lt ?_)
   have hm := mul_lt_mul_of_pos_left hball hℓ
   linarith only [hm]
+
+def cechOnVertices {E : Type} [MetricSpace E] [DecidableEq E] (X : Finset E) (ε : ℝ) :
+    Set (Finset (↑X : Type)) := {σ | σ.map ⟨Subtype.val, Subtype.val_injective⟩ ∈ cech X ε}
+
+private def barycentricFace {E : Type} [DecidableEq E] {X : Finset E} (c : (↑X : Type) → ℝ) :
+    Finset (↑X : Type) := Finset.univ.filter fun x => c x ≠ 0
+
+abbrev CechRealization {E : Type} [MetricSpace E] [DecidableEq E] (X : Finset E) (ε : ℝ) :=
+  {c : (↑X : Type) → ℝ // (∀ i, 0 ≤ c i) ∧ (∑ i, c i) = 1 ∧ barycentricFace c ∈ cechOnVertices X ε}
+
+def cechBarycentric {E : Type} [MetricSpace E] [DecidableEq E] (X : Finset E) (ε : ℝ) :
+    PartitionOfUnity (↑X : Type) (CechRealization X ε) where
+  toFun i := ⟨fun p => p.val i, (continuous_apply i).comp continuous_subtype_val⟩
+  locallyFinite' := locallyFinite_of_finite _
+  nonneg' i p := p.property.1 i
+  sum_eq_one' p _ := by rw [finsum_eq_sum_of_fintype]; exact p.property.2.1
+  sum_le_one' p := by rw [finsum_eq_sum_of_fintype]; exact p.property.2.1.le
+
+def cechStar {E : Type} [MetricSpace E] [DecidableEq E] {X : Finset E} {ε : ℝ}
+    (i : (↑X : Type)) : Set (CechRealization X ε) := {p | p.val i ≠ 0}
+
+theorem cechStar_isOpen {E : Type} [MetricSpace E] [DecidableEq E] {X : Finset E} {ε : ℝ}
+    (i : (↑X : Type)) : IsOpen (cechStar (ε := ε) i) :=
+  isOpen_ne_fun ((continuous_apply i).comp continuous_subtype_val) continuous_const
+
+def cechClassifying {E : Type} [MetricSpace E] [DecidableEq E] {X : Finset E} {ε : ℝ}
+    {n : Type} [Fintype n] (f : E → Matrix n n ℝ) (p : CechRealization X ε) : Matrix n n ℝ :=
+  ∑ i : (↑X : Type), p.val i • f i.val
+
+private theorem cech_vertices_subset {E : Type} [MetricSpace E] [DecidableEq E]
+    {X : Finset E} {ε : ℝ} {σ τ : Finset (↑X : Type)} (hσ : σ ∈ cechOnVertices X ε)
+    (hτ : τ ⊆ σ) (hn : τ.Nonempty) : τ ∈ cechOnVertices X ε := by
+  change σ.map ⟨Subtype.val, Subtype.val_injective⟩ ∈ cech X ε at hσ
+  obtain ⟨hX, _, z, hz⟩ := hσ
+  have hmap := (Finset.map_subset_map (f := ⟨Subtype.val, Subtype.val_injective⟩)).mpr hτ
+  exact ⟨hmap.trans hX, hn.map, z, fun i hi => hz i (hmap hi)⟩
+
+private theorem cech_pair {E : Type} [MetricSpace E] [DecidableEq E] {X : Finset E} {ε : ℝ}
+    {p : CechRealization X ε} {i j : (↑X : Type)} (hi : p ∈ cechStar i) (hj : p ∈ cechStar j) :
+    {i,j} ∈ cechOnVertices X ε := by
+  have hi' : i ∈ barycentricFace p.val := Finset.mem_filter.mpr ⟨Finset.mem_univ _, hi⟩
+  have hj' : j ∈ barycentricFace p.val := Finset.mem_filter.mpr ⟨Finset.mem_univ _, hj⟩
+  exact cech_vertices_subset p.property.2.2 (by simp [Finset.insert_subset_iff, hi', hj']) (by simp)
+
+private theorem constCochain {V : Type} [DecidableEq V] {K : Set (Finset V)} {n : Type} [Fintype n]
+    {d : ℕ} {η : ℝ≥0∞} (e : V ↪ ℕ) (Φ : V → Matrix n (Fin d) ℝ) (hΦ : IsDApproxLT K d η Φ) :
+    ∃ Ω : DCochain K d, ∀ i j, {i,j} ∈ K → close η (Φ i * Ω.Ω i j) (Φ j) := by
+  classical
+  have h (i j : V) : ∃ W, {i,j} ∈ K → W ∈ Orth d ∧ close η (Φ i * W) (Φ j) := by
+    by_cases hij : {i,j} ∈ K
+    · obtain ⟨W, hW, hw⟩ := hΦ.2 i j hij
+      exact ⟨W, fun _ => ⟨hW, hw⟩⟩
+    · exact ⟨1, fun H => (hij H).elim⟩
+  choose W hW using h
+  let ω (i j : V) := if e i < e j then W i j else if e j < e i then (W j i)ᵀ else 1
+  have reverse {Q : Matrix (Fin d) (Fin d) ℝ} {A B : Matrix n (Fin d) ℝ}
+      (hQ : Q ∈ Orth d) (H : close η (A * Q) B) : Qᵀ ∈ Orth d ∧ close η (B * Qᵀ) A := by
+    have hq : Q * Qᵀ = 1 := mul_eq_one_comm.mp (show Qᵀ * Q = 1 from hQ)
+    have hQt : Qᵀ ∈ Orth d := by
+      change (Qᵀ)ᵀ * Qᵀ = 1
+      simpa only [transpose_transpose] using hq
+    have he : (A * Q) * Qᵀ = A := by rw [Matrix.mul_assoc, hq, Matrix.mul_one]
+    refine ⟨hQt, ?_⟩
+    rcases H with H | H
+    · exact Or.inl ((congrArg (· * Qᵀ) H).symm.trans he)
+    · exact Or.inr (by rw [← he, frob_sub_symm, ← Matrix.sub_mul, frob_right_orth _ hQt]; exact H)
+  have hclose (i j : V) (hij : {i,j} ∈ K) : ω i j ∈ Orth d ∧ close η (Φ i * ω i j) (Φ j) := by
+    rcases lt_trichotomy (e i) (e j) with hl | he | hg
+    · simpa only [ω, if_pos hl] using hW i j hij
+    · have hij' := e.injective he
+      subst j
+      simp [ω, Orth, St, close]
+    · have hji : {j,i} ∈ K := by simpa only [Finset.pair_comm] using hij
+      simpa only [ω, if_neg hg.not_gt, if_pos hg] using reverse (hW j i hji).1 (hW j i hji).2
+  refine ⟨⟨ω, fun i j hij => (hclose i j hij).1, ?_⟩, fun i j hij => (hclose i j hij).2⟩
+  intro i j _
+  rcases lt_trichotomy (e i) (e j) with hl | he | hg
+  · simp [ω, hl, hl.not_gt]
+  · have hij := e.injective he
+    subst j
+    simp [ω]
+  · simp [ω, hg, hg.not_gt]
+
+/-- **Change.** Realize the Čech complex by barycentric vectors. The weights vanish outside the
+open stars. Compare the classifying maps after their inclusions into complementary blocks of a
+common finite Grassmannian. The discrete cocycle uses symmetric witnesses as in Construction 4.8. -/
+theorem lemma5_10 {E : Type} [MetricSpace E] [DecidableEq E] (X : Finset E) (ε δ ℓ : ℝ)
+    (hε : 0 < ε) (hδ : 0 ≤ δ) (hℓ : 0 < ℓ) (d : ℕ) {n : Type} [Fintype n]
+    (hd : d ≤ Fintype.card n) (f : E → Matrix n n ℝ) (hf : ∀ x ∈ X, f x ∈ Gr d n)
+    (hL : ∀ x ∈ X, ∀ x' ∈ X, frob (f x - f x') ≤ ℓ * dist x x' + δ) :
+    let η := ENNReal.ofReal (2 * ℓ * ε + δ)
+    let ϕ := cechBarycentric X ε
+    IsApproxCl d η (cechClassifying (X := X) (ε := ε) f) ∧
+    ∃ (Φ : (↑X : Type) → Matrix n (Fin d) ℝ) (Ω : DCochain (cechOnVertices X ε) d)
+      (W : Cochain (cechStar (X := X) (ε := ε)) d),
+      IsDApproxLT (cechOnVertices X ε) d η Φ ∧
+      (∀ i j, {i,j} ∈ cechOnVertices X ε → close η (Φ i * Ω.Ω i j) (Φ j)) ∧
+      (∀ i j p, W.Ω i j p = Ω.Ω i j) ∧ Ω.IsApproxCocycle (3 * η) ∧
+      av ϕ (fun i _ => Φ i) = cechClassifying f ∧
+      HomotopicIn (thick (Gr d (n ⊕ ((↑X : Type) × Fin d))) (s2 * (3 * η)))
+        (fun p => fromBlocks (cechClassifying f p) 0 0 0) (fun p => fromBlocks 0 0 0 (cl ϕ W p)) := by
+  classical
+  dsimp only
+  let η := ENNReal.ofReal (2 * ℓ * ε + δ)
+  let ϕ := cechBarycentric X ε
+  obtain ⟨Φ₀, hproj, hΦ₀⟩ := lemma5_10_frames X ε δ ℓ hε hδ hℓ d hd f hf hL
+  let Φ (i : (↑X : Type)) := Φ₀ i.val
+  have hΦ : IsDApproxLT (cechOnVertices X ε) d η Φ := by
+    refine ⟨fun i => hΦ₀.1 i.val, fun i j hij => hΦ₀.2 i.val j.val ?_⟩
+    simpa [cechOnVertices] using hij
+  obtain ⟨Ω, hΩ⟩ := constCochain ((Fintype.equivFin (↑X : Type)).toEmbedding.trans Fin.valEmbedding) Φ hΦ
+  let W : Cochain (cechStar (X := X) (ε := ε)) d :=
+    ⟨fun i j _ => Ω.Ω i j, fun _ _ => continuousOn_const,
+      fun i j _ hp => Ω.orth i j (cech_pair hp.1 hp.2),
+      fun i j _ hp => Ω.symm i j (cech_pair hp.1 hp.2)⟩
+  have hLT : IsLT (cechStar (X := X) (ε := ε)) d (fun i _ => Φ i) :=
+    fun i => ⟨continuousOn_const, fun _ _ => hΦ.1 i⟩
+  have hW : IsWitness cechStar η (fun i _ => Φ i) W.Ω := fun i j =>
+    ⟨continuousOn_const, fun p hp => ⟨W.orth i j p hp, hΩ i j (cech_pair hp.1 hp.2)⟩⟩
+  have hWc := lemma4_9 η (fun i _ => Φ i) hLT W hW
+  have hΩc : Ω.IsApproxCocycle (3 * η) := by
+    intro i j k hijk
+    let σ : Finset (↑X : Type) := {i,j,k}
+    have hn : (0 : ℝ) < σ.card := by exact_mod_cast Finset.card_pos.mpr (by simp [σ])
+    let c (v : (↑X : Type)) : ℝ := if v ∈ σ then (σ.card : ℝ)⁻¹ else 0
+    have hc (v : (↑X : Type)) : c v ≠ 0 ↔ v ∈ σ := by simp [c, hn.ne']
+    have hb : barycentricFace c = σ := by ext v; simpa [barycentricFace] using hc v
+    have hsum : ∑ v, c v = 1 := by
+      unfold c
+      rw [← Finset.sum_filter]
+      have hfilter : Finset.univ.filter (· ∈ σ) = σ := by ext; simp
+      rw [hfilter, Finset.sum_const, nsmul_eq_mul, mul_inv_cancel₀ hn.ne']
+    let p : CechRealization X ε := ⟨c, fun v => by dsimp [c]; split <;> positivity,
+      hsum, hb.symm ▸ hijk⟩
+    exact hWc i j k p ⟨⟨(hc i).2 (by simp [σ]), (hc j).2 (by simp [σ])⟩, (hc k).2 (by simp [σ])⟩
+  have hav : av ϕ (fun i _ => Φ i) = cechClassifying f := by
+    funext p
+    unfold av cechClassifying
+    exact Finset.sum_congr rfl fun i _ => congrArg (p.val i • ·) (hproj i.val i.property)
+  have hzero (i : (↑X : Type)) (p : CechRealization X ε) (hp : p ∉ cechStar i) : ϕ i p = 0 :=
+    not_not.mp hp
+  have htriv (i : (↑X : Type)) : Continuous (triv ϕ W i) := by
+    apply continuous_matrix
+    intro j a
+    exact ((ϕ j.1).continuous.sqrt).mul (continuous_const (y := Ω.Ω j.1 i j.2 a))
+  obtain ⟨hΨ, hWΨ⟩ := lemma4_3_of_zero ϕ hzero (3 * η) W hWc (fun i => (htriv i).continuousOn)
+  have hm : η ≤ 3 * η := by
+    simpa only [one_mul] using (mul_le_mul_of_nonneg_right
+      (show (1 : ℝ≥0∞) ≤ 3 from by norm_num) (show 0 ≤ η from bot_le))
+  have hW' : IsWitness cechStar (3 * η) (fun i _ => Φ i) W.Ω := fun i j =>
+    ⟨(hW i j).1, fun p hp => ⟨((hW i j).2 p hp).1,
+      ((hW i j).2 p hp).2.imp_right (fun h => h.trans_le hm)⟩⟩
+  refine ⟨⟨?_, ?_⟩, Φ, Ω, W, hΦ, hΩ, fun _ _ _ => rfl, hΩc, hav, ?_⟩
+  · exact continuous_finsetSum _ (fun i _ => (ϕ i).continuous.smul continuous_const)
+  · intro p
+    obtain ⟨i, hi⟩ := ϕ.exists_pos (Set.mem_univ p)
+    refine ⟨f i.val, hf i.val i.property, ?_⟩
+    unfold cechClassifying
+    apply av_close ϕ p (fun j => f j.val) (f i.val) η
+    intro j hj
+    have hp := cech_pair (show p ∈ cechStar j from hj) (show p ∈ cechStar i from hi.ne')
+    change ({j, i} : Finset (↑X : Type)).map ⟨Subtype.val, Subtype.val_injective⟩ ∈ cech X ε at hp
+    obtain ⟨_, _, z, hz⟩ := hp
+    have hzj := hz j.val (by simp)
+    have hzi := hz i.val (by simp)
+    refine Or.inr ((ENNReal.ofReal_lt_ofReal_iff (by positivity)).2 ?_)
+    have hdist : dist j.val i.val < 2 * ε := by
+      linarith only [dist_triangle_right j.val i.val z, hzj, hzi]
+    exact (hL j.val j.property i.val i.property).trans_lt
+      (by linarith only [mul_lt_mul_of_pos_left hdist hℓ])
+  · simpa only [hav, cl] using
+      commonWitness_blockHomotopy ϕ hzero (3 * η) (fun i _ => Φ i) (triv ϕ W) hLT hΨ
+        (fun _ => continuous_const) htriv W hW' hWΨ
 
 private theorem det_sign {d : ℕ} {A : Matrix (Fin d) (Fin d) ℝ} (h : A ∈ Orth d) :
     A.det = 1 ∨ A.det = -1 := by

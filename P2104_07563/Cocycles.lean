@@ -238,7 +238,7 @@ private theorem triv_cont (hU : ∀ i, IsOpen (U i)) (ϕ : PartitionOfUnity ι B
     change 0 = Real.sqrt (ϕ j z) * Ω.Ω j i z a b
     simp [show ϕ j z = 0 from hz']
 
-private theorem triv_st (ϕ : PartitionOfUnity ι B) (hϕ : ϕ.IsSubordinate U)
+private theorem triv_st (ϕ : PartitionOfUnity ι B) (hϕ : ∀ i y, y ∉ U i → ϕ i y = 0)
     (Ω : Cochain U d) (i : ι) (y : B) (hy : y ∈ U i) : triv ϕ Ω i y ∈ St d (ι × Fin d) := by
   change (triv ϕ Ω i y)ᵀ * triv ϕ Ω i y = 1
   ext a b
@@ -258,7 +258,7 @@ private theorem triv_st (ϕ : PartitionOfUnity ι B) (hϕ : ϕ.IsSubordinate U)
       rw [he]
       by_cases hj : y ∈ U j
       · rw [show (Ω.Ω j i y)ᵀ * Ω.Ω j i y = 1 from Ω.orth j i y ⟨hj, hy⟩]
-      · simp [partition_zero ϕ hϕ j y hj]
+      · simp [hϕ j y hj]
     _ = _ := by rw [← Finset.sum_mul, sum_partition, one_mul]
 
 private theorem triv_mul_apply (ϕ : PartitionOfUnity ι B) (Ω : Cochain U d) (i : ι) (y : B)
@@ -268,11 +268,11 @@ private theorem triv_mul_apply (ϕ : PartitionOfUnity ι B) (Ω : Cochain U d) (
   ext p b
   simp only [Matrix.mul_apply, Matrix.of_apply, triv, Finset.mul_sum, mul_assoc]
 
-/-- Lemma 4.3. `triv^ϕ(Ω)` is an `ε`-approximate local trivialization with witness `Ω`. -/
-theorem lemma4_3 (hU : ∀ i, IsOpen (U i)) (ϕ : PartitionOfUnity ι B) (hϕ : ϕ.IsSubordinate U)
-    (ε : ℝ≥0∞) (Ω : Cochain U d) (hΩ : Ω.IsApproxCocycle ε) :
+theorem lemma4_3_of_zero (ϕ : PartitionOfUnity ι B) (hϕ : ∀ i y, y ∉ U i → ϕ i y = 0)
+    (ε : ℝ≥0∞) (Ω : Cochain U d) (hΩ : Ω.IsApproxCocycle ε)
+    (hc : ∀ i, ContinuousOn (triv ϕ Ω i) (U i)) :
     IsLT U d (triv ϕ Ω) ∧ IsWitness U ε (triv ϕ Ω) Ω.Ω := by
-  refine ⟨fun i => ⟨triv_cont hU ϕ hϕ Ω i, triv_st ϕ hϕ Ω i⟩, ?_⟩
+  refine ⟨fun i => ⟨hc i, triv_st ϕ hϕ Ω i⟩, ?_⟩
   intro i j
   refine ⟨Ω.cont i j, fun y hy => ⟨Ω.orth i j y hy, ?_⟩⟩
   let A := triv ϕ Ω i y * Ω.Ω i j y
@@ -284,7 +284,7 @@ theorem lemma4_3 (hU : ∀ i, IsOpen (U i)) (ϕ : PartitionOfUnity ι B) (hϕ : 
     exact triv_sub ϕ y (fun k => Ω.Ω k i y * Ω.Ω i j y) (fun k => Ω.Ω k j y)
   have herr : ∀ k, ϕ k y ≠ 0 → close ε (Ω.Ω k i y * Ω.Ω i j y) (Ω.Ω k j y) := by
     intro k hk
-    exact hΩ k i j y ⟨⟨not_not.mp (fun h => hk (partition_zero ϕ hϕ k y h)), hy.1⟩, hy.2⟩
+    exact hΩ k i j y ⟨⟨not_not.mp (fun h => hk (hϕ k y h)), hy.1⟩, hy.2⟩
   change close ε A C
   by_cases ht : ε = ⊤
   · exact Or.inr (ht ▸ ENNReal.ofReal_lt_top)
@@ -319,6 +319,12 @@ theorem lemma4_3 (hU : ∀ i, IsOpen (U i)) (ϕ : PartitionOfUnity ι B) (hϕ : 
       · exact ⟨k₀, Finset.mem_univ _, mul_lt_mul_of_pos_left
           (by nlinarith [hlt k₀ hk₀.ne', frob_nonneg (D k₀)]) hk₀⟩
     _ = ε.toReal ^ 2 := by rw [← Finset.sum_mul, sum_partition, one_mul]
+
+/-- Lemma 4.3. `triv^ϕ(Ω)` is an `ε`-approximate local trivialization with witness `Ω`. -/
+theorem lemma4_3 (hU : ∀ i, IsOpen (U i)) (ϕ : PartitionOfUnity ι B) (hϕ : ϕ.IsSubordinate U)
+    (ε : ℝ≥0∞) (Ω : Cochain U d) (hΩ : Ω.IsApproxCocycle ε) :
+    IsLT U d (triv ϕ Ω) ∧ IsWitness U ε (triv ϕ Ω) Ω.Ω :=
+  lemma4_3_of_zero ϕ (partition_zero ϕ hϕ) ε Ω hΩ (triv_cont hU ϕ hϕ Ω)
 
 private theorem interp_partition {ϕ ϕ' : PartitionOfUnity ι B}
     (hϕ : ϕ.IsSubordinate U) (hϕ' : ϕ'.IsSubordinate U) :
@@ -528,15 +534,17 @@ theorem remark4_11 (hU : ∀ i, IsOpen (U i)) (ϕ : PartitionOfUnity ι B)
   exact (close_le (close_triangle (witness_compress ((hLT i).2 y hy.1) ((h₀ i j).2 y hy).2)
     (close_symm (witness_compress ((hLT i).2 y hy.1) ((hW i j).2 y hy).2))))
 
-private theorem mix_st {n : Type} [Fintype n] {M N : Matrix n (Fin d) ℝ}
-    (hM : M ∈ St d n) (hN : N ∈ St d n) (a b : ℝ) (hab : a ^ 2 + b ^ 2 = 1) :
-    fromRows (a • M) (b • N) ∈ St d (n ⊕ n) := by
+private theorem mix_st {n m : Type} [Fintype n] [Fintype m]
+    {M : Matrix n (Fin d) ℝ} {N : Matrix m (Fin d) ℝ}
+    (hM : M ∈ St d n) (hN : N ∈ St d m) (a b : ℝ) (hab : a ^ 2 + b ^ 2 = 1) :
+    fromRows (a • M) (b • N) ∈ St d (n ⊕ m) := by
   change (fromRows (a • M) (b • N))ᵀ * fromRows (a • M) (b • N) = 1
   rw [transpose_fromRows, fromCols_mul_fromRows]
   simp only [transpose_smul, Matrix.smul_mul, Matrix.mul_smul, smul_smul,
     (show Mᵀ * M = 1 from hM), (show Nᵀ * N = 1 from hN), ← add_smul, ← pow_two, hab, one_smul]
 
-private theorem mix_close {n : Type} [Fintype n] {M N P Q : Matrix n (Fin d) ℝ} {ε : ℝ≥0∞}
+private theorem mix_close {n m : Type} [Fintype n] [Fintype m]
+    {M P : Matrix n (Fin d) ℝ} {N Q : Matrix m (Fin d) ℝ} {ε : ℝ≥0∞}
     (hM : close ε M P) (hN : close ε N Q) (a b : ℝ) (hab : a ^ 2 + b ^ 2 = 1) :
     close ε (fromRows (a • M) (b • N)) (fromRows (a • P) (b • Q)) := by
   by_cases ht : ε = ⊤
@@ -545,7 +553,8 @@ private theorem mix_close {n : Type} [Fintype n] {M N P Q : Matrix n (Fin d) ℝ
   · simp only [h0, close, not_lt_zero, or_false] at hM hN ⊢
     rw [hM, hN]
   have hp : 0 < ε.toReal := ENNReal.toReal_pos h0 ht
-  have hlt (A C : Matrix n (Fin d) ℝ) (h : close ε A C) : frob (A - C) < ε.toReal := by
+  have hlt {l : Type} [Fintype l] (A C : Matrix l (Fin d) ℝ)
+      (h : close ε A C) : frob (A - C) < ε.toReal := by
     rcases h with rfl | h
     · simpa [frob_zero] using hp
     · exact (ENNReal.ofReal_lt_iff_lt_toReal (frob_nonneg _) ht).mp h
@@ -553,13 +562,11 @@ private theorem mix_close {n : Type} [Fintype n] {M N P Q : Matrix n (Fin d) ℝ
       fromRows (a • (M - P)) (b • (N - Q)) := by
     ext i j
     cases i <;> simp [smul_sub]
-  have hs (A : Matrix n (Fin d) ℝ) : frob A ^ 2 = ∑ i, ∑ j, A i j ^ 2 :=
-    Real.sq_sqrt (Finset.sum_nonneg (fun _ _ => Finset.sum_nonneg (fun _ _ => sq_nonneg _)))
-  have hs' (A : Matrix (n ⊕ n) (Fin d) ℝ) : frob A ^ 2 = ∑ i, ∑ j, A i j ^ 2 :=
+  have hs {l : Type} [Fintype l] (A : Matrix l (Fin d) ℝ) : frob A ^ 2 = ∑ i, ∑ j, A i j ^ 2 :=
     Real.sq_sqrt (Finset.sum_nonneg (fun _ _ => Finset.sum_nonneg (fun _ _ => sq_nonneg _)))
   have hnorm : frob (fromRows (a • (M - P)) (b • (N - Q))) ^ 2 =
         a ^ 2 * frob (M - P) ^ 2 + b ^ 2 * frob (N - Q) ^ 2 := by
-    rw [hs', Fintype.sum_sum_type]
+    rw [hs, Fintype.sum_sum_type]
     simp only [fromRows_apply_inl, fromRows_apply_inr]
     rw [← hs (a • (M - P)), ← hs (b • (N - Q)),
       frob_smul, frob_smul, mul_pow, mul_pow, sq_abs, sq_abs]
@@ -751,7 +758,7 @@ private theorem av_dist_le {n : Type} [Fintype n] (ϕ : PartitionOfUnity ι B) (
       · exact mul_le_mul_of_nonneg_left (h i hi) (ϕ.nonneg i y)
     _ = r := by rw [← Finset.sum_mul, sum_partition, one_mul]
 
-private theorem av_close {n : Type} [Fintype n] (ϕ : PartitionOfUnity ι B) (y : B)
+theorem av_close {n : Type} [Fintype n] (ϕ : PartitionOfUnity ι B) (y : B)
     (A : ι → Matrix n n ℝ) (P : Matrix n n ℝ) (ε : ℝ≥0∞)
     (h : ∀ i, ϕ i y ≠ 0 → close ε (A i) P) : close ε (∑ i, ϕ i y • A i) P := by
   have hs : ∑ i, ϕ i y • P = P := by rw [← Finset.sum_smul, sum_partition, one_smul]
@@ -802,13 +809,13 @@ private theorem close_proj {n : Type} [Fintype n] {M N : Matrix n (Fin d) ℝ}
   exact ENNReal.mul_lt_mul_right s2_pos.ne' ENNReal.ofReal_ne_top h
 
 private theorem av_close_proj {n : Type} [Fintype n] (ϕ : PartitionOfUnity ι B)
-    (hϕ : ϕ.IsSubordinate U) (ε : ℝ≥0∞) (Φ : ι → B → Matrix n (Fin d) ℝ)
+    (hϕ : ∀ i y, y ∉ U i → ϕ i y = 0) (ε : ℝ≥0∞) (Φ : ι → B → Matrix n (Fin d) ℝ)
     (hΦ : IsApproxLT U d ε Φ) (i : ι) (y : B) (hy : y ∈ U i) :
     close (s2 * ε) (av ϕ Φ y) (proj (Φ i y)) := by
   obtain ⟨hLT, W, hW⟩ := hΦ
   apply av_close
   intro j hj
-  have hj' : y ∈ U j := not_not.mp (fun h => hj (partition_zero ϕ hϕ j y h))
+  have hj' : y ∈ U j := not_not.mp (fun h => hj (hϕ j y h))
   obtain ⟨hQ, hc⟩ := (hW j i).2 y ⟨hj', hy⟩
   simpa only [proj_mul_orth _ hQ] using
     close_proj (st_mul ((hLT j).2 y hj') hQ) ((hLT i).2 y hy) hc
@@ -820,7 +827,7 @@ theorem lemma4_16 {n : Type} [Fintype n] (hU : ∀ i, IsOpen (U i)) (ϕ : Partit
   refine ⟨av_cont hU ϕ hϕ Φ (fun i => (hΦ.1 i).1), fun y => ?_⟩
   obtain ⟨i, hi⟩ := ϕ.exists_pos (mem_univ y)
   have hy : y ∈ U i := not_not.mp (fun h => hi.ne' (partition_zero ϕ hϕ i y h))
-  exact ⟨proj (Φ i y), proj_gr ((hΦ.1 i).2 y hy), av_close_proj ϕ hϕ ε Φ hΦ i y hy⟩
+  exact ⟨proj (Φ i y), proj_gr ((hΦ.1 i).2 y hy), av_close_proj ϕ (partition_zero ϕ hϕ) ε Φ hΦ i y hy⟩
 
 /-- Lemma 4.17 (1). `d_C(av^ϕ(Φ), av^ϕ(Ψ)) ≤ √2 d_T(Φ, Ψ)`. -/
 theorem lemma4_17_dist {n : Type} [Fintype n] (ϕ : PartitionOfUnity ι B)
@@ -875,6 +882,55 @@ theorem lemma4_17_homotopy {n : Type} [Fintype n] (hU : ∀ i, IsOpen (U i))
       rw [partition_zero ϕ hϕ i y hy, zero_smul, zero_smul]
   · rintro ⟨y,t⟩
     exact (lemma4_16 hU ϕ hϕ ε (fun i z => H i (z,t)) ⟨(ht t).1, W, (ht t).2⟩).2 y
+
+theorem commonWitness_blockHomotopy {n m : Type} [Fintype n] [Fintype m]
+    (ϕ : PartitionOfUnity ι B) (hϕ : ∀ i y, y ∉ U i → ϕ i y = 0) (ε : ℝ≥0∞)
+    (Φ : ι → B → Matrix n (Fin d) ℝ) (Ψ : ι → B → Matrix m (Fin d) ℝ)
+    (hΦ : IsLT U d Φ) (hΨ : IsLT U d Ψ)
+    (cΦ : ∀ i, Continuous (Φ i)) (cΨ : ∀ i, Continuous (Ψ i))
+    (Ω : Cochain U d) (hWΦ : IsWitness U ε Φ Ω.Ω) (hWΨ : IsWitness U ε Ψ Ω.Ω) :
+    HomotopicIn (thick (Gr d (n ⊕ m)) (s2 * ε))
+      (fun y => fromBlocks (av ϕ Φ y) 0 0 0) (fun y => fromBlocks 0 0 0 (av ϕ Ψ y)) := by
+  let a (t : unitInterval) := Real.sqrt (1 - (t : ℝ))
+  let b (t : unitInterval) := Real.sqrt (t : ℝ)
+  have hs (t : unitInterval) : a t ^ 2 + b t ^ 2 = 1 := by
+    dsimp [a, b]
+    rw [Real.sq_sqrt (sub_nonneg.mpr t.2.2), Real.sq_sqrt t.2.1]
+    ring
+  let H (i : ι) (p : B × unitInterval) := fromRows (a p.2 • Φ i p.1) (b p.2 • Ψ i p.1)
+  let G (p : B × unitInterval) := ∑ i, ϕ i p.1 • proj (H i p)
+  have hH (i : ι) : Continuous (H i) := by
+    apply continuous_matrix
+    rintro (r | r) j
+    · change Continuous (fun p : B × unitInterval => a p.2 * Φ i p.1 r j)
+      exact ((continuous_const.sub (continuous_subtype_val.comp continuous_snd)).sqrt).mul
+        (((cΦ i).matrix_elem r j).comp continuous_fst)
+    · change Continuous (fun p : B × unitInterval => b p.2 * Ψ i p.1 r j)
+      exact (continuous_subtype_val.comp continuous_snd).sqrt.mul
+        (((cΨ i).matrix_elem r j).comp continuous_fst)
+  refine ⟨G, continuous_finsetSum _ (fun i _ =>
+    ((ϕ i).continuous.comp continuous_fst).smul ((hH i).matrix_mul (hH i).matrix_transpose)),
+    ?_, ?_, ?_⟩
+  · intro y
+    ext (i | i) (j | j) <;>
+      simp [G, H, a, b, proj, av, Matrix.sum_apply, transpose_fromRows, fromRows_mul_fromCols]
+  · intro y
+    ext (i | i) (j | j) <;>
+      simp [G, H, a, b, proj, av, Matrix.sum_apply, transpose_fromRows, fromRows_mul_fromCols]
+  rintro ⟨y, t⟩
+  obtain ⟨i, hi⟩ := ϕ.exists_pos (mem_univ y)
+  have hy : y ∈ U i := not_not.mp fun h => hi.ne' (hϕ i y h)
+  have hLT : IsLT U d (fun j z => H j (z, t)) := fun j =>
+    ⟨((hH j).comp (continuous_id.prodMk continuous_const)).continuousOn,
+      fun z hz => mix_st ((hΦ j).2 z hz) ((hΨ j).2 z hz) _ _ (hs t)⟩
+  have hW : IsWitness U ε (fun j z => H j (z,t)) Ω.Ω := fun j k =>
+    ⟨Ω.cont j k, fun z hz => ⟨Ω.orth j k z hz, by
+      change close ε (H j (z,t) * Ω.Ω j k z) (H k (z,t))
+      rw [show H j (z,t) = fromRows (a t • Φ j z) (b t • Ψ j z) from rfl,
+        fromRows_mul, Matrix.smul_mul, Matrix.smul_mul]
+      exact mix_close ((hWΦ j k).2 z hz).2 ((hWΨ j k).2 z hz).2 _ _ (hs t)⟩⟩
+  exact ⟨proj (H i (y,t)), proj_gr ((hLT i).2 y hy),
+    av_close_proj ϕ hϕ ε _ ⟨hLT, Ω.Ω, hW⟩ i y hy⟩
 
 private theorem stab_av {n : Type} [Fintype n] (ϕ : PartitionOfUnity ι B)
     (Φ : ι → B → Matrix n (Fin d) ℝ) : av ϕ (stabLT Φ) = stab (av ϕ Φ) := by
@@ -1423,7 +1479,8 @@ theorem theorem4_27 (hU : ∀ i, IsOpen (U i)) (ϕ : PartitionOfUnity ι B)
   have hP y : P y ∈ Gr d (ι × Fin d) := hgr _ (hA.2 y)
   have hPc : Continuous P := hgc.comp_continuous hA.1 hA.2
   have hdelta (i : ι) (y : B) (hy : y ∈ U i) : close (s2 * ε + s2 * ε) (P y) (proj (Φ i y)) := by
-    have h₁ : close (s2 * ε) (A y) (proj (Φ i y)) := av_close_proj ϕ hϕ ε Φ happrox i y hy
+    have h₁ : close (s2 * ε) (A y) (proj (Φ i y)) :=
+      av_close_proj ϕ (partition_zero ϕ hϕ) ε Φ happrox i y hy
     have hsmall : frob (A y - proj (Φ i y)) < Real.sqrt 2 / 2 := by
       rcases h₁ with he | he
       · rw [he, sub_self, frob_zero]; positivity

@@ -594,9 +594,8 @@ label = "Lemma 4.13 (Procrustes witnesses form an approximate cocycle)"
 name = "P2104_07563.lemma4_13"
 
 [[P2104_07563.main]]
-label = "Lemma 5.10 (discrete local trivializations from samples)"
+label = "Lemma 5.10 (averaging identity and discrete cocycle from samples)"
 name = "P2104_07563.lemma5_10"
-partial = "proves existence of local frames, without the averaging identity or the cocycle claim"
 
 [[P2104_07563.main]]
 label = "Theorem C, sw1 part (stability of the first Stiefel–Whitney class)"
