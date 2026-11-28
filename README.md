@@ -33,6 +33,6 @@ lake exe cache get
 python3 scripts/update_stats.py --check
 ```
 
-The check builds and measures every registered work. Omit `--check` to update the generated tables. Pass a library name to measure only that library. The index uses saved measurements for other libraries.
+The check builds and measures every registered work. Omit `--check` to update the generated tables. Pass a library name to measure only that library. A scoped run updates or checks the index only if saved measurements exist for the other libraries.
 
 Use `--cached` to render from current sources and saved measurements without building. This mode does not verify proof status after source changes. See the [verification skill](skills/verify-formalization/SKILL.md).

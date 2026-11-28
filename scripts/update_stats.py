@@ -593,9 +593,9 @@ def main() -> int:
                 ok = False
         else:
             p.lean = cached_stats(p)
-        if args.cached and p.lean is None:
-            raise RuntimeError(f"{p.name}: no saved proof measurements")
         if p.name in selected:
+            if p.lean is None:
+                raise RuntimeError(f"{p.name}: no saved proof measurements")
             readme = p.dir / "README.md"
             blocks = {"main": main_block(p), "gaps": gaps_block(p), "changes": changes_block(p),
                       "stats": stats_block(p)}
@@ -603,9 +603,13 @@ def main() -> int:
                 blocks["scope"] = p.meta["scope"].strip()
             new = replace_blocks(readme.read_text(encoding="utf-8"), blocks, readme)
             ok &= write(readme, new, args.check)
-    index = LEAN_ROOT / "README.md"
-    ok &= write(index, replace_blocks(index.read_text(encoding="utf-8"),
-                                      {"projects": index_block(projects)}, index), args.check)
+    missing = [p.name for p in projects if p.lean is None]
+    if missing:
+        print(f"skipping index: no saved proof measurements for {', '.join(missing)}", file=sys.stderr)
+    else:
+        index = LEAN_ROOT / "README.md"
+        ok &= write(index, replace_blocks(index.read_text(encoding="utf-8"),
+                                          {"projects": index_block(projects)}, index), args.check)
     return 0 if ok else 1
 
 
