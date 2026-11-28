@@ -948,9 +948,9 @@ theorem igusa_chain_cohom_finrank [Fintype P] {x y : P} (hyx : y < x)
 /-- Theorem 5.8 (p. 19), from [30, Theorem 1.2]. For a finite poset, `y < x` with
 `I(x, y) = {z : y < z < x}` nonempty, and `i ≥ 2`, `Ext^i(S_y, S_x) ≅ H̃^{i-2}(|I(x, y)|; k)`.
 
-**Gap (error).** The printed formula orders the simple modules as `S_x, S_y` and uses ordinary cohomology.
+**Gap (error).** The printed formula orders the simple modules as `S_x, S_y` under the covariant persistence-module convention.
 
-**Change.** Reverses the arguments to `Ext` and uses reduced cohomology. -/
+**Change.** Reverses the arguments to `Ext`. -/
 theorem theorem5_8 [Fintype P] {x y : P} (hyx : y < x) (hI : ∃ z, y < z ∧ z < x) {i : ℕ}
     (hi : 2 ≤ i) (C : Resolution (simple k y)) (hC : C.IsRes (i + 1)) :
     C.extDim (simple k x) i = redCohomDim k {z // y < z ∧ z < x} (i - 2) := by
