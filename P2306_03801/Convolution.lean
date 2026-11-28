@@ -16,7 +16,7 @@ variable {n : ℕ}
 private theorem eLpNorm_two_formula {X : Type*} [MeasurableSpace X] {m : Measure X}
     {f : X → ℝ} (hf : AEStronglyMeasurable f m) :
     eLpNorm f 2 m = (∫⁻ x, ‖f x‖ₑ ^ (2 : ℕ) ∂m) ^ (1 / 2 : ℝ) := by
-  rw [eLpNorm_eq_lintegral_rpow_eNorm_toReal (by norm_num) (by simp) hf]
+  rw [eLpNorm_eq_lintegral_rpow_enorm_toReal (by norm_num) (by simp) hf]
   rw [show (2 : ℝ≥0∞).toReal = (2 : ℝ) by norm_num]
   exact congrArg (fun t : ℝ≥0∞ => t ^ (1 / 2 : ℝ))
     (lintegral_congr fun x => by simpa only [Nat.cast_ofNat] using ENNReal.rpow_natCast ‖f x‖ₑ 2)
@@ -27,7 +27,7 @@ private theorem lintegral_l2_bound {X Y : Type*} [MeasurableSpace X] [Measurable
     (h : ∀ y, eLpNorm (fun x => F (x, y)) 2 m ≤ B y) :
     eLpNorm (fun x => ∫ y, F (x, y) ∂s) 2 m ≤ ∫⁻ y, B y ∂s := by
   let G : X → Y → ℝ≥0∞ := fun x y => ‖F (x, y)‖ₑ
-  have hg : Measurable (Function.uncurry G) := hF.eNorm
+  have hg : Measurable (Function.uncurry G) := hF.enorm
   have hgm (x : X) : Measurable (G x) := hg.comp (measurable_const.prodMk measurable_id)
   have hgn (y : Y) : Measurable (fun x => G x y) :=
     hg.comp (measurable_id.prodMk measurable_const)
@@ -37,7 +37,7 @@ private theorem lintegral_l2_bound {X Y : Type*} [MeasurableSpace X] [Measurable
       have hyv : Measurable (fun x : X => F (x, y)) :=
         hF.comp (measurable_id.prodMk measurable_const)
       have hy := h y
-      rw [eLpNorm_eq_lintegral_rpow_eNorm_toReal (by norm_num) (by simp) hyv.aestronglyMeasurable,
+      rw [eLpNorm_eq_lintegral_rpow_enorm_toReal (by norm_num) (by simp) hyv.aestronglyMeasurable,
         show (2 : ℝ≥0∞).toReal = (2 : ℝ) by norm_num] at hy
       exact hy
     exact (ENNReal.lintegral_mul_le_Lp_mul_Lq m hp (hgn y).aemeasurable
@@ -58,7 +58,7 @@ private theorem lintegral_l2_bound {X Y : Type*} [MeasurableSpace X] [Measurable
   calc
     (∫⁻ x, ‖∫ y, F (x, y) ∂s‖ₑ ^ (2 : ℕ) ∂m) ≤
         ∫⁻ x, (∫⁻ y, G x y ∂s) ^ (2 : ℕ) ∂m := by
-          exact lintegral_mono fun x => pow_le_pow_left' (eNorm_integral_le_lintegral_eNorm _) _
+          exact lintegral_mono fun x => pow_le_pow_left' (enorm_integral_le_lintegral_enorm _) _
     _ = ∫⁻ x, ∫⁻ y, ∫⁻ z, G x y * G x z ∂s ∂s ∂m := by
       refine lintegral_congr fun x => ?_
       rw [pow_two, lintegral_lintegral_mul (hgm x).aemeasurable (hgm x).aemeasurable]
@@ -437,9 +437,9 @@ theorem proposition5 (K : Euc n → ℝ) {a : ℝ≥0} (hK : LipschitzWith a K)
   have hb : ∀ᵐ x ∂volume.restrict U, ‖f x‖ₑ ≤ (a : ℝ≥0∞) * edist y z :=
     Filter.Eventually.of_forall fun x => by
       have hd : edist (x - y) (x - z) = edist y z := by
-        rw [edist_comm y z, eDist_eq_eNorm_sub, eDist_eq_eNorm_sub, sub_sub_sub_cancel_left]
-      simpa [f, hd, eDist_eq_eNorm_sub (K (x - y)) (K (x - z))] using hK (x - y) (x - z)
-  refine (eLpNorm_le_of_ae_eNorm_bound hf.measurable.aestronglyMeasurable hb).trans ?_
+        rw [edist_comm y z, edist_eq_enorm_sub, edist_eq_enorm_sub, sub_sub_sub_cancel_left]
+      simpa [f, hd, edist_eq_enorm_sub (K (x - y)) (K (x - z))] using hK (x - y) (x - z)
+  refine (eLpNorm_le_of_ae_enorm_bound hf.measurable.aestronglyMeasurable hb).trans ?_
   rw [smul_eq_mul, Measure.restrict_apply MeasurableSet.univ, Set.univ_inter]
   rw [show ((2 : ℝ≥0∞).toReal)⁻¹ = (1 / 2 : ℝ) by norm_num]
   rw [mul_right_comm]

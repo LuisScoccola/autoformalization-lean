@@ -22,8 +22,8 @@ The formalization covers Sections 2–3 and Appendices A, C, D and E. Filtration
 | Corollary 3.13 (cells are open convex semilinear) | [`corollary3_13`](Cells.lean#L277) | 0 | **proved** |
 | Proposition D.5 (sorted Hilbert decomposition) | [`propositionD_5`](Hilbert.lean#L379) | 0 | **proved** |
 | Proposition D.8 (evaluated landscape) | [`propositionD_8`](Landscape.lean#L600) | 0 | **proved** |
-| Proposition E.3 (Lipschitz Hilbert decomposition) | [`propositionE_3`](Stability.lean#L616) | 0 | **proved** |
-| Proposition E.4 (locally Lipschitz objectives) | [`propositionE_4`](Stability.lean#L771) | 0 | **proved** |
+| Proposition E.3 (Lipschitz Hilbert decomposition) | [`propositionE_3`](Stability.lean#L624) | 0 | **proved** |
+| Proposition E.4 (locally Lipschitz objectives) | [`propositionE_4`](Stability.lean#L779) | 0 | **proved** |
 
 *Open `sorry` declarations* counts distinct declarations in this project that contain `sorry`
 and are reached through the result's statement or proof, including the result itself when it
@@ -59,7 +59,7 @@ when the declaration carrying the note is `sorry`-free.
 |:---|:---|:---|
 | — | [`IsSemilinearSet`](Basic.lean#L27) | Allows finite intersections as well as finite unions. |
 | Proposition 3.20 | [`proposition3_20`](Descriptors.lean#L170) | States a factorization through the linear bijection instead of a formula for Clarke differentials. |
-| Example 3.23 | [`example3_23`](Stability.lean#L1163) | Requires a positive Lipschitz constant `L`. The bound at `L = 0` would fail for a nonzero constant `ψ` and different total masses because `0 · ∞ = 0`. |
+| Example 3.23 | [`example3_23`](Stability.lean#L1171) | Requires a positive Lipschitz constant `L`. The bound at `L = 0` would fail for a nonzero constant `ψ` and different total masses because `0 · ∞ = 0`. |
 
 <!-- END GENERATED: changes -->
 
@@ -72,11 +72,11 @@ when the declaration carrying the note is `sorry`-free.
 |  | [Basic.lean](Basic.lean) | 267 | 3 | 46 | 3 | 0 | 135 (<code>cstar._proof_2</code>) | 1,029 (<code>sub_le_add_of_nonneg</code>) | [<code>sub_le_add_of_nonneg</code>](Basic.lean#L230) | — |
 |  | [Cells.lean](Cells.lean) | 287 | 23 | 0 | 0 | 0 | 226 (<code>corollary3_13</code>) | 2,503 (<code>lemma3_12</code>) | [<code>rank_eq_of_comparisons</code>](Cells.lean#L35) | — |
 |  | [Descriptors.lean](Descriptors.lean) | 201 | 11 | 0 | 0 | 0 | 355 (<code>proposition3_20</code>) | 3,361 (<code>theorem3_19</code>) | [<code>theorem1_1</code>](Descriptors.lean#L195) | — |
-|  | [Hilbert.lean](Hilbert.lean) | 431 | 23 | 0 | 0 | 0 | 743 (<code>diff_at_gen_val</code>) | 6,653 (<code>propositionD_5</code>) | [<code>propositionD_5</code>](Hilbert.lean#L379) | — |
+|  | [Hilbert.lean](Hilbert.lean) | 431 | 23 | 0 | 0 | 0 | 743 (<code>diff_at_gen_val</code>) | 6,639 (<code>propositionD_5</code>) | [<code>propositionD_5</code>](Hilbert.lean#L379) | — |
 |  | [Landscape.lean](Landscape.lean) | 613 | 22 | 0 | 0 | 0 | 743 (<code>diff_at_gen_val</code>) | 12,056 (<code>homRank_congr</code>) | [<code>sl_grid_landscape</code>](Landscape.lean#L565) | — |
-|  | [Stability.lean](Stability.lean) | 1,202 | 40 | 1 | 0 | 0 | 842 (<code>chain_inclusion</code>) | 10,663 (<code>oriented_homology_iso</code>) | [<code>lemmaE_1</code>](Stability.lean#L446) | — |
+|  | [Stability.lean](Stability.lean) | 1,210 | 40 | 1 | 0 | 0 | 842 (<code>chain_inclusion</code>) | 10,663 (<code>oriented_homology_iso</code>) | [<code>lemmaE_1</code>](Stability.lean#L446) | — |
 |  | [P2406_07224.lean](../P2406_07224.lean) | 6 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **3,007** | **122** | **47** | **3** | **0** | **842** (<code>chain_inclusion</code>) | **12,056** (<code>homRank_congr</code>) | | |
+| **Total / maximum** | | **3,015** | **122** | **47** | **3** | **0** | **842** (<code>chain_inclusion</code>) | **12,056** (<code>homRank_congr</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.

@@ -530,8 +530,16 @@ private theorem homology_filtration_interleaved (a b : SimplicialFiltration S (G
     change ((E a r).inv ≫ H.map (U.map (incl a b r s h₁)) ≫ (E b s).hom) ≫
       ((E b s).inv ≫ H.map (U.map (incl b c s t h₂)) ≫ (E c t).hom) =
       (E a r).inv ≫ H.map (U.map (incl a c r t (fun σ h => h₂ σ (h₁ σ h)))) ≫ (E c t).hom
-    simp only [Category.assoc, Iso.hom_inv_id_assoc]
-    rw [← Category.assoc (H.map _) (H.map _) _, ← H.map_comp, ← U.map_comp, hφ]
+    have hh : H.map (U.map (incl a c r t (fun σ h => h₂ σ (h₁ σ h)))) =
+        H.map (U.map (incl a b r s h₁)) ≫ H.map (U.map (incl b c s t h₂)) := by
+      rw [← hφ]
+      exact (U ⋙ H).map_comp _ _
+    refine Eq.trans ?_ (congrArg (fun z => (E a r).inv ≫ z ≫ (E c t).hom) hh.symm)
+    have cancel {X₁ X₂ X₃ Y₁ Y₂ Y₃ : ModuleCat k} (e₁ : X₁ ≅ Y₁) (e₂ : X₂ ≅ Y₂)
+        (e₃ : X₃ ≅ Y₃) (u : X₁ ⟶ X₂) (v : X₂ ⟶ X₃) :
+        (e₁.inv ≫ u ≫ e₂.hom) ≫ (e₂.inv ≫ v ≫ e₃.hom) = e₁.inv ≫ (u ≫ v) ≫ e₃.hom := by
+      simp only [Category.assoc, Iso.hom_inv_id_assoc]
+    exact cancel (E a r) (E b s) (E c t) (H.map (U.map (incl a b r s h₁))) (H.map (U.map (incl b c s t h₂)))
   have hstep (a : SimplicialFiltration S (Grade n)) (r s : Grade n) (h : r ≤ s) :
       G a a r s (fun σ hσ => hσ.trans h) = step (a.homology k i) h := by
     let τ := F.map (homOfLE h)
@@ -1195,8 +1203,8 @@ theorem example3_23 (L : ℝ≥0) (hL : 0 < L) (ψ : Grade n → ℝ) (hψ : Lip
       barcode_integral, barcode_integral]
     rfl
   rw [hfun, ← Real.norm_eq_abs, ofReal_norm]
-  refine (eNorm_integral_le_lintegral_eNorm _).trans ?_
+  refine (enorm_integral_le_lintegral_enorm _).trans ?_
   rw [← lintegral_const_mul' _ _ ENNReal.coe_ne_top]
-  exact lintegral_mono fun z => by simpa only [eDist_eq_eNorm_sub] using hψ z.1 z.2
+  exact lintegral_mono fun z => by simpa only [edist_eq_enorm_sub] using hψ z.1 z.2
 
 end P2406_07224

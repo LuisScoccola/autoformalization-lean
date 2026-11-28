@@ -1231,7 +1231,7 @@ theorem alg_joined_const {X Y : Type} [TopologicalSpace X] [TopologicalSpace Y]
     [DiscreteTopology Y] (f : X → Y) (hf : Continuous f) {a b : X} (h : Joined a b) :
     f a = f b := by
   obtain ⟨p⟩ := h
-  have h2 := (hf.comp p.continuous).isConst_of_preconnectedSpace (0 : unitInterval) 1
+  have h2 : f (p 0) = f (p 1) := PreconnectedSpace.constant inferInstance (hf.comp p.continuous)
   exact (congrArg f p.source.symm).trans (h2.trans (congrArg f p.target))
 
 theorem alg_pi0_joined (X : TopCat.{0}) (a b : X) (h : Joined a b) :

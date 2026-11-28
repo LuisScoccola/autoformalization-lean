@@ -580,14 +580,14 @@ private theorem dual_injective_is_projective
   haveI : IsIso (ν (D.obj (Opposite.op M))) := hJ _ hDM
   haveI : IsIso t := by dsimp [t]; infer_instance
   obtain ⟨q, hq⟩ := hM.2 (S.op.map G) (hG S hS) (G.map f.op ≫ i.inv)
+  change G.obj (Opposite.op S.X₂) ⟶ M at q
   change G.map S.g.op ≫ q = G.map f.op ≫ i.inv at hq
   haveI : IsIso (ν S.X₂) := hJ _ hS.2.1
   haveI : IsIso (ν S.X₃) := hJ _ hS.2.2.1
   refine ⟨t ≫ D.map q.op ≫ inv (ν S.X₂), ?_⟩
   apply (cancel_mono (ν S.X₃)).mp
   have hh : D.map q.op ≫ D.map (G.map S.g.op).op = D.map i.inv.op ≫ D.map (G.map f.op).op := by
-    rw [← D.map_comp, ← D.map_comp]
-    exact congrArg (fun z => D.map z.op) hq
+    simpa only [← D.map_comp, CategoryTheory.op_comp] using congrArg (fun z => D.map z.op) hq
   calc
     (t ≫ D.map q.op ≫ inv (ν S.X₂)) ≫ S.g ≫ ν S.X₃ =
         t ≫ D.map q.op ≫ D.map (G.map S.g.op).op := by
@@ -848,12 +848,12 @@ private theorem dual_projective_is_injective
   let t := η (G.obj (Opposite.op U)) ≫ G.map i.hom.op
   haveI : IsIso t := by dsimp [t]; infer_instance
   obtain ⟨q, hq⟩ := hU.2 (S.op.map D) (hD S hS) (i.hom ≫ D.map f.op)
+  change U ⟶ D.obj (Opposite.op S.X₂) at q
   change q ≫ D.map S.f.op = i.hom ≫ D.map f.op at hq
   refine ⟨η S.X₂ ≫ G.map q.op ≫ inv t, ?_⟩
   have hh : G.map (D.map S.f.op).op ≫ G.map q.op =
       G.map (D.map f.op).op ≫ G.map i.hom.op := by
-    rw [← G.map_comp, ← G.map_comp]
-    exact congrArg (fun z => G.map z.op) hq
+    simpa only [← G.map_comp, CategoryTheory.op_comp] using congrArg (fun z => G.map z.op) hq
   calc
     S.f ≫ η S.X₂ ≫ G.map q.op ≫ inv t =
         η S.X₁ ≫ (G.map (D.map S.f.op).op ≫ G.map q.op) ≫ inv t := by

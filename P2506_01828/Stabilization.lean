@@ -43,9 +43,9 @@ private theorem chainAligned {G : Type} [PartialOrder G] (hG : IsGrid G) {s t : 
     · exact U.order j⟩
   letI (i : Fin (n + 1)) : LinearOrder (V₁.coordinate i) := V₁.order i
   letI (i : Fin (n + 1)) : LinearOrder (V₂.coordinate i) := V₂.order i
-  let a₁ : Fin t × G ≃o GridProduct V₁ := ((OrderIso.refl (Fin t)).prodCongr a).trans
+  let a₁ : Fin t × G ≃o GridProduct V₁ := (gridProductCongrRight (Fin t) a).trans
     (Fin.consOrderIso V₁.coordinate)
-  let a₂ : Fin s × G ≃o GridProduct V₂ := ((OrderIso.refl (Fin s)).prodCongr a).trans
+  let a₂ : Fin s × G ≃o GridProduct V₂ := (gridProductCongrRight (Fin s) a).trans
     (Fin.consOrderIso V₂.coordinate)
   let f : ∀ i, V₂.coordinate i ↪o V₁.coordinate i :=
     Fin.cases d (fun i => (OrderIso.refl (U.coordinate i)).toOrderEmbedding)

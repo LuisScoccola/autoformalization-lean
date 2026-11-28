@@ -86,7 +86,7 @@ private theorem finite_quantile_map (ρ : Measure ℝ) [IsFiniteMeasure ρ] (q :
   have hae : Set.Ioo 0 m ∩ Set.Iic (ρ.real (Set.Iic t)) =ᵐ[(volume : Measure ℝ)]
       Set.Ioc 0 m ∩ Set.Iic (ρ.real (Set.Iic t)) := by
     filter_upwards [Ioo_ae_eq_Ioc' (μ := volume) (a := 0) (by simp : volume {m} = 0)] with x hx
-    exact and_congr hx Iff.rfl
+    exact propext (and_congr (Iff.of_eq hx) Iff.rfl)
   rw [he, measure_congr hae, Set.Ioc_inter_Iic]
   have hle : ρ.real (Set.Iic t) ≤ m := ENNReal.toReal_mono (measure_ne_top _ _) (measure_mono (Set.subset_univ _))
   rw [min_eq_right hle, Real.volume_Ioc, sub_zero, measureReal_def, ENNReal.ofReal_toReal (measure_ne_top _ _)]
@@ -581,17 +581,23 @@ theorem theorem3_kernel (α : Measure (Sphere n)) [IsFiniteMeasure α] :
     rw [sliced_symm α μ ν]
   let M : Matrix (M0 n) (M0 n) ℝ := Matrix.of k
   have hM : M.PosSemidef := by
-    let x (s : Finset (M0 n)) (i : Fin s.card) : M0 n := s.equivFin.symm i
-    apply (Matrix.posSemidef_iff_submatrix_of_forall_finset x (fun s => ⟨s, fun μ hμ =>
-      ⟨s.equivFin ⟨μ, hμ⟩, by simp [x]⟩⟩)).mpr
-    intro s
-    apply Matrix.PosSemidef.of_dotProduct_mulVec_nonneg
+    refine ⟨?_, ?_⟩
     · ext i j
-      simpa [Matrix.conjTranspose_apply, M] using hs (x s j) (x s i)
+      simpa [Matrix.conjTranspose_apply, M] using hs j i
     · intro a
-      simpa only [M, k, Matrix.submatrix_apply, Matrix.of_apply, dotProduct, Matrix.mulVec,
-        Pi.star_apply, star_trivial, Finset.mul_sum, mul_comm, mul_left_comm, mul_assoc] using
-        sliced_kernel_quadratic α (x s) a
+      let e := a.support.equivFin
+      let x (i : Fin a.support.card) : M0 n := e.symm i
+      have he (f : M0 n → ℝ) : (∑ i, f (x i)) = ∑ i ∈ a.support, f i :=
+        (Fintype.sum_equiv e.symm _ (fun i : a.support => f i) fun _ => rfl).trans
+          (Finset.sum_coe_sort _ _)
+      let f (i j : M0 n) : ℝ := a i * a j * slicedKernel α i.1 j.1
+      have h : 0 ≤ ∑ i, ∑ j, f (x i) (x j) := sliced_kernel_quadratic α x (fun i => a (x i))
+      have hj (i : Fin a.support.card) : (∑ j, f (x i) (x j)) = ∑ j ∈ a.support, f (x i) j :=
+        he (f (x i))
+      simp_rw [hj] at h
+      rw [he (fun i => ∑ j ∈ a.support, f i j)] at h
+      simpa only [Finsupp.sum, M, Matrix.of_apply, k, star_trivial, f,
+        mul_right_comm (a _) (slicedKernel _ _ _) (a _)] using h
   let K : Matrix (M0 n) (M0 n) (ℝ →L[ℝ] ℝ) :=
     Matrix.of (fun μ ν => k μ ν • (1 : ℝ →L[ℝ] ℝ))
   have hK : K.PosSemidef := by

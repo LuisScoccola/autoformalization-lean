@@ -36,7 +36,7 @@ only the stated portion of the source result and is not counted as proved in the
 |  | [Forests.lean](Forests.lean) | 800 | 37 | 15 | 0 | 0 | 289 (<code>sigmaMap_tgt_comm</code>) | 12,946 (<code>lemma3_6</code>) | [<code>forests_nxt</code>](Forests.lean#L67) | — |
 |  | [Indecomposable.lean](Indecomposable.lean) | 801 | 34 | 0 | 0 | 0 | 627 (<code>ind_mk_hom</code>) | 9,359 (<code>ind_mk_hom</code>) | [<code>ind_below_hom</code>](Indecomposable.lean#L36) | — |
 |  | [Inductive.lean](Inductive.lean) | 1,262 | 44 | 25 | 2 | 0 | 328 (<code>lemma2_13_3</code>) | 10,845 (<code>OShape.inductive_oshape_exists</code>) | [<code>inductive_src_inj</code>](Inductive.lean#L169) | — |
-|  | [KrullSchmidt.lean](KrullSchmidt.lean) | 328 | 12 | 0 | 0 | 0 | 429 (<code>isIso_one_sub_of_ideal</code>) | 3,484 (<code>ks_option_iso</code>) | [<code>ks_induct</code>](KrullSchmidt.lean#L94) | — |
+|  | [KrullSchmidt.lean](KrullSchmidt.lean) | 328 | 12 | 0 | 0 | 0 | 429 (<code>isIso_one_sub_of_ideal</code>) | 3,484 (<code>ks_option_iso</code>) | [<code>isIso_one_sub_of_ideal</code>](KrullSchmidt.lean#L305) | — |
 |  | [Linearization.lean](Linearization.lean) | 1,518 | 56 | 22 | 2 | 0 | 1,283 (<code>lin_fwd</code>) | 26,612 (<code>lin_fwd</code>) | [<code>lin_card_ne</code>](Linearization.lean#L1204) | — |
 |  | [MainResults.lean](MainResults.lean) | 1,214 | 77 | 1 | 0 | 0 | 488 (<code>main_pf_map_edge</code>) | 10,129 (<code>main_pf_lin</code>) | [<code>main_preceq_refl</code>](MainResults.lean#L719) | — |
 |  | [Prop51.lean](Prop51.lean) | 24 | 1 | 0 | 0 | 0 | 12 (<code>prop5_1</code>) | 197 (<code>prop5_1</code>) | [<code>prop5_1</code>](Prop51.lean#L21) | — |

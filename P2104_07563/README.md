@@ -68,12 +68,12 @@ when the declaration carrying the note is `sorry`-free.
 
 | Prefix | File | Lines | Statements | Defs | Types | `sorry`s | Max statement DAG (statement) | Max proof DAG (proof) | Max proof dependency footprint | Theorems with `sorry` |
 |:---|:---|---:|---:|---:|---:|---:|:---|:---|:---|:---|
-|  | [Appendix.lean](Appendix.lean) | 953 | 59 | 0 | 0 | 0 | 335 (<code>polar_sqrt_eq</code>) | 11,894 (<code>lemmaA_3_exists</code>) | [<code>lemmaA_3_exists</code>](Appendix.lean#L192) | — |
+|  | [Appendix.lean](Appendix.lean) | 953 | 59 | 0 | 0 | 0 | 335 (<code>polar_sqrt_eq</code>) | 11,892 (<code>lemmaA_3_exists</code>) | [<code>lemmaA_3_exists</code>](Appendix.lean#L192) | — |
 |  | [Basic.lean](Basic.lean) | 239 | 0 | 37 | 3 | 0 | 267 (<code>Cochain.mk.inj</code>) | 497 (<code>Cochain.mk.injEq</code>) | — | — |
-|  | [Cocycles.lean](Cocycles.lean) | 1,527 | 91 | 0 | 0 | 0 | 277 (<code>interp_partition</code>) | 11,230 (<code>lemma4_10_counterexample</code>) | [<code>projected_polar_frame</code>](Cocycles.lean#L1264) | — |
+|  | [Cocycles.lean](Cocycles.lean) | 1,527 | 91 | 0 | 0 | 0 | 277 (<code>interp_partition</code>) | 11,168 (<code>lemma4_10_counterexample</code>) | [<code>projected_polar_frame</code>](Cocycles.lean#L1264) | — |
 |  | [Discrete.lean](Discrete.lean) | 347 | 20 | 0 | 0 | 0 | 289 (<code>remark5_6</code>) | 4,983 (<code>remark5_6</code>) | [<code>polar_edge</code>](Discrete.lean#L69) | — |
 |  | [P2104_07563.lean](../P2104_07563.lean) | 4 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **3,070** | **170** | **37** | **3** | **0** | **335** (<code>polar_sqrt_eq</code>) | **11,894** (<code>lemmaA_3_exists</code>) | | |
+| **Total / maximum** | | **3,070** | **170** | **37** | **3** | **0** | **335** (<code>polar_sqrt_eq</code>) | **11,892** (<code>lemmaA_3_exists</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.

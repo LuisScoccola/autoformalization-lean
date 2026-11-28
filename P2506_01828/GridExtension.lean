@@ -15,6 +15,11 @@ instance {n : ℕ} (T : GridFactors n) (i : Fin n) : LinearOrder (T.coordinate i
 
 abbrev GridProduct {n : ℕ} (T : GridFactors n) := ∀ i, T.coordinate i
 
+def gridProductCongrRight (A : Type) [LE A] {B C : Type} [LE B] [LE C] (a : B ≃o C) :
+    A × B ≃o A × C where
+  toEquiv := Equiv.prodCongr (Equiv.refl A) a.toEquiv
+  map_rel_iff' := and_congr Iff.rfl a.le_iff_le
+
 def IsGrid (P : Type) [PartialOrder P] : Prop :=
   ∃ (n : ℕ) (T : GridFactors n), Nonempty (P ≃o GridProduct T)
 
@@ -1019,10 +1024,10 @@ theorem lemma3_13_chain_factor {T G : Type} [LinearOrder T] [PartialOrder G] [Fi
     · exact U.order j⟩
   letI (i : Fin (n + 1)) : LinearOrder (V₁.coordinate i) := V₁.order i
   letI (i : Fin (n + 1)) : LinearOrder (V₂.coordinate i) := V₂.order i
-  let a₁ : T × G ≃o GridProduct V₁ := ((OrderIso.refl T).prodCongr a).trans
-    (Fin.consOrderIso V₁.coordinate)
-  let a₂ : Fin m × G ≃o GridProduct V₂ := ((OrderIso.refl (Fin m)).prodCongr a).trans
-    (Fin.consOrderIso V₂.coordinate)
+  let c₁ : T × GridProduct U ≃o GridProduct V₁ := Fin.consOrderIso V₁.coordinate
+  let c₂ : Fin m × GridProduct U ≃o GridProduct V₂ := Fin.consOrderIso V₂.coordinate
+  let a₁ : T × G ≃o GridProduct V₁ := (gridProductCongrRight T a).trans c₁
+  let a₂ : Fin m × G ≃o GridProduct V₂ := (gridProductCongrRight (Fin m) a).trans c₂
   let g : ∀ i, V₂.coordinate i ↪o V₁.coordinate i :=
     Fin.cases d (fun i => (OrderIso.refl (U.coordinate i)).toOrderEmbedding)
   have he : Aligned e := ⟨n + 1, V₁, V₂, a₁, a₂, g, fun p i => by

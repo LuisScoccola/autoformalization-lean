@@ -10,8 +10,8 @@ Build with `lake build P2506_01828`.
 
 | Result | Lean | Open `sorry` declarations | Status |
 |:---|:---|---:|:---|
-| Theorem A (finite spread resolutions on grids) | [`theoremA`](GridExtension.lean#L1484) | 0 | **proved** |
-| Proposition B (aligned extension preserves approximations) | [`propositionB`](GridExtension.lean#L1262) | 0 | **proved** |
+| Theorem A (finite spread resolutions on grids) | [`theoremA`](GridExtension.lean#L1489) | 0 | **proved** |
+| Proposition B (aligned extension preserves approximations) | [`propositionB`](GridExtension.lean#L1267) | 0 | **proved** |
 | Theorem C (uniform bound for a finite poset) | [`theoremC`](Stabilization.lean#L330) | 0 | **proved** |
 | Theorem C (explicit grid cutoff) | [`theoremC_grid`](Stabilization.lean#L318) | 0 | **proved** |
 | Corollary D (ladder dimension) | [`corollaryD`](Ladders.lean#L46) | 0 | **proved** |
@@ -63,7 +63,7 @@ when the declaration carrying the note is `sorry`-free.
 |:---|:---|---:|---:|---:|---:|---:|:---|:---|:---|:---|
 |  | [DimensionTransfer.lean](DimensionTransfer.lean) | 1,194 | 58 | 7 | 3 | 0 | 1,068 (<code>radicalTop_ker_of_dimensions</code>) | 6,756 (<code>radicalTop_surj_of_span</code>) | [<code>proposition4_6_injective</code>](DimensionTransfer.lean#L1176) | — |
 |  | [FiniteSpread.lean](FiniteSpread.lean) | 2,259 | 85 | 5 | 0 | 0 | 1,598 (<code>mono_intermediate_core._proof_1_5</code>) | 15,677 (<code>spread_ringel_step</code>) | [<code>finiteRepresentation_enoughInjectives</code>](FiniteSpread.lean#L620) | — |
-|  | [GridExtension.lean](GridExtension.lean) | 1,529 | 51 | 16 | 1 | 0 | 1,101 (<code>lemma3_7</code>) | 11,959 (<code>propositionB</code>) | [<code>theoremA</code>](GridExtension.lean#L1484) | — |
+|  | [GridExtension.lean](GridExtension.lean) | 1,534 | 51 | 17 | 1 | 0 | 1,101 (<code>lemma3_7</code>) | 11,959 (<code>propositionB</code>) | [<code>theoremA</code>](GridExtension.lean#L1489) | — |
 |  | [LadderCertificate/WidthFour/AmbientBridge.lean](LadderCertificate/WidthFour/AmbientBridge.lean) | 142 | 9 | 1 | 0 | 0 | 676 (<code>LadderCertificate.WidthFour.spreadGlobalDim_ge_two_of_ambient</code>) | 6,114 (<code>LadderCertificate.WidthFour.spreadGlobalDim_ge_two_of_ambient</code>) | [<code>LadderCertificate.WidthFour.spreadGlobalDim_ge_two_of_ambient</code>](LadderCertificate/WidthFour/AmbientBridge.lean#L91) | — |
 |  | [LadderCertificate/WidthFour/CellLaws.lean](LadderCertificate/WidthFour/CellLaws.lean) | 347 | 5 | 9 | 0 | 0 | 227 (<code>LadderCertificate.WidthFour.coord_d2</code>) | 14,246 (<code>LadderCertificate.WidthFour.coord_d2</code>) | [<code>LadderCertificate.WidthFour.cellLawsFiniteBiproducts</code>](LadderCertificate/WidthFour/CellLaws.lean#L11) | — |
 |  | [LadderCertificate/WidthFour/Census.lean](LadderCertificate/WidthFour/Census.lean) | 82 | 7 | 6 | 0 | 0 | 172 (<code>LadderCertificate.WidthFour.instDecidablePossibleMask._proof_1</code>) | 732 (<code>LadderCertificate.WidthFour.gradeAt._proof_2</code>) | [<code>LadderCertificate.WidthFour.gradeAt_gradeIndex</code>](LadderCertificate/WidthFour/Census.lean#L12) | — |
@@ -185,13 +185,13 @@ when the declaration carrying the note is `sorry`-free.
 |  | [LadderCertificate/WidthNine/WholeWidth9Contracts.lean](LadderCertificate/WidthNine/WholeWidth9Contracts.lean) | 250 | 244 | 0 | 0 | 0 | 9 (<code>LadderCertificate.WidthNine.WholeWidth9Contracts.g0_ok</code>) | 27 (<code>LadderCertificate.WidthNine.WholeWidth9Contracts.g0_ok._proof_1_1</code>) | [<code>LadderCertificate.WidthNine.WholeWidth9Contracts.g243_ok</code>](LadderCertificate/WidthNine/WholeWidth9Contracts.lean#L249) | — |
 |  | [LadderCertificate/WidthNine/WholeWidth9ContractsData.lean](LadderCertificate/WidthNine/WholeWidth9ContractsData.lean) | 249 | 0 | 244 | 0 | 0 | — | — | — | — |
 |  | [Ladders.lean](Ladders.lean) | 49 | 6 | 0 | 0 | 0 | 110 (<code>ladder_dim_of_endpoints</code>) | 273 (<code>ladder_dim_endpoints</code>) | [<code>corollaryD</code>](Ladders.lean#L46) | — |
-|  | [Projectivization.lean](Projectivization.lean) | 615 | 27 | 10 | 1 | 0 | 325 (<code>ApproximationResolution.mk.injEq</code>) | 11,203 (<code>minimal_of_projectivizedRange</code>) | [<code>corollary2_19</code>](Projectivization.lean#L529) | — |
+|  | [Projectivization.lean](Projectivization.lean) | 615 | 27 | 10 | 1 | 0 | 312 (<code>ApproximationResolution.mk.injEq</code>) | 11,203 (<code>minimal_of_projectivizedRange</code>) | [<code>corollary2_19</code>](Projectivization.lean#L529) | — |
 |  | [Radical.lean](Radical.lean) | 1,029 | 14 | 8 | 0 | 0 | 268 (<code>spread_irreducible_characterization</code>) | 42,890 (<code>spread_irreducible_characterization</code>) | [<code>spread_irreducible_iff</code>](Radical.lean#L1019) | — |
 |  | [Spread.lean](Spread.lean) | 1,072 | 43 | 11 | 1 | 0 | 1,882 (<code>spreadExact_inflation_comp._proof_1_1</code>) | 12,216 (<code>lemmaA_3</code>) | [<code>pfd_kernel</code>](Spread.lean#L302) | — |
 |  | [Stabilization.lean](Stabilization.lean) | 380 | 21 | 2 | 0 | 0 | 916 (<code>alignedTransfer</code>) | 13,793 (<code>longChainBound</code>) | [<code>corollaryF</code>](Stabilization.lean#L361) | — |
 |  | [SupportControl.lean](SupportControl.lean) | 526 | 20 | 4 | 0 | 0 | 528 (<code>stabilizingLevels_card_le._proof_1_1</code>) | 4,430 (<code>proposition5_6</code>) | [<code>previous_level</code>](SupportControl.lean#L235) | — |
 |  | [P2506_01828.lean](../P2506_01828.lean) | 9 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Hand-written total / maximum** | | **12,766** | **538** | **200** | **24** | **0** | **1,882** (<code>spreadExact_inflation_comp._proof_1_1</code>) | **42,890** (<code>spread_irreducible_characterization</code>) | | |
+| **Hand-written total / maximum** | | **12,771** | **538** | **201** | **24** | **0** | **1,882** (<code>spreadExact_inflation_comp._proof_1_1</code>) | **42,890** (<code>spread_irreducible_characterization</code>) | | |
 | **Generated certificates (90 files)** | | **101,159** | **39,669** | **43,846** | **0** | **0** | | | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root

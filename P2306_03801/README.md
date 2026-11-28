@@ -69,10 +69,10 @@ when the declaration carrying the note is `sorry`-free.
 |  | [HilbertMeasure.lean](HilbertMeasure.lean) | 437 | 24 | 0 | 0 | 0 | 271 (<code>P2208_00300.rankAt.eq_1</code>) | 7,131 (<code>rank_interval_sum</code>) | [<code>example4</code>](HilbertMeasure.lean#L230) | — |
 |  | [PointMeasures.lean](PointMeasures.lean) | 349 | 10 | 0 | 0 | 0 | 222 (<code>atom_matrix</code>) | 5,159 (<code>atom_matrix</code>) | [<code>assignment_lower</code>](PointMeasures.lean#L193) | — |
 |  | [Simplicial.lean](Simplicial.lean) | 267 | 7 | 0 | 0 | 0 | 1,029 (<code>shortComplex_finrank._proof_1_1</code>) | 7,467 (<code>euler_characteristic</code>) | [<code>lemma2</code>](Simplicial.lean#L108) | — |
-|  | [Sliced.lean](Sliced.lean) | 733 | 31 | 0 | 0 | 0 | 409 (<code>jordan_dirac_sub</code>) | 11,711 (<code>theorem3_printed_counterexample</code>) | [<code>real_abs_cnd</code>](Sliced.lean#L352) | — |
+|  | [Sliced.lean](Sliced.lean) | 739 | 31 | 0 | 0 | 0 | 409 (<code>jordan_dirac_sub</code>) | 11,711 (<code>theorem3_printed_counterexample</code>) | [<code>real_abs_cnd</code>](Sliced.lean#L352) | — |
 |  | [Stability.lean](Stability.lean) | 470 | 20 | 0 | 0 | 0 | 877 (<code>diff_grid_natural</code>) | 6,380 (<code>filtration_interpolation</code>) | [<code>finite_kernel_displacement</code>](Stability.lean#L201) | — |
 |  | [P2306_03801.lean](../P2306_03801.lean) | 7 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **2,824** | **104** | **22** | **0** | **0** | **1,080** (<code>proposition4</code>) | **25,269** (<code>proposition4</code>) | | |
+| **Total / maximum** | | **2,830** | **104** | **22** | **0** | **0** | **1,080** (<code>proposition4</code>) | **25,269** (<code>proposition4</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.

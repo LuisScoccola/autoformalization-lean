@@ -25,7 +25,7 @@ def pi0 : TopCat.{0} ⥤ Type := TopCat.toSSet ⋙ SSet.π₀Functor
 private theorem a1_disc_joined (X : Type) (a b : TopCat.discrete.obj X) (h : Joined a b) :
     a = b := by
   obtain ⟨p⟩ := h
-  have h := p.continuous.isConst_of_preconnectedSpace (0 : unitInterval) 1
+  have h : p 0 = p 1 := PreconnectedSpace.constant inferInstance p.continuous
   exact p.source.symm.trans (h.trans p.target)
 
 private theorem a1_pi0_equiv (Y : TopCat.{0}) (hY : ∀ a b : Y, Joined a b → a = b) :
