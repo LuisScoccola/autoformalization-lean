@@ -4,8 +4,11 @@ David Loiseaux, Luis Scoccola, Mathieu Carrière, Magnus Bakke Botnan, and Steve
 
 Build with `lake build P2306_03801`.
 
-The formalization covers Sections 2 and 3 and Appendix A. It does not cover the numerical
-experiments of Section 4 and Appendices C and D.
+<!-- BEGIN GENERATED: scope -->
+
+The formalization covers Sections 2 and 3 and Appendix A. It does not cover the numerical experiments of Section 4 and Appendices C and D.
+
+<!-- END GENERATED: scope -->
 
 ## Main results
 
@@ -13,18 +16,19 @@ experiments of Section 4 and Appendices C and D.
 
 | Result | Lean | Open `sorry` declarations | Status |
 |:---|:---|---:|:---|
-| Theorem 1 (1.) (Hilbert measure stability) | `theorem1_hilbert` | 0 | **proved** |
-| Theorem 1 (2.) (Euler measure stability) | `theorem1_euler` | 0 | **proved** |
-| Lemma 1 (Euler measure formula) | `lemma1` | 0 | **proved** |
-| Proposition 3 (Hilbert decomposition signed measure) | `proposition3` | 0 | **proved** |
-| Theorem 2 (convolution stability) | `theorem2` | 0 | **proved** |
-| Theorem 3 (sliced Wasserstein stability) | `theorem3_stability` | 0 | **proved** |
-| Theorem 3 (sliced Wasserstein kernel, corrected) | `theorem3_kernel` | 0 | **proved** |
+| Theorem 1 (1.) (Hilbert measure stability) | [`theorem1_hilbert`](Stability.lean#L429) | 0 | **proved** |
+| Theorem 1 (2.) (Euler measure stability) | [`theorem1_euler`](Stability.lean#L442) | 0 | **proved** |
+| Lemma 1 (Euler measure formula) | [`lemma1`](Simplicial.lean#L240) | 0 | **proved** |
+| Proposition 3 (Hilbert decomposition signed measure) | [`proposition3`](HilbertMeasure.lean#L424) | 0 | **proved** |
+| Theorem 2 (convolution stability) | [`theorem2`](Convolution.lean#L125) | 0 | **proved** |
+| Theorem 3 (sliced Wasserstein stability) | [`theorem3_stability`](Sliced.lean#L424) | 0 | **proved** |
+| Theorem 3 (sliced Wasserstein kernel, corrected) | [`theorem3_kernel`](Sliced.lean#L572) | 0 | **proved** |
 
 *Open `sorry` declarations* counts distinct declarations in this project that contain `sorry`
 and are reached through the result's statement or proof, including the result itself when it
 contains `sorry`. A **proved** result uses only `propext`,
-`Classical.choice` and `Quot.sound`, unless other axioms are listed.
+`Classical.choice` and `Quot.sound`, unless other axioms are listed. A **partial** result covers
+only the stated portion of the source result and is not counted as proved in the index.
 
 <!-- END GENERATED: main -->
 
@@ -48,7 +52,9 @@ when the declaration carrying the note is `sorry`-free.
 
 <!-- BEGIN GENERATED: changes -->
 
-_No changes recorded yet._
+| Where | Lean | Change |
+|:---|:---|:---|
+| — | [`theorem3_kernel`](Sliced.lean#L563) | Bounds the squared Hilbert space norm instead of the norm. |
 
 <!-- END GENERATED: changes -->
 
@@ -63,10 +69,10 @@ _No changes recorded yet._
 |  | [HilbertMeasure.lean](HilbertMeasure.lean) | 437 | 24 | 0 | 0 | 0 | 271 (<code>P2208_00300.rankAt.eq_1</code>) | 7,131 (<code>rank_interval_sum</code>) | [<code>example4</code>](HilbertMeasure.lean#L230) | — |
 |  | [PointMeasures.lean](PointMeasures.lean) | 349 | 10 | 0 | 0 | 0 | 222 (<code>atom_matrix</code>) | 5,159 (<code>atom_matrix</code>) | [<code>assignment_lower</code>](PointMeasures.lean#L193) | — |
 |  | [Simplicial.lean](Simplicial.lean) | 267 | 7 | 0 | 0 | 0 | 1,029 (<code>shortComplex_finrank._proof_1_1</code>) | 7,467 (<code>euler_characteristic</code>) | [<code>lemma2</code>](Simplicial.lean#L108) | — |
-|  | [Sliced.lean](Sliced.lean) | 731 | 31 | 0 | 0 | 0 | 409 (<code>jordan_dirac_sub</code>) | 11,711 (<code>theorem3_printed_counterexample</code>) | [<code>real_abs_cnd</code>](Sliced.lean#L352) | — |
+|  | [Sliced.lean](Sliced.lean) | 733 | 31 | 0 | 0 | 0 | 409 (<code>jordan_dirac_sub</code>) | 11,711 (<code>theorem3_printed_counterexample</code>) | [<code>real_abs_cnd</code>](Sliced.lean#L352) | — |
 |  | [Stability.lean](Stability.lean) | 470 | 20 | 0 | 0 | 0 | 877 (<code>diff_grid_natural</code>) | 6,380 (<code>filtration_interpolation</code>) | [<code>finite_kernel_displacement</code>](Stability.lean#L201) | — |
 |  | [P2306_03801.lean](../P2306_03801.lean) | 7 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **2,822** | **104** | **22** | **0** | **0** | **1,080** (<code>proposition4</code>) | **25,269** (<code>proposition4</code>) | | |
+| **Total / maximum** | | **2,824** | **104** | **22** | **0** | **0** | **1,080** (<code>proposition4</code>) | **25,269** (<code>proposition4</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.

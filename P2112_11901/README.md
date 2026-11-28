@@ -4,9 +4,11 @@ Steve Oudot and Luis Scoccola. [arXiv:2112.11901](https://arxiv.org/abs/2112.119
 
 Build with `lake build P2112_11901`.
 
-The computational formalization covers the Hilbert inversion formulas, the bottleneck
-threshold test, and the Wasserstein assignment formula. It does not verify the algorithm
-runtime bounds in Section 7, including the cited Lesnick–Wright bigraded Betti algorithm.
+<!-- BEGIN GENERATED: scope -->
+
+The computational formalization covers the Hilbert inversion formulas, the bottleneck threshold test, and the Wasserstein assignment formula. It does not verify the algorithm runtime bounds in Section 7, including the cited Lesnick–Wright bigraded Betti algorithm.
+
+<!-- END GENERATED: scope -->
 
 ## Main results
 
@@ -14,18 +16,21 @@ runtime bounds in Section 7, including the cited Lesnick–Wright bigraded Betti
 
 | Result | Lean | Open `sorry` declarations | Status |
 |:---|:---|---:|:---|
-| Theorem 1.1 (signed bottleneck stability) | `theorem1_1` | 0 | **proved** |
-| Proposition 1.2 (persistent Schanuel for resolutions) | `proposition1_2` | 0 | **proved** |
-| Proposition 1.3 (universality) | `proposition1_3` | 0 | **proved** |
-| Proposition 1.4 (triangle inequality obstruction) | `proposition1_4` | 0 | **proved** |
-| Theorem 1.5 (signed 1-Wasserstein stability) | `theorem1_5` | 0 | **proved** |
-| Proposition 6.11 (Kantorovich norm) | `proposition6_11` | 0 | **proved** |
-| Theorem 8.4 (relative stability) | `theorem8_4` | 0 | **proved** |
+| Theorem 1.1 (signed bottleneck stability) | [`theorem1_1`](Bottleneck.lean#L95) | 0 | **proved** |
+| Proposition 1.2 (persistent Schanuel for resolutions) | [`proposition1_2`](Schanuel.lean#L520) | 0 | **proved** |
+| Proposition 1.3 (universality) | [`proposition1_3`](Universality.lean#L253) | 0 | **proved** |
+| Proposition 1.4 (triangle inequality obstruction) | [`proposition1_4`](Universality.lean#L788) | 0 | **proved** |
+| Theorem 1.5 (signed 1-Wasserstein stability) | [`theorem1_5`](WassersteinStability.lean#L681) | 0 | **proved** |
+| Proposition 6.11 (Kantorovich norm) | [`proposition6_11`](Transport.lean#L384) | 0 | **proved** |
+| Corollary 8.3 (bottleneck bound) | [`corollary8_3_bottleneck`](CWApplications.lean#L527) | 1 | **partial**: the printed bound fails for one parameter. Lean: open |
+| Corollary 8.3 (Wasserstein bound) | [`corollary8_3_wasserstein`](CWApplications.lean#L731) | 2 | open |
+| Theorem 8.4 (relative stability) | [`theorem8_4`](Relative.lean#L15) | 0 | **proved** |
 
 *Open `sorry` declarations* counts distinct declarations in this project that contain `sorry`
 and are reached through the result's statement or proof, including the result itself when it
 contains `sorry`. A **proved** result uses only `propext`,
-`Classical.choice` and `Quot.sound`, unless other axioms are listed.
+`Classical.choice` and `Quot.sound`, unless other axioms are listed. A **partial** result covers
+only the stated portion of the source result and is not counted as proved in the index.
 
 <!-- END GENERATED: main -->
 
@@ -37,10 +42,10 @@ contains `sorry`. A **proved** result uses only `propext`,
 |:---|:---|:---|:---|:---|:---|
 | high | Remark 7.4 | error | [`remark7_4_printed_sign_counterexample`](Algorithms.lean#L529) | formalized | The printed kernel `(-1, 1)` reverses the correct sign in odd dimensions. The singleton grid with value one is a counterexample. |
 | high | — | error | [`hilbertBottleneck_not_t1`](BarcodeTopology.lean#L301) | formalized | In one parameter the final Hilbert topology generated from bottleneck balls is not T1. Subdivision gives barcodes with Hilbert function of the ray born at zero that converge to the barcode of the ray born at two, even using balls as a subbasis. |
-| high | Corollary 8.3 | error | [`corollary8_3_one_parameter_counterexample`](CWApplications.lean#L699) | formalized | One vertex born at zero or one refutes the printed bottleneck bound in dimension one. Results used: singular homology of the empty space and of a point, and the single-generator Betti barcode. |
+| high | Corollary 8.3 | error | [`corollary8_3_one_parameter_counterexample`](CWApplications.lean#L700) | formalized | One vertex born at zero or one refutes the printed bottleneck bound in dimension one. Results used: singular homology of the empty space and of a point, and the single-generator Betti barcode. |
 | high | — | error | [`powerCost_printed_factor_counterexample`](PowerCosts.lean#L255) | formalized | The printed comparison lacks the coordinate factor `n^(1/p)`. Two opposite corners of the unit square refute it at `p = 1`. |
 | high | Lemma 6.7 | error | [`lemma6_7_full_vector_cut_counterexample`](PresentationDistance.lean#L181) | formalized | Full label equality does not detect all coordinate crossings. The labels `(2t, 0)` and `(1, 1)` cross in their first coordinates. |
-| high | Corollary 8.3 | missing hypothesis | [`corollary8_3_bottleneck`](CWApplications.lean#L523) | open (`sorry`) | The printed bound requires `n ≥ 2`. Results used: Theorem 1.1 and the interleaving of sublevel inclusions. |
+| high | Corollary 8.3 | missing hypothesis | [`corollary8_3_bottleneck`](CWApplications.lean#L523) | open (`sorry`) | The printed coefficient vanishes at `n = 1`, where the distance can be positive. |
 | medium | Corollary 8.3 | proof gap | [`sublevelHomology_finitelyPresented`](CWApplications.lean#L208) | open (`sorry`) | The formalization lacks the excision computation of relative homology for consecutive CW skeleta. Degree zero and reduction to pointwise finite dimension are proved. Results used: the finite cellular chain complexes and the grid of grades of the cells. |
 | medium | Corollary 8.3 | proof gap | [`cellular_presentation_stability`](CWApplications.lean#L476) | open (`sorry`) | The formalization lacks a cellular-to-singular comparison natural under sublevel inclusions and the across-degree count of row and column charges. Source: arXiv:2106.13589, Theorem 1.9(i), p=1. Results used: compatible cellular boundary matrices and the across-degree Betti stability of presentations. |
 | medium | Theorem 8.4 | proof gap | [`theorem8_4`](Relative.lean#L11) | formalized | Shift-exactness need not preserve relative projectives. The proof transports the exact structure in the induction instead. Results used: relative persistent Schanuel, the relative version of Corollary 3.2, and the assumed stability of projective barcodes. |
@@ -56,7 +61,9 @@ when the declaration carrying the note is `sorry`-free.
 
 <!-- BEGIN GENERATED: changes -->
 
-_No changes recorded yet._
+| Where | Lean | Change |
+|:---|:---|:---|
+| Corollary 8.3 | [`corollary8_3_bottleneck`](CWApplications.lean#L523) | Requires `n ≥ 2`. |
 
 <!-- END GENERATED: changes -->
 
@@ -71,7 +78,7 @@ _No changes recorded yet._
 |  | [Basic.lean](Basic.lean) | 1 | 0 | 0 | 0 | 0 | — | — | — | — |
 |  | [Betti.lean](Betti.lean) | 390 | 20 | 5 | 0 | 0 | 520 (<code>isIso_of_minCover_lifts</code>) | 6,246 (<code>signedHilbert_resolutionBarcode</code>) | [<code>minimalResolution_rank_le</code>](Betti.lean#L57) | — |
 |  | [Bottleneck.lean](Bottleneck.lean) | 122 | 7 | 0 | 0 | 0 | 490 (<code>free_shift_indexMap</code>) | 2,871 (<code>freeBarcode_interleaved_of_bijection</code>) | [<code>betti_free_interleaved</code>](Bottleneck.lean#L66) | — |
-|  | [CWApplications.lean](CWApplications.lean) | 746 | 28 | 7 | 0 | 2 | 317 (<code>corollary8_3_one_parameter_counterexample</code>) | 15,055 (<code>cell_interpolation_bound</code>) | [<code>finitelyPresented_of_grid</code>](CWApplications.lean#L141) | <code>cellular_presentation_stability</code>, <code>sublevelHomology_finitelyPresented</code> |
+|  | [CWApplications.lean](CWApplications.lean) | 747 | 28 | 7 | 0 | 2 | 317 (<code>corollary8_3_one_parameter_counterexample</code>) | 15,055 (<code>cell_interpolation_bound</code>) | [<code>finitelyPresented_of_grid</code>](CWApplications.lean#L141) | <code>cellular_presentation_stability</code>, <code>sublevelHomology_finitelyPresented</code> |
 |  | [Examples.lean](Examples.lean) | 706 | 30 | 4 | 0 | 0 | 1,660 (<code>ray_round_trip</code>) | 11,474 (<code>family_exact</code>) | [<code>minCover_of_active</code>](Examples.lean#L95) | — |
 |  | [FreeCoefficients.lean](FreeCoefficients.lean) | 2 | 0 | 0 | 0 | 0 | — | — | — | — |
 |  | [FreeMatching.lean](FreeMatching.lean) | 2 | 0 | 0 | 0 | 0 | — | — | — | — |
@@ -91,7 +98,7 @@ _No changes recorded yet._
 |  | [WassersteinMatching.lean](WassersteinMatching.lean) | 389 | 33 | 3 | 0 | 0 | 156 (<code>bottleneck_eq_iInf_sup</code>) | 3,603 (<code>crossed_eq_iff_reduce_eq._proof_1_4</code>) | [<code>finite_iInf_attained</code>](WassersteinMatching.lean#L21) | — |
 |  | [WassersteinStability.lean](WassersteinStability.lean) | 710 | 37 | 2 | 0 | 0 | 1,401 (<code>kernelFreeSmall._abel_1_3</code>) | 15,924 (<code>kernelFreeSmall</code>) | [<code>kernel_free_two</code>](WassersteinStability.lean#L273) | — |
 |  | [P2112_11901.lean](../P2112_11901.lean) | 24 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **9,691** | **403** | **90** | **7** | **2** | **1,660** (<code>ray_round_trip</code>) | **17,212** (<code>grid_convex_cuts</code>) | | |
+| **Total / maximum** | | **9,692** | **403** | **90** | **7** | **2** | **1,660** (<code>ray_round_trip</code>) | **17,212** (<code>grid_convex_cuts</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.

@@ -10,21 +10,22 @@ Build with `lake build P2208_00300`.
 
 | Result | Lean | Open `sorry` declarations | Status |
 |:---|:---|---:|:---|
-| Result A (Prop. 3.1, rectangle instability) | `proposition3_1` | 0 | **proved** |
-| Result B (Thm. 6.1, signed bottleneck stability) | `theorem6_1` | 0 | **proved** |
-| Result C (Prop. 4.3, hook matching) | `proposition4_3` | 0 | **proved** |
-| Result D (Thm. 5.18, rank global dimension) | `theorem5_18` | 0 | **proved** |
-| Result E (Prop. 5.28, size upper bound) | `proposition5_28_upper` | 0 | **proved** |
-| Result E (Prop. 5.28, size lower bound) | `proposition5_28_lower` | 0 | **proved** |
-| Result F (Prop. 6.7, universality comparison) | `proposition6_7` | 0 | **proved** |
-| Result F (Prop. 6.8, triangle inequality collapse) | `proposition6_8` | 0 | **proved** |
-| Result G (Thm. 7.2, finite-grid limit dimension) | `theorem7_2` | 0 | **proved** |
-| Result G (Cor. 7.3, infinite limit dimension) | `corollary7_3` | 0 | **proved** |
+| Result A (Prop. 3.1, rectangle instability) | [`proposition3_1`](Instability.lean#L1303) | 0 | **proved** |
+| Result B (Thm. 6.1, signed bottleneck stability) | [`theorem6_1`](RankStability.lean#L318) | 0 | **proved** |
+| Result C (Prop. 4.3, hook matching) | [`proposition4_3`](HookMatching.lean#L1804) | 0 | **proved** |
+| Result D (Thm. 5.18, rank global dimension) | [`theorem5_18`](RankDimension.lean#L2451) | 0 | **proved** |
+| Result E (Prop. 5.28, size upper bound) | [`proposition5_28_upper`](SizeBounds.lean#L1541) | 0 | **proved** |
+| Result E (Prop. 5.28, size lower bound) | [`proposition5_28_lower`](SizeExamples.lean#L1224) | 0 | **proved** |
+| Result F (Prop. 6.7, universality comparison) | [`proposition6_7`](Universality.lean#L466) | 0 | **proved** |
+| Result F (Prop. 6.8, triangle inequality collapse) | [`proposition6_8`](Universality.lean#L887) | 0 | **proved** |
+| Result G (Thm. 7.2, finite-grid limit dimension) | [`theorem7_2`](LimitExact.lean#L1885) | 0 | **proved** |
+| Result G (Cor. 7.3, infinite limit dimension) | [`corollary7_3`](LimitExact.lean#L2264) | 0 | **proved** |
 
 *Open `sorry` declarations* counts distinct declarations in this project that contain `sorry`
 and are reached through the result's statement or proof, including the result itself when it
 contains `sorry`. A **proved** result uses only `propext`,
-`Classical.choice` and `Quot.sound`, unless other axioms are listed.
+`Classical.choice` and `Quot.sound`, unless other axioms are listed. A **partial** result covers
+only the stated portion of the source result and is not counted as proved in the index.
 
 <!-- END GENERATED: main -->
 
@@ -36,14 +37,14 @@ contains `sorry`. A **proved** result uses only `propext`,
 |:---|:---|:---|:---|:---|:---|
 | high | Lemma 4.6 | error | [`lemma4_6_counterexample`](HookDistance.lean#L1073) | formalized | Three overlapping squares over `𝔽₂` interleave with the middle square at radius one. Each square is significant, but the hook round trip has rank two and cannot factor through a single hook. |
 | high | Proposition 3.1 | error | [`instabilityPair_dist`](Instability.lean#L427) | formalized | The printed `ε/2`-interleaving assertion is false. The mesh is the exact distance. |
-| high | Lemma 5.26 | error | [`lemma5_26`](SizeExamples.lean#L1182) | formalized | Use a right-open upper boundary. A closed death boundary need not give a finitely presented module. |
+| high | Lemma 5.26 | error | [`lemma5_26`](SizeExamples.lean#L1182) | formalized | A closed death boundary need not give a finitely presented module. |
 | high | Example 6.2 | error | [`example6_2`](StabilityExamples.lean#L1760) | formalized | The coefficient in Theorem 6.1 gives nine, not three. The stated one-matching can be verified directly. |
 | high | — | missing hypothesis | [`lemmaA_1`](RelativeStability.lean#L138) | formalized | Admissibility of the two shifted deflations follows from shift exactness. The lifts use unshifted projectives. |
 | medium | Theorem 7.2 | proof gap | [`theorem7_2`](LimitExact.lean#L1882) | formalized | Omit the empty upset in the incidence algebra and use a bound of one for injectives, since some injectives are themselves limit projective. |
 | medium | Theorem 5.16 | proof gap | [`theorem5_16`](RankDimension.lean#L2042) | formalized | The coordinate `(a,0)` used in the printed argument need not be a comparable pair. The obstruction bound uses `(a,a)` when the first coordinate fails and `(0,b)` when the second coordinate fails. |
 | medium | Theorem 2.7 | proof gap | [`theorem2_7_grid_extension`](RealRankExact.lean#L1028) | formalized | The coordinate product need not be the smallest join-and-meet sublattice containing the labels. Use any coordinate product controlling the module. Results used: finite-grid rank projective resolutions. |
 | medium | Lemma 5.23 | proof gap | [`lemma5_23`](SizeBounds.lean#L748) | formalized | The printed bound on `(2α)^i` fails. Use the sum of powers of `α` for the exponent of four before bounding the total size. |
-| medium | Example 2.8 | proof gap | [`example2_8`](SizeExamples.lean#L2225) | formalized | The printed cases on one coordinate do not establish hook lifting. Choose a minimal complement grade below the death. |
+| medium | Example 2.8 | proof gap | [`example2_8`](SizeExamples.lean#L2228) | formalized | The printed cases on one coordinate do not establish hook lifting. Choose a minimal complement grade below the death. |
 
 *Severity*: **high** means the printed statement is false or needs an unstated assumption;
 **medium** means the statement is right but its proof is wrong, incomplete or missing;
@@ -56,7 +57,9 @@ when the declaration carrying the note is `sorry`-free.
 
 <!-- BEGIN GENERATED: changes -->
 
-_No changes recorded yet._
+| Where | Lean | Change |
+|:---|:---|:---|
+| Lemma 5.26 | [`lemma5_26`](SizeExamples.lean#L1182) | Uses a right-open upper boundary. |
 
 <!-- END GENERATED: changes -->
 
@@ -81,11 +84,11 @@ _No changes recorded yet._
 |  | [RealRankExact.lean](RealRankExact.lean) | 1,097 | 47 | 6 | 0 | 0 | 1,166 (<code>theorem2_7_grid_extension</code>) | 7,275 (<code>CoverMinimal.minimal</code>) | [<code>realFP_grid</code>](RealRankExact.lean#L29) | — |
 |  | [RelativeStability.lean](RelativeStability.lean) | 532 | 28 | 2 | 0 | 0 | 1,186 (<code>pfdPullbacksInterleave</code>) | 10,548 (<code>pfdPullbacksInterleave</code>) | [<code>pfdShift_structure</code>](RelativeStability.lean#L236) | — |
 |  | [SizeBounds.lean](SizeBounds.lean) | 1,555 | 43 | 5 | 0 | 0 | 2,236 (<code>restricted_minimal_resolution._proof_1_5</code>) | 20,792 (<code>presentation_size_le_ordinarySize</code>) | [<code>hook_finitelyPresented</code>](SizeBounds.lean#L1338) | — |
-|  | [SizeExamples.lean](SizeExamples.lean) | 2,253 | 57 | 10 | 0 | 0 | 1,203 (<code>staircase_hook_differential</code>) | 12,665 (<code>band_rectangle_bound</code>) | [<code>band_ordinary_bound</code>](SizeExamples.lean#L976) | — |
+|  | [SizeExamples.lean](SizeExamples.lean) | 2,256 | 57 | 10 | 0 | 0 | 1,203 (<code>staircase_hook_differential</code>) | 12,665 (<code>band_rectangle_bound</code>) | [<code>band_ordinary_bound</code>](SizeExamples.lean#L976) | — |
 |  | [StabilityExamples.lean](StabilityExamples.lean) | 2,027 | 65 | 5 | 0 | 0 | 1,025 (<code>sharp_round</code>) | 34,479 (<code>sharp_matrix_data</code>) | [<code>example_zero_projective</code>](StabilityExamples.lean#L508) | — |
 |  | [Universality.lean](Universality.lean) | 918 | 41 | 18 | 1 | 0 | 494 (<code>matching_transport</code>) | 5,021 (<code>grade_endpoint_subdivision</code>) | [<code>proposition6_8</code>](Universality.lean#L887) | — |
 |  | [P2208_00300.lean](../P2208_00300.lean) | 18 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **24,293** | **847** | **147** | **7** | **0** | **11,908** (<code>exists_ordinary_dual_functor._proof_1_1</code>) | **35,382** (<code>incidence_diagram_product</code>) | | |
+| **Total / maximum** | | **24,296** | **847** | **147** | **7** | **0** | **11,908** (<code>exists_ordinary_dual_functor._proof_1_1</code>) | **35,382** (<code>incidence_diagram_product</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.

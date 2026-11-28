@@ -4,11 +4,11 @@ Ulrich Bauer, Thomas Brüstle and Luis Scoccola. [arXiv:2604.07022](https://arxi
 
 Build with `lake build P2604_07022`.
 
-The paper is a survey. Its main text states known results with citations, so the formalization
-covers Appendix A, which holds the new proofs. Möbius homology is the relative homology of the order
-complexes `Δ P_{≤ i}`, `Δ P_{< i}` with coefficients in the module. Theorem A.10 (cited from Mac
-Lane), Remark A.12, the parts (1)–(3) of Lemma A.17 and Proposition A.18 (tensor products and `Tor`
-over the incidence algebra) are not stated. Lemma A.19 is stated as full faithfulness only.
+<!-- BEGIN GENERATED: scope -->
+
+The paper is a survey. Its main text states known results with citations, so the formalization covers Appendix A, which holds the new proofs. Möbius homology is the relative homology of the order complexes `Δ P_{≤ i}`, `Δ P_{< i}` with coefficients in the module. Theorem A.10 (cited from Mac Lane), Remark A.12, the parts (1)–(3) of Lemma A.17 and Proposition A.18 (tensor products and `Tor` over the incidence algebra) are not stated. Lemma A.19 is stated as full faithfulness only.
+
+<!-- END GENERATED: scope -->
 
 ## Main results
 
@@ -16,16 +16,17 @@ over the incidence algebra) are not stated. Lemma A.19 is stated as full faithfu
 
 | Result | Lean | Open `sorry` declarations | Status |
 |:---|:---|---:|:---|
-| Theorem A.1 (Möbius homology computes Betti tables) | `theoremA_1` | 0 | **proved** |
-| Theorem A.2 (Möbius homology of the kernel module computes relative Betti tables) | `theoremA_2` | 0 | **proved** |
-| Proposition A.11 (dual Möbius homology is Ext into simples) | `propositionA_11` | 0 | **proved** |
-| Theorem A.20 (additive uniformly continuous maps collapse finite distances) | `theoremA_20` | 0 | **proved** |
-| Corollary A.22 (no-go stability for additive invariants) | `corollaryA_22` | 0 | **proved** |
+| Theorem A.1 (Möbius homology computes Betti tables) | [`theoremA_1`](Mobius.lean#L1152) | 0 | **proved** |
+| Theorem A.2 (Möbius homology of the kernel module computes relative Betti tables) | [`theoremA_2`](Hooks.lean#L1575) | 0 | **proved** |
+| Proposition A.11 (dual Möbius homology is Ext into simples) | [`propositionA_11`](Mobius.lean#L1205) | 0 | **proved** |
+| Theorem A.20 (additive uniformly continuous maps collapse finite distances) | [`theoremA_20`](NoGo.lean#L208) | 0 | **proved** |
+| Corollary A.22 (no-go stability for additive invariants) | [`corollaryA_22`](NoGo.lean#L649) | 0 | **proved** |
 
 *Open `sorry` declarations* counts distinct declarations in this project that contain `sorry`
 and are reached through the result's statement or proof, including the result itself when it
 contains `sorry`. A **proved** result uses only `propext`,
-`Classical.choice` and `Quot.sound`, unless other axioms are listed.
+`Classical.choice` and `Quot.sound`, unless other axioms are listed. A **partial** result covers
+only the stated portion of the source result and is not counted as proved in the index.
 
 <!-- END GENERATED: main -->
 

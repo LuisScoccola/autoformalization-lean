@@ -1,6 +1,6 @@
 # Shared persistence library
 
-Common definitions and results used by more than one formalized work. `Persistence.Modules` retains the declaration names from 2410.22242 so existing proofs can import them without changes.
+Common definitions and results used by more than one formalized work. `Persistence.Modules` provides common definitions for persistence modules and their resolutions.
 
 ## Main results
 
@@ -8,12 +8,13 @@ Common definitions and results used by more than one formalized work. `Persisten
 
 | Result | Lean | Open `sorry` declarations | Status |
 |:---|:---|---:|:---|
-| Free-module lifting (2410.22242, Lemma 2.4) | `lemma2_4` | 0 | **proved** |
+| Free-module lifting (2410.22242, Lemma 2.4) | [`lemma2_4`](Modules.lean#L168) | 0 | **proved** |
 
 *Open `sorry` declarations* counts distinct declarations in this project that contain `sorry`
 and are reached through the result's statement or proof, including the result itself when it
 contains `sorry`. A **proved** result uses only `propext`,
-`Classical.choice` and `Quot.sound`, unless other axioms are listed.
+`Classical.choice` and `Quot.sound`, unless other axioms are listed. A **partial** result covers
+only the stated portion of the source result and is not counted as proved in the index.
 
 <!-- END GENERATED: main -->
 

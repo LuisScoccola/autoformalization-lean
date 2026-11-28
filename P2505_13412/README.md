@@ -10,19 +10,21 @@ Build with `lake build P2505_13412`.
 
 | Result | Lean | Open `sorry` declarations | Status |
 |:---|:---|---:|:---|
-| Theorem A (equivalent counts) | `theoremA` | 0 | **proved** |
-| Theorem B (slice monotonicity) | `theoremB` | 0 | **proved** |
-| Corollary C (dimension and spread bounds) | `corollaryC` | 0 | **proved** |
-| Theorem D (Betti tables from end-curves) | `theoremD` | 0 | **proved** |
-| Corollary E (generator bound) | `corollaryE` | 0 | **proved** |
-| Corollary E (simplicial homology bound) | `corollaryE_simplicial` | 0 | **proved** |
-| Theorem F (boundary component decomposition) | `theoremF` | 0 | **proved** |
-| Corollary G (classification of finite spread sums) | `corollaryG` | 0 | **proved** |
+| Theorem A (equivalent counts) | [`theoremA`](Counts.lean#L2222) | 0 | **proved** |
+| Theorem B (slice monotonicity) | [`theoremB`](Slices.lean#L1647) | 0 | **proved** |
+| Corollary C (dimension and spread bounds) | [`corollaryC`](Slices.lean#L2570) | 0 | **proved** |
+| Theorem D (Betti tables from end-curves) | [`theoremD`](Betti.lean#L2053) | 0 | **proved** |
+| Corollary E (generator bound) | [`corollaryE`](Betti.lean#L2484) | 0 | **proved** |
+| Corollary E (simplicial homology bound) | [`corollaryE_simplicial`](Simplicial.lean#L208) | 0 | **proved** |
+| Theorem F (boundary component decomposition) | [`theoremF`](BoundaryDecomposition.lean#L797) | 0 | **proved** |
+| Corollary G (classification of finite spread sums) | [`corollaryG`](BoundaryDecomposition.lean#L2185) | 0 | **proved** |
+| Proposition 8.1 (corrected presentation size bounds) | [`proposition8_1`](Algorithms.lean#L918) | 0 | **partial**: runtime bounds are not formalized. Lean: proved |
 
 *Open `sorry` declarations* counts distinct declarations in this project that contain `sorry`
 and are reached through the result's statement or proof, including the result itself when it
 contains `sorry`. A **proved** result uses only `propext`,
-`Classical.choice` and `Quot.sound`, unless other axioms are listed.
+`Classical.choice` and `Quot.sound`, unless other axioms are listed. A **partial** result covers
+only the stated portion of the source result and is not counted as proved in the index.
 
 <!-- END GENERATED: main -->
 
@@ -35,16 +37,16 @@ contains `sorry`. A **proved** result uses only `propext`,
 | high | Lemma 8.3 | error | [`lemma8_3`](Algorithms.lean#L540) | formalized | The dual dense matrix has at most q² entries, not O(pq) in general. |
 | high | Proposition 8.1 | error | [`proposition8_1`](Algorithms.lean#L917) | formalized | The dense death presentation has a quadratic bound in q. |
 | high | Lemma 8.3 | error | [`dense_bound_counterexample`](Algorithms.lean#L1322) | formalized | The modules k[x,y]/(x,y)^n have linear input and quadratic output. |
-| high | Lemma 5.2 | error | [`square_j_multiplicity`](Betti.lean#L1326) | formalized | The equalizer counts more than type j. Use the intersection of the incoming images modulo the diagonal image. |
+| high | Lemma 5.2 | error | [`square_j_multiplicity`](Betti.lean#L1326) | formalized | The equalizer counts more than type j. |
 | high | — | error | [`cycleGradeTrace`](BoundaryCycles.lean#L174) | formalized | Every additional pair of switches records one additional occurrence of the grade. |
 | high | Lemma 6.13 | error | [`lemma6_13`](BoundaryCycles.lean#L1610) | formalized | The repaired construction retains run lengths and has an inverse up to rotation. |
 | high | Construction 6.3 | error | [`boundaryQuiver`](BoundaryQuiver.lean#L55) | formalized | Use vertical shifts in the vertical chains of Figure 4. |
 | high | Construction 6.3 | error | [`boundary_admissibility_counterexample`](BoundaryQuiver.lean#L351) | formalized | A death fork with a diagonal map at its east end need not satisfy the first incoming relation. |
 | high | — | error | [`path_zeroPair`](StringWordCore.lean#L188) | formalized | The action is covariant from the source occurrence to the target occurrence. |
-| high | Theorem 2.2 | error | [`band_iso_iff`](StringWordCore.lean#L4008) | formalized | Reversing the primitive period inverts its Laurent operator. |
+| high | Theorem 2.2 | error | [`band_iso_iff`](StringWordCore.lean#L4008) | formalized | The stated criterion does not distinguish rotation from reversal of the period. |
 | high | Construction 6.3 | missing hypothesis | [`boundaryArrows_zero`](BoundaryQuiver.lean#L227) | formalized | All four compositions involving diagonal arrows must vanish. |
 | high | Lemma 4.15 | missing hypothesis | [`lemma4_15`](Slices.lean#L1227) | formalized | For the finite-support count, the pullback must have finite support. |
-| low | Lemma 5.5 | typo | [`lemma5_5`](Betti.lean#L1668) | formalized | The death square is translated by one diagonal step. |
+| low | Lemma 5.5 | typo | [`lemma5_5`](Betti.lean#L1672) | formalized | The death square is translated by one diagonal step. |
 
 *Severity*: **high** means the printed statement is false or needs an unstated assumption;
 **medium** means the statement is right but its proof is wrong, incomplete or missing;
@@ -57,7 +59,10 @@ when the declaration carrying the note is `sorry`-free.
 
 <!-- BEGIN GENERATED: changes -->
 
-_No changes recorded yet._
+| Where | Lean | Change |
+|:---|:---|:---|
+| Lemma 5.2 | [`square_j_multiplicity`](Betti.lean#L1326) | Counts type j by taking the intersection of the incoming images modulo the diagonal image. |
+| Theorem 2.2 | [`band_iso_iff`](StringWordCore.lean#L4008) | Tests similarity to the inverse Laurent operator when the primitive periods agree by reversal and rotation. |
 
 <!-- END GENERATED: changes -->
 
@@ -70,7 +75,7 @@ _No changes recorded yet._
 |  | [Algorithms.lean](Algorithms.lean) | 1,390 | 54 | 3 | 0 | 0 | 1,189 (<code>dual_koszul_ranks</code>) | 16,460 (<code>death_dual_birth</code>) | [<code>extend_to_two</code>](Algorithms.lean#L949) | — |
 |  | [BandRealization.lean](BandRealization.lean) | 1,291 | 101 | 25 | 2 | 0 | 2,849 (<code>BandComparisons.mk.injEq</code>) | 69,820 (<code>port_table</code>) | [<code>coordY</code>](BandRealization.lean#L418) | — |
 |  | [Basic.lean](Basic.lean) | 105 | 5 | 28 | 0 | 0 | 223 (<code>incoming._proof_2</code>) | 446 (<code>deathX._proof_1</code>) | [<code>cubeStep_nonneg</code>](Basic.lean#L95) | — |
-|  | [Betti.lean](Betti.lean) | 2,543 | 80 | 23 | 3 | 0 | 4,072 (<code>dot_diagonal_quotient_rank._proof_1_2</code>) | 34,814 (<code>square_has_retract</code>) | [<code>lemma5_1</code>](Betti.lean#L1222) | — |
+|  | [Betti.lean](Betti.lean) | 2,547 | 80 | 23 | 3 | 0 | 4,072 (<code>dot_diagonal_quotient_rank._proof_1_2</code>) | 34,814 (<code>square_has_retract</code>) | [<code>lemma5_1</code>](Betti.lean#L1222) | — |
 |  | [Boundary.lean](Boundary.lean) | 150 | 5 | 11 | 3 | 0 | 1,344 (<code>BoundaryMap.mk.inj</code>) | 4,055 (<code>boundaryIso</code>) | [<code>closedDeath_pfd</code>](Boundary.lean#L44) | — |
 |  | [BoundaryCycles.lean](BoundaryCycles.lean) | 1,745 | 73 | 14 | 2 | 0 | 229 (<code>encode_grade_runs</code>) | 46,738 (<code>preferred_follows</code>) | [<code>listRotates_symm</code>](BoundaryCycles.lean#L655) | — |
 |  | [BoundaryDecomposition.lean](BoundaryDecomposition.lean) | 2,192 | 76 | 17 | 3 | 0 | 1,754 (<code>boundary_birth_correction</code>) | 16,933 (<code>boundary_interacts_pair</code>) | [<code>spread_finite_of_mono</code>](BoundaryDecomposition.lean#L2093) | — |
@@ -125,10 +130,10 @@ _No changes recorded yet._
 |  | [StringClassification/TrackPeriodRangeTransfer.lean](StringClassification/TrackPeriodRangeTransfer.lean) | 42 | 1 | 1 | 0 | 0 | 1,755 (<code>BoundQuiver.period_piece_complement</code>) | 2,817 (<code>BoundQuiver.period_piece_complement</code>) | [<code>BoundQuiver.period_piece_complement</code>](StringClassification/TrackPeriodRangeTransfer.lean#L18) | — |
 |  | [StringClassification/TrackWordPeriod.lean](StringClassification/TrackWordPeriod.lean) | 88 | 7 | 1 | 0 | 0 | 189 (<code>BoundQuiver.SiteState.period_projections_injective</code>) | 939 (<code>BoundQuiver.FullTrack.letter_period_iff_at_period</code>) | [<code>BoundQuiver.FullTrack.period_positions</code>](StringClassification/TrackWordPeriod.lean#L42) | — |
 |  | [StringQuiver.lean](StringQuiver.lean) | 97 | 1 | 10 | 5 | 0 | 564 (<code>BoundQuiver.sum_ι_cast_assoc</code>) | 1,215 (<code>BoundQuiver.sum._proof_5</code>) | [<code>BoundQuiver.sum_ι_cast</code>](StringQuiver.lean#L52) | — |
-|  | [StringWordCore.lean](StringWordCore.lean) | 4,028 | 139 | 19 | 5 | 0 | 1,149 (<code>BoundQuiver.occurrence_relabel_apply_single</code>) | 16,964 (<code>BoundQuiver.pfd_sum_cancel</code>) | [<code>BoundQuiver.finite_relation_minimal</code>](StringWordCore.lean#L1780) | — |
+|  | [StringWordCore.lean](StringWordCore.lean) | 4,032 | 139 | 19 | 5 | 0 | 1,149 (<code>BoundQuiver.occurrence_relabel_apply_single</code>) | 16,964 (<code>BoundQuiver.pfd_sum_cancel</code>) | [<code>BoundQuiver.finite_relation_minimal</code>](StringWordCore.lean#L1780) | — |
 |  | [StringWords.lean](StringWords.lean) | 2 | 0 | 0 | 0 | 0 | — | — | — | — |
 |  | [P2505_13412.lean](../P2505_13412.lean) | 17 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **28,593** | **1,271** | **448** | **65** | **0** | **18,843** (<code>lemma6_4._proof_1_3</code>) | **69,820** (<code>port_table</code>) | | |
+| **Total / maximum** | | **28,601** | **1,271** | **448** | **65** | **0** | **18,843** (<code>lemma6_4._proof_1_3</code>) | **69,820** (<code>port_table</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.

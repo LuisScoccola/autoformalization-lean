@@ -15,7 +15,8 @@ markers is never touched.
 
 Usage (from anywhere):
     python3 scripts/update_stats.py                  # all projects + index
-    python3 scripts/update_stats.py MartinPhd       # one project (+ index, from cache)
+    python3 scripts/update_stats.py Persistence     # one library (+ index, from cache)
+    python3 scripts/update_stats.py --cached        # render from sources and saved measurements, without building
     python3 scripts/update_stats.py --check          # fail if anything is stale
 """
 
@@ -25,6 +26,7 @@ import argparse
 from collections import Counter
 from dataclasses import dataclass, field
 from fractions import Fraction
+from functools import cached_property
 import html
 import json
 from pathlib import Path
@@ -83,6 +85,11 @@ DECL = re.compile(
     r"^[ \t]*(?:@\[[^\]]*\]\s*)*"
     r"(?:(?:private|protected|noncomputable|unsafe|partial|nonrec|scoped|local)\s+)*"
     r"(theorem|lemma|def|abbrev|opaque|inductive|structure|class|instance)\b",
+    re.MULTILINE)
+SOURCE_ITEM = re.compile(
+    DECL.pattern + r"\s+(?P<decl>[^\s:({\[]+)"
+    r"|^[ \t]*(?:namespace[ \t]+(?P<namespace>[^\s]+)|(?P<section>(?:public[ \t]+)?section)(?:[ \t]+[^\s]+)?"
+    r"|(?P<end>end)(?:[ \t]+[^\s]+)?)[ \t]*$",
     re.MULTILINE)
 
 
@@ -165,6 +172,53 @@ class Project:
     def link(self, path: Path) -> str:
         """Path of `path` relative to the project's README."""
         return f"../{path.name}" if path.parent == LEAN_ROOT else path.relative_to(self.dir).as_posix()
+
+    @cached_property
+    def sources(self) -> dict[Path, str]:
+        return {f: f.read_text(encoding="utf-8") for f in self.files}
+
+    @cached_property
+    def declarations(self) -> dict[Path, list[tuple[str, int]]]:
+        result = {}
+        for file, source in self.sources.items():
+            code = code_only(source)
+            entries = result[file] = []
+            previous, line = 0, 1
+            namespaces = []
+            for item in SOURCE_ITEM.finditer(code):
+                if item['namespace'] or item['section']:
+                    namespaces.append(item['namespace'] or '')
+                elif item['end'] and namespaces:
+                    namespaces.pop()
+                elif name := item['decl']:
+                    pos = item.start('decl')
+                    line += code.count("\n", previous, pos)
+                    full = name.removeprefix('_root_.') if name.startswith('_root_.') else '.'.join(
+                        x for x in [*namespaces, name] if x)
+                    entries.append((full, line))
+                    previous = pos
+        return result
+
+    @cached_property
+    def counts(self) -> dict[Path, Counter]:
+        return {f: source_counts(source) for f, source in self.sources.items()}
+
+    def declaration_link(self, name: str, file: Path | None = None) -> str | None:
+        name = re.sub(r"^_private\..*?\.\d+\.", "", name)
+        candidates = [(decl, f, line) for f in ([file] if file else self.files)
+                      for decl, line in self.declarations[f]
+                      if name == decl or name.endswith("." + decl)]
+        if not candidates:
+            return None
+        length = max(len(decl) for decl, _, _ in candidates)
+        best = [(f, line) for decl, f, line in candidates if len(decl) == length]
+        if len(best) == 1:
+            f, line = best[0]
+            return f"{self.link(f)}#L{line}"
+        return None
+
+    def generated(self, path: Path) -> bool:
+        return any(path.match(pattern) for pattern in self.meta.get("generated_sources", []))
 
 
 def natural_key(path: Path):
@@ -277,7 +331,7 @@ def find_changes(path: Path, source: str) -> list[Gap]:
 
 
 def changes_block(p: Project) -> str:
-    ch = [c for f in p.files for c in find_changes(f, f.read_text(encoding="utf-8"))]
+    ch = [c for f, source in p.sources.items() for c in find_changes(f, source)]
     if not ch:
         return "_No changes recorded yet._"
     rows = ["| Where | Lean | Change |", "|:---|:---|:---|"]
@@ -288,7 +342,7 @@ def changes_block(p: Project) -> str:
 
 
 def all_gaps(p: Project) -> list[Gap]:
-    return [g for f in p.files for g in find_gaps(f, f.read_text(encoding="utf-8"))]
+    return [g for f, source in p.sources.items() for g in find_gaps(f, source)]
 
 
 def gap_status(g: Gap, p: Project) -> str:
@@ -329,7 +383,7 @@ def main_block(p: Project) -> str:
     for m in mains:
         i = info.get(m["name"], {})
         if not i.get("found"):
-            n, status = "—", "not found"
+            n, status = "—", "not measured" if not i else "not found"
         else:
             leaves = set(i["sorry_leaves"])
             n = len(leaves)
@@ -341,7 +395,12 @@ def main_block(p: Project) -> str:
             extra = axioms - {"propext", "Classical.choice", "Quot.sound", "sorryAx"}
             if extra:
                 status += " (axioms: " + ", ".join(code(x) for x in sorted(extra)) + ")"
-        rows.append(f"| {m.get('label', '')} | {code(short(m['name'], p))} | {n} | {status} |")
+        if m.get("partial"):
+            status = f"**partial**: {m['partial']}. Lean: {status.replace('**', '')}"
+        name = code(short(m["name"], p))
+        link = p.declaration_link(m["name"])
+        decl = f"[{name}]({link})" if link else name
+        rows.append(f"| {m.get('label', '')} | {decl} | {n} | {status} |")
     return "\n".join(rows) + MAIN_LEGEND
 
 
@@ -350,7 +409,8 @@ MAIN_LEGEND = """
 *Open `sorry` declarations* counts distinct declarations in this project that contain `sorry`
 and are reached through the result's statement or proof, including the result itself when it
 contains `sorry`. A **proved** result uses only `propext`,
-`Classical.choice` and `Quot.sound`, unless other axioms are listed."""
+`Classical.choice` and `Quot.sound`, unless other axioms are listed. A **partial** result covers
+only the stated portion of the source result and is not counted as proved in the index."""
 
 
 def file_parts(f: Path) -> tuple[str, str]:
@@ -370,11 +430,12 @@ def dependency_ratio(m: dict | None) -> Fraction:
     return Fraction(sizes["proof"], sizes["statement"]) if sizes else Fraction(0)
 
 
-def dependency_ratio_cell(m: dict | None, path: str, p: Project) -> str:
+def dependency_ratio_cell(m: dict | None, path: Path, p: Project) -> str:
     if not dependency_ratio(m):
         return "—"
     name = html.escape(short(m["max_ratio_name"], p))
-    return f"[<code>{name}</code>]({path}#L{m['max_ratio_line']})"
+    link = p.declaration_link(m["max_ratio_name"], path)
+    return f"[<code>{name}</code>]({link})" if link else f"<code>{name}</code>"
 
 
 def stats_block(p: Project) -> str:
@@ -382,16 +443,19 @@ def stats_block(p: Project) -> str:
     rows = ["| Prefix | File | Lines | Statements | Defs | Types | `sorry`s | "
             f"Max statement DAG (statement) | Max proof DAG (proof) | {PROOF_DEPENDENCY_RATIO} | Theorems with `sorry` |",
             "|:---|:---|---:|---:|---:|---:|---:|:---|:---|:---|:---|"]
-    tot = Counter()
+    totals = {False: Counter(), True: Counter()}
+    generated_files = 0
     best = {"statement": (0, None), "proof": (0, None)}
     prev = None
     for f in [*p.files[1:], *p.files[:1]]:  # root module last
         rel = p.link(f)
-        c = source_counts(f.read_text(encoding="utf-8"))
-        tot.update(c)
+        c = p.counts[f]
+        generated = p.generated(f)
+        generated_files += generated
+        totals[generated].update(c)
         m = lean.get(p.module(f))
         for k in best:
-            if m and m[f"max_{k}_dag"] > best[k][0]:
+            if m and not generated and m[f"max_{k}_dag"] > best[k][0]:
                 best[k] = (m[f"max_{k}_dag"], m)
         if m is None:
             names = "_not imported by the root module_"
@@ -404,12 +468,17 @@ def stats_block(p: Project) -> str:
         vals = [c[k] for k in ("lines", "statements", "defs", "types", "sorry")]
         rows.append(f"| {cell} | [{suffix}]({rel}) | " + " | ".join(f"{v:,}" for v in vals)
                     + f" | {dag_cell(m, 'statement', p)} | {dag_cell(m, 'proof', p)}"
-                    + f" | {dependency_ratio_cell(m, rel, p)} | {names} |")
-    vals = [tot[k] for k in ("lines", "statements", "defs", "types", "sorry")]
+                    + f" | {dependency_ratio_cell(m, f, p)} | {names} |")
+    keys = ("lines", "statements", "defs", "types", "sorry")
+    vals = [totals[False][k] for k in keys]
     mx = [f"**{best[k][0]:,}** (<code>{html.escape(short(best[k][1][f'max_{k}_name'], p))}</code>)"
           if best[k][1] else "—" for k in ("statement", "proof")]
-    rows.append("| **Total / maximum** | | " + " | ".join(f"**{v:,}**" for v in vals)
+    label = "Hand-written total / maximum" if totals[True] else "Total / maximum"
+    rows.append(f"| **{label}** | | " + " | ".join(f"**{v:,}**" for v in vals)
                 + f" | {mx[0]} | {mx[1]} | | |")
+    if generated_files:
+        rows.append(f"| **Generated certificates ({generated_files:,} files)** | | "
+                    + " | ".join(f"**{totals[True][k]:,}**" for k in keys) + " | | | | |")
     return "\n".join(rows) + STATS_LEGEND
 
 
@@ -443,29 +512,34 @@ Generated by [`scripts/update_stats.py`](../scripts/update_stats.py)."""
 
 def index_row(p: Project) -> str:
     c = Counter()
-    for f in p.files:
-        c.update(source_counts(f.read_text(encoding="utf-8")))
+    generated = Counter()
+    for f, counts in p.counts.items():
+        (generated if p.generated(f) else c).update(counts)
     m = p.meta
     work = f"{m.get('author', '')}, *{m.get('title', '')}* ({m.get('kind', '')}, {m.get('year', '')})"
     info = {x["name"]: x for x in (p.lean or {}).get("main", [])}
     mains = m.get("main", [])
-    proved = sum(1 for x in mains if info.get(x["name"], {}).get("found")
+    proved = sum(1 for x in mains if not x.get("partial") and info.get(x["name"], {}).get("found")
                  and "sorryAx" not in info[x["name"]]["axioms"])
     gaps = all_gaps(p)
     open_gaps = sum(1 for g in gaps if gap_status(g, p).startswith("open"))
-    tot = sum(x["theorems"] for x in (p.lean or {}).get("modules", []))
-    free = tot - sum(len(x["sorry_dependent"]) for x in (p.lean or {}).get("modules", []))
+    generated_modules = {p.module(f) for f in p.files if p.generated(f)}
+    measured = [x for x in (p.lean or {}).get("modules", []) if x["module"] not in generated_modules]
+    tot = sum(x["theorems"] for x in measured)
+    free = tot - sum(len(x["sorry_dependent"]) for x in measured)
     axioms = sorted({a for x in mains for a in info.get(x["name"], {}).get("axioms", [])}
                     - {"sorryAx"})
     axioms_cell = ", ".join(code(a) for a in axioms) or "—"
     return (f"| [{p.name}]({p.name}/README.md) | {work} | {c['lines']:,} | "
-            f"{free}/{tot} | {c['sorry']} | {proved}/{len(mains)} | {len(gaps)} ({open_gaps} open) | "
+            f"{free:,}/{tot:,} | {generated['statements']:,} | {c['sorry'] + generated['sorry']} | "
+            f"{proved}/{len(mains)} | {len(gaps)} ({open_gaps} open) | "
             f"{axioms_cell} |")
 
 
 def index_block(projects: list[Project]) -> str:
-    rows = ["| Project | Work | Lines | Sorry-free theorems | `sorry` | Main results proved "
-            "| Gaps found | Axioms (except `sorryAx`) |", "|:---|:---|---:|---:|---:|---:|---:|:---|"]
+    rows = ["| Project | Work | Hand-written lines | Sorry-free hand-written theorems | Generated certificate statements "
+            "| `sorry` | Main results proved | Gaps found | Axioms (except `sorryAx`) |",
+            "|:---|:---|---:|---:|---:|---:|---:|---:|:---|"]
     rows += [index_row(p) for p in projects]
     return "\n".join(rows)
 
@@ -499,6 +573,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("projects", nargs="*", help="project directories (default: all)")
     ap.add_argument("--check", action="store_true", help="fail if any README is stale; write nothing")
+    ap.add_argument("--cached", action="store_true", help="render using saved proof measurements; do not build")
     args = ap.parse_args()
     projects = load_projects()
     selected = {Path(x).name.removesuffix(".lean") for x in args.projects} or {p.name for p in projects}
@@ -507,7 +582,7 @@ def main() -> int:
         raise RuntimeError(f"not a lean_lib in lakefile.toml: {', '.join(sorted(unknown))}")
     ok = True
     for p in projects:
-        if p.name in selected:
+        if p.name in selected and not args.cached:
             try:
                 p.lean = lean_stats(p)
             except RuntimeError as e:
@@ -516,12 +591,18 @@ def main() -> int:
                     raise
                 print(f"warning: {e}; using the last successful measurement", file=sys.stderr)
                 ok = False
-            readme = p.dir / "README.md"
-            new = replace_blocks(readme.read_text(encoding="utf-8"), {
-                "main": main_block(p), "gaps": gaps_block(p), "changes": changes_block(p), "stats": stats_block(p)}, readme)
-            ok &= write(readme, new, args.check)
         else:
             p.lean = cached_stats(p)
+        if args.cached and p.lean is None:
+            raise RuntimeError(f"{p.name}: no saved proof measurements")
+        if p.name in selected:
+            readme = p.dir / "README.md"
+            blocks = {"main": main_block(p), "gaps": gaps_block(p), "changes": changes_block(p),
+                      "stats": stats_block(p)}
+            if "scope" in p.meta:
+                blocks["scope"] = p.meta["scope"].strip()
+            new = replace_blocks(readme.read_text(encoding="utf-8"), blocks, readme)
+            ok &= write(readme, new, args.check)
     index = LEAN_ROOT / "README.md"
     ok &= write(index, replace_blocks(index.read_text(encoding="utf-8"),
                                       {"projects": index_block(projects)}, index), args.check)

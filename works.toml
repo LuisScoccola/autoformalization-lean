@@ -6,7 +6,7 @@ author = "Luis N. Scoccola"
 kind = "PhD thesis, Western University"
 year = 2020
 source = "ScoccolaPhd/ScoccolaPhd.pdf"
-scope = "Chapters 2–6"
+scope = "The formalization covers Chapters 2 through 6."
 namespace = "ScoccolaPhd"
 
 [[ScoccolaPhd.main]]
@@ -49,6 +49,33 @@ name = "ScoccolaPhd.interleavingDist_intrinsic"
 label = "Theorem D (4.4.2 with Prop. 3.2.19)"
 name = "ScoccolaPhd.interleavingDist_intrinsic_of_powered"
 
+[[ScoccolaPhd.main]]
+label = "Theorem E (Theorem 6.1.7)"
+name = "ScoccolaPhd.homotopyInterleavingDist_persistent"
+
+[[ScoccolaPhd.main]]
+label = "Theorem F (Proposition 6.2.21, uniform continuity)"
+name = "ScoccolaPhd.gromovHausdorff_universal"
+
+[[ScoccolaPhd.main]]
+label = "Theorem F (Proposition 6.2.21, Lipschitz bound)"
+name = "ScoccolaPhd.gromovHausdorff_universal_lipschitz"
+
+[[ScoccolaPhd.main]]
+label = "Theorem G (Proposition 5.1.11, levelwise acyclicity)"
+name = "ScoccolaPhd.exists_levelwise_functor"
+partial = "does not state the Lipschitz bounds"
+
+[[ScoccolaPhd.main]]
+label = "Theorem H (Theorem 6.5.1, kernel density filtration)"
+name = "ScoccolaPhd.kdf_uniformContinuous"
+partial = "states an intermediate bound for truncated filtrations on bounded weighted spaces, not the full Gromov–Hausdorff–Prokhorov bound"
+
+[[ScoccolaPhd.main]]
+label = "Theorem I (Theorem 6.7.2, right-continuous q-tame persistent sets)"
+name = "ScoccolaPhd.rtSet_geodesic_complete"
+partial = "covers the right-continuous subcategory"
+
 [P2411_19319]
 title = "Decomposing zero-dimensional persistent homology over rooted tree quivers"
 author = "Riju Bindua, Thomas Brüstle, Luis Scoccola"
@@ -67,6 +94,14 @@ name = "P2411_19319.theoremA_2"
 [[P2411_19319.main]]
 label = "Theorem B"
 name = "P2411_19319.theoremB"
+
+[[P2411_19319.main]]
+label = "Corollary C (finite type)"
+name = "P2411_19319.corollaryC_finiteType"
+
+[[P2411_19319.main]]
+label = "Corollary C (indecomposables)"
+name = "P2411_19319.corollaryC_indecomposable"
 
 [[P2411_19319.main]]
 label = "Theorem 4.6"
@@ -115,6 +150,22 @@ label = "Theorem D, second claim"
 name = "P2410_22242.theoremD_2"
 
 [[P2410_22242.main]]
+label = "Theorem 3.8 (1, vertex-minimal case)"
+name = "P2410_22242.FGraph.theorem3_8_1"
+
+[[P2410_22242.main]]
+label = "Theorem 3.8 (2, minimal case)"
+name = "P2410_22242.FGraph.theorem3_8_2"
+
+[[P2410_22242.main]]
+label = "Theorem 3.10 (kernel)"
+name = "P2410_22242.FGraph.theorem3_10"
+
+[[P2410_22242.main]]
+label = "Theorem 3.10 (Betti tables)"
+name = "P2410_22242.FGraph.theorem3_10_betti"
+
+[[P2410_22242.main]]
 label = "Theorem 5.8 (corrected)"
 name = "P2410_22242.theorem5_8"
 
@@ -123,6 +174,7 @@ title = "On the stability of multigraded Betti numbers and Hilbert functions"
 author = "Steve Oudot, Luis Scoccola"
 kind = "[arXiv:2112.11901](https://arxiv.org/abs/2112.11901)"
 year = 2021
+scope = '''The computational formalization covers the Hilbert inversion formulas, the bottleneck threshold test, and the Wasserstein assignment formula. It does not verify the algorithm runtime bounds in Section 7, including the cited Lesnick–Wright bigraded Betti algorithm.'''
 namespace = "P2112_11901"
 
 [[P2112_11901.main]]
@@ -148,6 +200,15 @@ name = "P2112_11901.theorem1_5"
 [[P2112_11901.main]]
 label = "Proposition 6.11 (Kantorovich norm)"
 name = "P2112_11901.proposition6_11"
+
+[[P2112_11901.main]]
+label = "Corollary 8.3 (bottleneck bound)"
+name = "P2112_11901.corollary8_3_bottleneck"
+partial = "the printed bound fails for one parameter"
+
+[[P2112_11901.main]]
+label = "Corollary 8.3 (Wasserstein bound)"
+name = "P2112_11901.corollary8_3_wasserstein"
 
 [[P2112_11901.main]]
 label = "Theorem 8.4 (relative stability)"
@@ -237,6 +298,19 @@ author = "Benjamin Blanchette, Justin Desrochers, Eric J. Hanson, Luis Scoccola"
 kind = "[arXiv:2506.01828](https://arxiv.org/abs/2506.01828v2)"
 year = 2025
 namespace = "P2506_01828"
+generated_sources = [
+    "LadderCertificate/WidthFour/CellLaws.lean",
+    "LadderCertificate/WidthFour/Complex.lean",
+    "LadderCertificate/WidthFour/Lower.lean",
+    "LadderCertificate/WidthFour/Tests[0-9]*.lean",
+    "LadderCertificate/WidthNine/SweepBatch*.lean",
+    "LadderCertificate/WidthNine/SweepShapes.lean",
+    "LadderCertificate/WidthNine/SweepProfiles.lean",
+    "LadderCertificate/WidthNine/SweepCensus.lean",
+    "LadderCertificate/WidthNine/SweepEndpoint.lean",
+    "LadderCertificate/WidthNine/WholeWidth9Contracts.lean",
+    "LadderCertificate/WidthNine/WholeWidth9ContractsData.lean",
+]
 
 [[P2506_01828.main]]
 label = "Theorem A (finite spread resolutions on grids)"
@@ -305,11 +379,17 @@ name = "P2505_13412.theoremF"
 label = "Corollary G (classification of finite spread sums)"
 name = "P2505_13412.corollaryG"
 
+[[P2505_13412.main]]
+label = "Proposition 8.1 (corrected presentation size bounds)"
+name = "P2505_13412.proposition8_1"
+partial = "runtime bounds are not formalized"
+
 [P2306_03801]
 title = "Stable Vectorization of Multiparameter Persistent Homology using Signed Barcodes as Measures"
 author = "David Loiseaux, Luis Scoccola, Mathieu Carrière, Magnus Bakke Botnan, Steve Oudot"
 kind = "[arXiv:2306.03801](https://arxiv.org/abs/2306.03801v2)"
 year = 2023
+scope = '''The formalization covers Sections 2 and 3 and Appendix A. It does not cover the numerical experiments of Section 4 and Appendices C and D.'''
 namespace = "P2306_03801"
 
 [[P2306_03801.main]]
@@ -345,6 +425,7 @@ title = "Rectification of interleavings and a persistent Whitehead theorem"
 author = "Edoardo Lanari, Luis Scoccola"
 kind = "[arXiv:2010.05378](https://arxiv.org/abs/2010.05378)"
 year = 2020
+scope = '''The formalization covers Sections 2–5. Model categories, cofibrant generation and the projective model structure come from the `ScoccolaPhd` library. Weak equivalences of `Top` are the weak homotopy equivalences; weak equivalences of `sSet` are detected by geometric realization. Toda brackets (Definition 3.6 to Proposition 3.10), Remark 2.1 (Quillen equivalences) and Conjecture 5.15 are not stated.'''
 namespace = "P2010_05378"
 
 [[P2010_05378.main]]
@@ -376,11 +457,13 @@ title = "Differentiability and Optimization of Multiparameter Persistent Homolog
 author = "Luis Scoccola, Siddharth Setlur, David Loiseaux, Mathieu Carrière, Steve Oudot"
 kind = "[arXiv:2406.07224](https://arxiv.org/abs/2406.07224)"
 year = 2024
+scope = '''The formalization covers Sections 2–3 and Appendices A, C, D and E. Filtrations, homology and the Hilbert decomposition signed measure come from the `Persistence`, `P2112_11901` and `P2306_03801` libraries. The rank decomposition signed measure (Definition A.3), the semialgebraic and o-minimal versions, the convergence result Proposition B.2 (Davis et al. 2020) and the experiments are not stated.'''
 namespace = "P2406_07224"
 
 [[P2406_07224.main]]
 label = "Theorem 1.1 (semilinearity and cellwise factorization)"
 name = "P2406_07224.theorem1_1"
+partial = "does not state the explicit Clarke subdifferential or the optimization convergence claim"
 
 [[P2406_07224.main]]
 label = "Theorem 1.2 (Hilbert decomposition and landscape determined on grids)"
@@ -415,6 +498,7 @@ title = "An Algebraic Introduction to Persistence"
 author = "Ulrich Bauer, Thomas Brüstle, Luis Scoccola"
 kind = "[arXiv:2604.07022](https://arxiv.org/abs/2604.07022)"
 year = 2026
+scope = '''The paper is a survey. Its main text states known results with citations, so the formalization covers Appendix A, which holds the new proofs. Möbius homology is the relative homology of the order complexes `Δ P_{≤ i}`, `Δ P_{< i}` with coefficients in the module. Theorem A.10 (cited from Mac Lane), Remark A.12, the parts (1)–(3) of Lemma A.17 and Proposition A.18 (tensor products and `Tor` over the incidence algebra) are not stated. Lemma A.19 is stated as full faithfulness only.'''
 namespace = "P2604_07022"
 
 [[P2604_07022.main]]
@@ -442,6 +526,7 @@ title = "Stable and Consistent Density-Based Clustering via Multiparameter Persi
 author = "Alexander Rolle, Luis Scoccola"
 kind = "[arXiv:2005.09048](https://arxiv.org/abs/2005.09048)"
 year = 2020
+scope = '''The formalization covers Sections 2–6 and Appendix A, including the probabilistic consistency results. Hierarchical clusterings are functions `ℝⁿ → Clustering X`, and parameters that the paper orders in reverse are negated. Corollary 40 (Gromov–Hausdorff–Wasserstein) is not stated because Mathlib has no Wasserstein distance. Algorithm 2, Theorem 113 (cited), Lemmas 99, 100, 102, 105, 106, 113–117 and 123, Proposition 71 and Remark 127 are not stated.'''
 namespace = "P2005_09048"
 
 [[P2005_09048.main]]
@@ -451,6 +536,22 @@ name = "P2005_09048.theorem38"
 [[P2005_09048.main]]
 label = "Corollary 39 (degree-Rips is 2-Lipschitz)"
 name = "P2005_09048.corollary39"
+
+[[P2005_09048.main]]
+label = "Proposition 44 (robust single-linkage discontinuity)"
+name = "P2005_09048.proposition44"
+
+[[P2005_09048.main]]
+label = "Proposition 45 (sensitivity to the robust single-linkage parameter)"
+name = "P2005_09048.proposition45"
+
+[[P2005_09048.main]]
+label = "Proposition 46 (plug-in discontinuity in the input space)"
+name = "P2005_09048.proposition46"
+
+[[P2005_09048.main]]
+label = "Proposition 47 (plug-in discontinuity in the parameters)"
+name = "P2005_09048.proposition47"
 
 [[P2005_09048.main]]
 label = "Theorem 58 (λ-linkage is consistent)"
@@ -477,6 +578,7 @@ title = "Approximate and discrete Euclidean vector bundles"
 author = "Luis Scoccola, Jose A. Perea"
 kind = "[arXiv:2104.07563](https://arxiv.org/abs/2104.07563)"
 year = 2021
+scope = '''The formalization covers Sections 3–4, the discrete notions of Section 5, the map `sw₁` of Section 6 and the matrix lemmas of Appendix A. Covers are finite and frames live in a finite ambient space, in place of countable covers and the infinite Grassmannian. Mathlib has no Stiefel–Whitney or Euler classes, Pin groups, systoles, reach, nerve lemma or the result of Niyogi, Smale and Weinberger, so Proposition 5.7, Theorem 5.15, Theorem 6.6, Propositions 6.8, 6.10 and 6.13 and the maps `eu` and `sw₂` are not stated. Section 7 (experiments) is not covered.'''
 namespace = "P2104_07563"
 
 [[P2104_07563.main]]
@@ -494,6 +596,7 @@ name = "P2104_07563.lemma4_13"
 [[P2104_07563.main]]
 label = "Lemma 5.10 (discrete local trivializations from samples)"
 name = "P2104_07563.lemma5_10"
+partial = "proves existence of local frames, without the averaging identity or the cocycle claim"
 
 [[P2104_07563.main]]
 label = "Theorem C, sw1 part (stability of the first Stiefel–Whitney class)"

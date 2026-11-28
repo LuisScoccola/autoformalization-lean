@@ -10,17 +10,18 @@ Build with `lake build P2211_15306`.
 
 | Result | Lean | Open `sorry` declarations | Status |
 |:---|:---|---:|:---|
-| Theorem A (density) | `theoremA` | 0 | **proved** |
-| Theorem B (openness) | `theoremB` | 0 | **proved** |
-| Corollary 1.1 (generic near-indecomposability) | `corollary1_1` | 0 | **proved** |
-| Corollary 1.2 (structural stability) | `corollary1_2` | 0 | **proved** |
-| Corollary 1.3 (closures of finite sums) | `corollary1_3` | 0 | **proved** |
-| Corollary 1.4 (nowhere density) | `corollary1_4` | 0 | **proved** |
+| Theorem A (density) | [`theoremA`](Density.lean#L457) | 0 | **proved** |
+| Theorem B (openness) | [`theoremB`](Openness.lean#L762) | 0 | **proved** |
+| Corollary 1.1 (generic near-indecomposability) | [`corollary1_1`](Corollaries.lean#L117) | 0 | **proved** |
+| Corollary 1.2 (structural stability) | [`corollary1_2`](Corollaries.lean#L226) | 0 | **proved** |
+| Corollary 1.3 (closures of finite sums) | [`corollary1_3`](Corollaries.lean#L304) | 0 | **proved** |
+| Corollary 1.4 (nowhere density) | [`corollary1_4`](Corollaries.lean#L511) | 0 | **proved** |
 
 *Open `sorry` declarations* counts distinct declarations in this project that contain `sorry`
 and are reached through the result's statement or proof, including the result itself when it
 contains `sorry`. A **proved** result uses only `propext`,
-`Classical.choice` and `Quot.sound`, unless other axioms are listed.
+`Classical.choice` and `Quot.sound`, unless other axioms are listed. A **partial** result covers
+only the stated portion of the source result and is not counted as proved in the index.
 
 <!-- END GENERATED: main -->
 
@@ -31,7 +32,7 @@ contains `sorry`. A **proved** result uses only `propext`,
 | Severity | Where | Kind | Lean | Status | Note |
 |:---|:---|:---|:---|:---|:---|
 | high | Remark 1.5 | error | [`finiteModuleSpace_image_meagre`](Appendix.lean#L1015) | formalized | In a Baire ambient space, finitely presented indecomposables cannot form a residual subset of the closure of the finitely presented modules. |
-| high | Corollary 3.7 | error | [`corollary3_7_glue`](Gluing.lean#L518) | formalized | The printed uniqueness conclusion only fixes the interior and exterior. The corrected statement fixes the expanded rectangle. |
+| high | Corollary 3.7 | error | [`corollary3_7_glue`](Gluing.lean#L518) | formalized | The printed uniqueness conclusion only fixes the interior and exterior. |
 
 *Severity*: **high** means the printed statement is false or needs an unstated assumption;
 **medium** means the statement is right but its proof is wrong, incomplete or missing;
@@ -44,7 +45,9 @@ when the declaration carrying the note is `sorry`-free.
 
 <!-- BEGIN GENERATED: changes -->
 
-_No changes recorded yet._
+| Where | Lean | Change |
+|:---|:---|:---|
+| Corollary 3.7 | [`corollary3_7_glue`](Gluing.lean#L518) | Requires the glued functor to agree with the replacement on the expanded rectangle. |
 
 <!-- END GENERATED: changes -->
 
@@ -59,7 +62,7 @@ _No changes recorded yet._
 |  | [Decomposition.lean](Decomposition.lean) | 927 | 29 | 0 | 1 | 0 | 1,486 (<code>exchange_index</code>) | 35,484 (<code>theorem2_1_exists</code>) | [<code>idempotent_diagonal</code>](Decomposition.lean#L155) | — |
 |  | [Density.lean](Density.lean) | 470 | 19 | 0 | 0 | 0 | 615 (<code>density_tack</code>) | 9,695 (<code>density_tack</code>) | [<code>indecomposable_approximation</code>](Density.lean#L396) | — |
 |  | [Gadget.lean](Gadget.lean) | 247 | 13 | 4 | 0 | 0 | 348 (<code>gadget_line_image</code>) | 23,889 (<code>gadgetMatrix_integral</code>) | [<code>lemma3_12</code>](Gadget.lean#L224) | — |
-|  | [Gluing.lean](Gluing.lean) | 1,363 | 49 | 13 | 1 | 0 | 1,486 (<code>glue_exchange_index</code>) | 19,095 (<code>glue_fp_of_floor</code>) | [<code>glue_pfd_of_retract</code>](Gluing.lean#L268) | — |
+|  | [Gluing.lean](Gluing.lean) | 1,365 | 49 | 13 | 1 | 0 | 1,486 (<code>glue_exchange_index</code>) | 19,095 (<code>glue_fp_of_floor</code>) | [<code>glue_pfd_of_retract</code>](Gluing.lean#L268) | — |
 |  | [Grids.lean](Grids.lean) | 427 | 20 | 11 | 1 | 0 | 652 (<code>grid_counit</code>) | 13,555 (<code>finite_grid_presentation</code>) | [<code>finite_grid_presentation</code>](Grids.lean#L251) | — |
 |  | [Interleavings.lean](Interleavings.lean) | 430 | 20 | 3 | 0 | 0 | 672 (<code>shrink_round_trip</code>) | 4,768 (<code>finitelyPresented_interleaving_attainment</code>) | [<code>exists_small_right_step</code>](Interleavings.lean#L149) | — |
 |  | [LocalChanges.lean](LocalChanges.lean) | 174 | 6 | 3 | 0 | 0 | 423 (<code>exterior_components</code>) | 5,086 (<code>lemma3_11</code>) | [<code>diagonal_induction</code>](LocalChanges.lean#L68) | — |
@@ -68,7 +71,7 @@ _No changes recorded yet._
 |  | [Tacking.lean](Tacking.lean) | 3,025 | 64 | 5 | 0 | 0 | 1,118 (<code>tack_rail</code>) | 30,448 (<code>lemma3_20</code>) | [<code>tack_rail_pfd</code>](Tacking.lean#L2690) | — |
 |  | [Topology.lean](Topology.lean) | 50 | 2 | 7 | 0 | 0 | 93 (<code>quotientInterleavingDist._proof_1</code>) | 426 (<code>instEMetricSpaceFiniteModuleSpace._proof_4</code>) | [<code>edist_moduleClass</code>](Topology.lean#L41) | — |
 |  | [P2211_15306.lean](../P2211_15306.lean) | 13 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **9,707** | **324** | **77** | **6** | **0** | **1,496** (<code>coprod_component_unit</code>) | **35,484** (<code>theorem2_1_exists</code>) | | |
+| **Total / maximum** | | **9,709** | **324** | **77** | **6** | **0** | **1,496** (<code>coprod_component_unit</code>) | **35,484** (<code>theorem2_1_exists</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.

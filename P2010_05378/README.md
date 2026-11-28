@@ -4,11 +4,11 @@ Edoardo Lanari and Luis Scoccola. [arXiv:2010.05378](https://arxiv.org/abs/2010.
 
 Build with `lake build P2010_05378`.
 
-The formalization covers Sections 2–5. Model categories, cofibrant generation and the projective
-model structure come from the `ScoccolaPhd` library. Weak equivalences of `Top` are the weak
-homotopy equivalences; weak equivalences of `sSet` are detected by geometric realization.
-Toda brackets (Definition 3.6 to Proposition 3.10), Remark 2.1 (Quillen equivalences) and
-Conjecture 5.15 are not stated.
+<!-- BEGIN GENERATED: scope -->
+
+The formalization covers Sections 2–5. Model categories, cofibrant generation and the projective model structure come from the `ScoccolaPhd` library. Weak equivalences of `Top` are the weak homotopy equivalences; weak equivalences of `sSet` are detected by geometric realization. Toda brackets (Definition 3.6 to Proposition 3.10), Remark 2.1 (Quillen equivalences) and Conjecture 5.15 are not stated.
+
+<!-- END GENERATED: scope -->
 
 ## Main results
 
@@ -16,17 +16,18 @@ Conjecture 5.15 are not stated.
 
 | Result | Lean | Open `sorry` declarations | Status |
 |:---|:---|---:|:---|
-| Theorem A (rectification of interleavings) | `theoremA` | 1 | open |
-| Proposition 3.12 (lower bound 3/2) | `proposition3_12` | 1 | open (contains `sorry`) |
-| Proposition 3.14 (no rectification for m = 2) | `proposition3_14` | 0 | **proved** |
-| Proposition 4.5 (filtered iff projective cofibrant) | `proposition4_5` | 0 | **proved** |
-| Theorem B (persistent Whitehead, sSet) | `theoremB_sSet` | 1 | open (contains `sorry`) |
-| Theorem B (persistent Whitehead, Top) | `theoremB_top` | 1 | open (contains `sorry`) |
+| Theorem A (rectification of interleavings) | [`theoremA`](Interleavings.lean#L1395) | 1 | open |
+| Proposition 3.12 (lower bound 3/2) | [`proposition3_12`](LowerBound.lean#L125) | 1 | open (contains `sorry`) |
+| Proposition 3.14 (no rectification for m = 2) | [`proposition3_14`](LowerBound.lean#L643) | 0 | **proved** |
+| Proposition 4.5 (filtered iff projective cofibrant) | [`proposition4_5`](Filtered.lean#L1310) | 0 | **proved** |
+| Theorem B (persistent Whitehead, sSet) | [`theoremB_sSet`](Whitehead.lean#L864) | 1 | open (contains `sorry`) |
+| Theorem B (persistent Whitehead, Top) | [`theoremB_top`](Whitehead.lean#L879) | 1 | open (contains `sorry`) |
 
 *Open `sorry` declarations* counts distinct declarations in this project that contain `sorry`
 and are reached through the result's statement or proof, including the result itself when it
 contains `sorry`. A **proved** result uses only `propext`,
-`Classical.choice` and `Quot.sound`, unless other axioms are listed.
+`Classical.choice` and `Quot.sound`, unless other axioms are listed. A **partial** result covers
+only the stated portion of the source result and is not counted as proved in the index.
 
 <!-- END GENERATED: main -->
 
@@ -36,14 +37,14 @@ contains `sorry`. A **proved** result uses only `propext`,
 
 | Severity | Where | Kind | Lean | Status | Note |
 |:---|:---|:---|:---|:---|:---|
-| medium | Proposition 3.5 | proof gap | [`proposition3_5`](Interleavings.lean#L1376) | open (`sorry`) | For `m ≥ 2` the proof uses `e_m(n) = e(n // m) · m`. Then `A` and `e_m^* A` are not `(m, 0)`-interleaved: `e_m(m + 1) = 0` and `m + 1 > 0 + m`. The step diagram `A(n) = (0 < n)` in `Set^ℤ` shows this. A repair keeps the even blocks of `ℤ` and sends each odd block `[km, km + m)` to `km - 1`. Then `n - e'(n) ≤ m`. This repair does not justify the splice either: for `m = 2`, `A(n) = (1 ≤ n)` and `B(n) = (3 ≤ n)` are `2`-interleaved, but the splice needs a map `A(1) → B(2) = ∅`. The alternating chain of the paper gives the bound `3m - 1`. Open after the retry ladder. |
-| medium | Proposition 3.12 | proof gap | [`proposition3_12`](LowerBound.lean#L120) | open (`sorry`) | Open after the retry ladder. The proof needs Toda brackets and the nontriviality of this bracket, and Mathlib has neither. |
-| medium | Example 5.8 | proof gap | [`example5_8`](Whitehead.lean#L292) | open (`sorry`) | Open after the retry ladder. The proof needs a homeomorphism of pairs between `&#124;∂Δⁿ → Δⁿ&#124;` and `Sⁿ⁻¹ → Dⁿ`. Mathlib identifies only the realized simplex. |
-| medium | Lemma 5.12 | proof gap | [`lemma5_12`](Whitehead.lean#L402) | open (`sorry`) | Open after the retry ladder. The proof needs a natural comparison between based simplex classes of Kan complexes and homotopy groups of their realizations, which Mathlib lacks. |
-| medium | — | proof gap | [`theoremB_sSet`](Whitehead.lean#L854) | open (`sorry`) | Open after the retry ladder. The proof needs Lemma 5.12, a comparison of projective Kan replacements with the localization, and a filtered cell structure on the cylinder. |
-| medium | — | proof gap | [`theoremB_top`](Whitehead.lean#L871) | open (`sorry`) | Open after the retry ladder. The proof needs a shifted lifting property for Serre fibrations or a dimension-preserving simplicial model of persistent CW-complexes. |
-| low | Example 5.8 | imprecise | [`example5_8`](Whitehead.lean#L292) | open (`sorry`) | The paper says "any `n`-cofibrant persistent simplicial set". An `n`-cofibration may attach cells in any order of dimension, for example a `0`-dimensional and then a `2`-dimensional extension for `n = 1`, while Definition 5.7 attaches `i`-cells at step `i`. This statement uses the hypotheses of Lemma 5.5 instead. |
-| low | — | typo | [`theoremB_sSet`](Whitehead.lean#L854) | open (`sorry`) | The proof writes `S_{4(d+1)δ, 8(n+1)δ}`, where `8(d+1)δ` is meant. |
+| medium | Proposition 3.5 | proof gap | [`proposition3_5`](Interleavings.lean#L1376) | open (`sorry`) | For `m ≥ 2` the proof uses `e_m(n) = e(n // m) · m`. Then `A` and `e_m^* A` are not `(m, 0)`-interleaved: `e_m(m + 1) = 0` and `m + 1 > 0 + m`. The step diagram `A(n) = (0 < n)` in `Set^ℤ` shows this. A repair keeps the even blocks of `ℤ` and sends each odd block `[km, km + m)` to `km - 1`. Then `n - e'(n) ≤ m`. This repair does not justify the splice either: for `m = 2`, `A(n) = (1 ≤ n)` and `B(n) = (3 ≤ n)` are `2`-interleaved, but the splice needs a map `A(1) → B(2) = ∅`. The alternating chain of the paper gives the bound `3m - 1`. |
+| medium | Proposition 3.12 | proof gap | [`proposition3_12`](LowerBound.lean#L120) | open (`sorry`) | The formal proof needs Toda brackets and the nontriviality of this bracket, and Mathlib has neither. |
+| medium | Example 5.8 | proof gap | [`example5_8`](Whitehead.lean#L292) | open (`sorry`) | The formal proof needs a homeomorphism of pairs between `&#124;∂Δⁿ → Δⁿ&#124;` and `Sⁿ⁻¹ → Dⁿ`. Mathlib identifies only the realized simplex. |
+| medium | Lemma 5.12 | proof gap | [`lemma5_12`](Whitehead.lean#L403) | open (`sorry`) | The formal proof needs a natural comparison between based simplex classes of Kan complexes and homotopy groups of their realizations, which Mathlib lacks. |
+| medium | — | proof gap | [`theoremB_sSet`](Whitehead.lean#L855) | open (`sorry`) | The formal proof needs Lemma 5.12, a comparison of projective Kan replacements with the localization, and a filtered cell structure on the cylinder. |
+| medium | — | proof gap | [`theoremB_top`](Whitehead.lean#L872) | open (`sorry`) | The formal proof needs a shifted lifting property for Serre fibrations or a dimension-preserving simplicial model of persistent CW-complexes. |
+| low | Example 5.8 | imprecise | [`example5_8`](Whitehead.lean#L292) | open (`sorry`) | The paper says "any `n`-cofibrant persistent simplicial set". An `n`-cofibration may attach cells in any order of dimension, for example a `0`-dimensional and then a `2`-dimensional extension for `n = 1`, while Definition 5.7 attaches `i`-cells at step `i`. |
+| low | — | typo | [`theoremB_sSet`](Whitehead.lean#L855) | open (`sorry`) | The proof writes `S_{4(d+1)δ, 8(n+1)δ}`, where `8(d+1)δ` is meant. |
 
 *Severity*: **high** means the printed statement is false or needs an unstated assumption;
 **medium** means the statement is right but its proof is wrong, incomplete or missing;
@@ -56,7 +57,9 @@ when the declaration carrying the note is `sorry`-free.
 
 <!-- BEGIN GENERATED: changes -->
 
-_No changes recorded yet._
+| Where | Lean | Change |
+|:---|:---|:---|
+| Example 5.8 | [`example5_8`](Whitehead.lean#L292) | Uses the hypotheses of Lemma 5.5: projective cofibrancy and pointwise `n`-skeletality. |
 
 <!-- END GENERATED: changes -->
 
@@ -70,9 +73,9 @@ _No changes recorded yet._
 |  | [Filtered.lean](Filtered.lean) | 1,320 | 29 | 2 | 0 | 0 | 1,047 (<code>orderedCellMaps</code>) | 33,409 (<code>projCofibrantOfFiltered</code>) | [<code>proposition4_5</code>](Filtered.lean#L1310) | — |
 |  | [Interleavings.lean](Interleavings.lean) | 1,475 | 44 | 0 | 0 | 1 | 720 (<code>addShiftHom_cancel</code>) | 13,493 (<code>chain_localized_fraction</code>) | [<code>model_weak_of_localized_iso</code>](Interleavings.lean#L1152) | <code>proposition3_5</code> |
 |  | [LowerBound.lean](LowerBound.lean) | 712 | 22 | 1 | 0 | 1 | 537 (<code>squareConnectionInvariant</code>) | 43,081 (<code>circleSquares</code>) | [<code>lemma3_15</code>](LowerBound.lean#L511) | <code>proposition3_12</code> |
-|  | [Whitehead.lean](Whitehead.lean) | 885 | 25 | 0 | 0 | 4 | 486 (<code>gen_lifting_iff</code>) | 33,160 (<code>simplicialSkeletonExtensions</code>) | [<code>simplicialSkeletonExtensions</code>](Whitehead.lean#L19) | <code>example5_8</code>, <code>lemma5_12</code>, <code>theoremB_sSet</code>, <code>theoremB_top</code> |
+|  | [Whitehead.lean](Whitehead.lean) | 886 | 25 | 0 | 0 | 4 | 486 (<code>gen_lifting_iff</code>) | 33,160 (<code>simplicialSkeletonExtensions</code>) | [<code>simplicialSkeletonExtensions</code>](Whitehead.lean#L19) | <code>example5_8</code>, <code>lemma5_12</code>, <code>theoremB_sSet</code>, <code>theoremB_top</code> |
 |  | [P2010_05378.lean](../P2010_05378.lean) | 5 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **4,821** | **128** | **53** | **4** | **6** | **3,202** (<code>PiInterleaving.mk.inj</code>) | **43,081** (<code>circleSquares</code>) | | |
+| **Total / maximum** | | **4,822** | **128** | **53** | **4** | **6** | **3,202** (<code>PiInterleaving.mk.inj</code>) | **43,081** (<code>circleSquares</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.

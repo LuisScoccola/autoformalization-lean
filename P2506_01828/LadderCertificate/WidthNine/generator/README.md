@@ -1,8 +1,7 @@
 # Width-nine certificate replay
 
-- `ladder-9-upper.json` records the resolution series for each of the 585 width-nine targets. `w9-index.json` fixes the order of the 244 integral contraction blocks.
-- `generate.py` reconstructs the Hom bases, contraction blocks, and profiles. It writes 80 Lean modules and a manifest. It uses only Python 3.10 or later and its standard library.
-- The generated sources share 96 profiles across 342,225 target and evaluation pairs. The 74 target batches keep changes to one batch from rebuilding the others.
+- `ladder-9-upper.json` records the target resolution series. `w9-index.json` fixes the order of the integral contraction blocks.
+- `generate.py` reconstructs the Hom bases, contraction blocks, and profiles. It writes Lean modules and a manifest with counts. It uses Python and its standard library.
 - Lean checks the finite certificate data with `decide +kernel`. It uses the contraction identities over the integers to prove exactness over each field.
 
 ## Does replay reproduce the checked-in Lean sources?
@@ -17,7 +16,9 @@ python3 -B "$P/generator/generate.py" "$out"
 for f in "$out"/*.lean; do
   cmp "$f" "$P/${f##*/}"
 done
-test "$(find "$out" -maxdepth 1 -name '*.lean' | wc -l | tr -d ' ')" = 80
+for f in "$P"/SweepBatch*.lean; do
+  test -f "$out/${f##*/}"
+done
 ```
 
 - The comparison checks reproducibility, not proof validity. Compile `P2506_01828.LadderCertificate.WidthNine.SweepUpperEndpoint` and check its axioms to verify the upper bound.
