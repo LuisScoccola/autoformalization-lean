@@ -15,6 +15,8 @@
 | Corollary C (indecomposables) | [`corollaryC_indecomposable`](MainResults.lean#L872) | 0 | **proved** |
 | Theorem 4.6 | [`theorem4_6`](Indecomposable.lean#L772) | 0 | **proved** |
 | Theorem D (corrected) | [`theoremD`](Prop52.lean#L602) | 0 | **proved** |
+| Theorem D (output-sensitive, explicit output) | [`theoremD_outputSensitive_fullForest`](OutputSensitiveCost.lean#L287) | 0 | **proved** |
+| Theorem D (compressed output) | [`theoremD_compressed`](OutputSensitiveCompressed.lean#L225) | 0 | **proved** |
 
 *Open `sorry` declarations* counts distinct declarations in this project that contain `sorry`
 and are reached through the result's statement or proof, including the result itself when it
@@ -40,6 +42,7 @@ only the stated portion of the source result and is not counted as proved in the
 |  | [Linearization.lean](Linearization.lean) | 1,518 | 56 | 22 | 2 | 0 | 1,283 (<code>lin_fwd</code>) | 26,612 (<code>lin_fwd</code>) | [<code>lin_card_ne</code>](Linearization.lean#L1204) | — |
 |  | [MainResults.lean](MainResults.lean) | 1,214 | 77 | 1 | 0 | 0 | 488 (<code>main_pf_map_edge</code>) | 10,129 (<code>main_pf_lin</code>) | [<code>main_preceq_refl</code>](MainResults.lean#L719) | — |
 |  | [OutputSensitive.lean](OutputSensitive.lean) | 450 | 18 | 9 | 2 | 0 | 329 (<code>cursorComparisonCalls_le._proof_1_7</code>) | 3,978 (<code>cursorCompare_correct._proof_1_6</code>) | [<code>cursor_cancel</code>](OutputSensitive.lean#L62) | — |
+|  | [OutputSensitiveCompressed.lean](OutputSensitiveCompressed.lean) | 249 | 12 | 3 | 0 | 0 | 376 (<code>theoremD_compressed</code>) | 6,350 (<code>alg3_branch_event</code>) | [<code>theoremD_compressed</code>](OutputSensitiveCompressed.lean#L225) | — |
 |  | [OutputSensitiveCost.lean](OutputSensitiveCost.lean) | 384 | 22 | 12 | 0 | 0 | 296 (<code>theoremD_outputSensitive_fullForest</code>) | 2,422 (<code>alg3Leaf_card_le</code>) | [<code>retainedGrades_card_le</code>](OutputSensitiveCost.lean#L327) | — |
 |  | [Prop51.lean](Prop51.lean) | 24 | 1 | 0 | 0 | 0 | 12 (<code>prop5_1</code>) | 197 (<code>prop5_1</code>) | [<code>prop5_1</code>](Prop51.lean#L21) | — |
 |  | [Prop51Indec.lean](Prop51Indec.lean) | 346 | 7 | 0 | 0 | 0 | 205 (<code>p51d_endo_id</code>) | 3,172 (<code>p51d_rooted</code>) | [<code>p51d_indec_of_endo</code>](Prop51Indec.lean#L280) | — |
@@ -47,8 +50,8 @@ only the stated portion of the source result and is not counted as proved in the
 |  | [Prop52.lean](Prop52.lean) | 605 | 28 | 0 | 0 | 0 | 1,285 (<code>alg52_bp_basis</code>) | 10,595 (<code>alg52_bp_basis</code>) | [<code>alg52_comp_exists</code>](Prop52.lean#L190) | — |
 |  | [TheoremA1.lean](TheoremA1.lean) | 396 | 19 | 3 | 0 | 0 | 600 (<code>a1_homology_ext</code>) | 4,646 (<code>a1_free_iso</code>) | [<code>a1_comp_tree</code>](TheoremA1.lean#L181) | — |
 |  | [Transport.lean](Transport.lean) | 1,042 | 38 | 1 | 0 | 0 | 885 (<code>trans_comp_iso</code>) | 11,957 (<code>pushforward_comp</code>) | [<code>trans_remove_data</code>](Transport.lean#L918) | — |
-|  | [P2411_19319.lean](../P2411_19319.lean) | 17 | 0 | 0 | 0 | 0 | — | — | — | — |
-| **Total / maximum** | | **14,773** | **627** | **161** | **13** | **0** | **2,229** (<code>dec_glue_core</code>) | **71,175** (<code>dec_lemma44_core</code>) | | |
+|  | [P2411_19319.lean](../P2411_19319.lean) | 18 | 0 | 0 | 0 | 0 | — | — | — | — |
+| **Total / maximum** | | **15,023** | **639** | **164** | **13** | **0** | **2,229** (<code>dec_glue_core</code>) | **71,175** (<code>dec_lemma44_core</code>) | | |
 
 The shared **Prefix** is the chapter/section; append **File** to recover the filename. The root
 module appears last.
@@ -108,7 +111,8 @@ when the declaration carrying the note is `sorry`-free.
 
 | Where | Lean | Change |
 |:---|:---|:---|
-| Theorem D | [`theoremD_outputSensitive_fullForest`](OutputSensitiveCost.lean#L282) | The printed `O(&#124;G&#124;²)` cannot account for explicit output: `n` isolated vertices born at the leaf of an `m`-grade path require `nm` output vertices. With unit-cost union-find and base queries, the full Algorithm 3 level sweep followed by cursor comparisons has modeled cost `O(&#124;Q&#124; + &#124;G&#124;² + &#124;S&#124;)` for vertex-and-edge output size `&#124;S&#124;`. This version materializes the full component forest. It does not implement retained grades. |
+| Theorem D | [`theoremD_compressed`](OutputSensitiveCompressed.lean#L215) | The printed `O(&#124;G&#124;²)` holds for a compressed output, not for the explicit one. Over a preprocessed base with unit-cost depth, ancestor and LCA queries, the retained-grade variant has modeled cost `O(&#124;G&#124;²)`. It builds the components only at the root, the event grades and their branch grades. Every leaf and every vertex with at least two predecessors of the Algorithm 3 forest lies over an event grade. So the unary tips that the cursor comparisons use lie over retained grades, and the selection removes edges only at retained grades. The compressed output stores these cut bits, and its expansion is the decomposition of `theoremD_outputSensitive_fullForest`. The theorem proves these facts on the Algorithm 3 forest. It does not define the contracted forest on retained grades as a separate structure, and the cost charges its construction by the budget above. |
+| Theorem D | [`theoremD_outputSensitive_fullForest`](OutputSensitiveCost.lean#L282) | The printed `O(&#124;G&#124;²)` cannot account for explicit output: `n` isolated vertices born at the leaf of an `m`-grade path require `nm` output vertices. With unit-cost union-find and base queries, the full Algorithm 3 level sweep followed by cursor comparisons has modeled cost `O(&#124;Q&#124; + &#124;G&#124;² + &#124;S&#124;)` for vertex-and-edge output size `&#124;S&#124;`. This version materializes the full component forest. `theoremD_compressed` treats compressed output. |
 | Proposition 5.1 | [`prop5_1`](Prop51.lean#L18) | Proves correctness for the version of Algorithm 1 that also checks `f_T(x) = f_T(y)` in line 9. |
 | Proposition 5.2 | [`prop5_2`](Prop52.lean#L589) | Proves correctness for the version of Algorithm 2 that calls the corrected Algorithm 1 from Proposition 5.1. |
 

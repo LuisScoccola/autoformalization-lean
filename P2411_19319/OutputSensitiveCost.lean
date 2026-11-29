@@ -111,7 +111,7 @@ private theorem pred_weight_sum (hT : T.IsForest) (f : T.T.V → ℕ) :
 def forestLeaves (T : QuivOver Q.Q) : Finset T.T.V :=
   Finset.univ.filter fun x => T.T.predV x = ∅
 
-private theorem mem_forestLeaves {x : T.T.V} : x ∈ forestLeaves T ↔ T.T.predV x = ∅ := by
+theorem mem_forestLeaves {x : T.T.V} : x ∈ forestLeaves T ↔ T.T.predV x = ∅ := by
   simp only [forestLeaves, Finset.mem_filter, Finset.mem_univ, true_and]
 
 private theorem leaf_indicator_sum (T : QuivOver Q.Q) :
@@ -199,7 +199,7 @@ theorem cursorSiblingCalls_le (hT : T.IsForest) (D : CursorTable T)
     exact Nat.mul_le_mul_left _ (cursorSiblingLeafPairs_le hT)
 
 
-private theorem alg3Leaf_level (F : QFiltration Q) (x : F.alg3VType)
+theorem alg3Leaf_level (F : QFiltration Q) (x : F.alg3VType)
     (hx : x ∈ forestLeaves F.alg3Output) : Q.Q.level (F.hV (Quot.out x.2).1) = x.1 := by
   have hp := (Quot.out x.2).2
   by_contra hn
@@ -283,7 +283,7 @@ theorem cursorFullForestCost_le (F : QFiltration Q) (D : CursorTable F.alg3Outpu
 `n` isolated vertices born at the leaf of an `m`-grade path require `nm` output vertices.
 With unit-cost union-find and base queries, the full Algorithm 3 level sweep followed by cursor
 comparisons has modeled cost `O(|Q| + |G|² + |S|)` for vertex-and-edge output size `|S|`.
-This version materializes the full component forest. It does not implement retained grades. -/
+This version materializes the full component forest. `theoremD_compressed` treats compressed output. -/
 theorem theoremD_outputSensitive_fullForest (k : Type) [Field k] (F : QFiltration Q)
     (sameAt : Q.Q.V → Q.Q.V → ℕ → Bool) (hsame : CursorSameAt (Q := Q) sameAt) :
     ∃ (D : CursorTable F.alg3Output) (rank : F.alg3Output.T.V → ℕ),

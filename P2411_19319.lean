@@ -15,3 +15,4 @@ import P2411_19319.Prop51
 import P2411_19319.Prop52
 import P2411_19319.OutputSensitive
 import P2411_19319.OutputSensitiveCost
+import P2411_19319.OutputSensitiveCompressed

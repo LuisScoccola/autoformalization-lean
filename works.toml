@@ -111,6 +111,14 @@ name = "P2411_19319.theorem4_6"
 label = "Theorem D (corrected)"
 name = "P2411_19319.theoremD"
 
+[[P2411_19319.main]]
+label = "Theorem D (output-sensitive, explicit output)"
+name = "P2411_19319.theoremD_outputSensitive_fullForest"
+
+[[P2411_19319.main]]
+label = "Theorem D (compressed output)"
+name = "P2411_19319.theoremD_compressed"
+
 [Persistence]
 title = "Shared persistence library"
 author = "Autoformalization project"
