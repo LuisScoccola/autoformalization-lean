@@ -4,14 +4,14 @@ Lean formalizations of papers by Luis Scoccola.
 
 ## About this work
 
-This repository is an experiment in autoformalization. AI agents produced all of it: the definitions, the statements, the proofs, the scripts and the READMEs.
+This repository is an experiment in autoformalization. Using the [`autoformalization`](skills/autoformalization/SKILL.md) and [`verify-formalization`](skills/verify-formalization/SKILL.md) skills in this repository, AI agents produced all of it: the definitions, the statements, the proofs, the scripts, the skills and the READMEs. The only human input to the skills was a description of the pipeline.
 
 - The Lean kernel checks every proof that has no `sorry`.
 - Humans checked that the statements of the main results, as listed in `works.toml`, match the source papers.
 - Humans have not checked all of the reported gaps. A gap report says that a source has an error, a missing hypothesis or a proof gap. Such a report can be wrong.
 - The source papers are by Luis Scoccola and coauthors. The formalization does not represent the views of the coauthors.
 - The `ScoccolaPhd` library comes from [gciruelos/formal](https://github.com/gciruelos/formal) and is included with the permission of its author.
-- The [`autoformalization` skill](skills/autoformalization/SKILL.md) describes the pipeline. [`AGENTS.md`](AGENTS.md) gives its project facts.
+- [`AGENTS.md`](AGENTS.md) gives the project facts of the pipeline.
 
 The code is licensed under the Apache License 2.0. See [`LICENSE`](LICENSE).
 
